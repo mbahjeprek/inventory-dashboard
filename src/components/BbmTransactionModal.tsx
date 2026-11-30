@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { JENIS_BBM, jenisBbmLabel, jenisDiLokasi, wrongJenis, type JenisBbm } from "../lib/bbmJenis";
 import { X } from "lucide-react";
 import { api, errorText, type BbmSummary } from "../lib/api";
-import { AlatAutocomplete, alatLain, type AlatOption } from "./AlatAutocomplete";
+import { AlatAutocomplete, alatLain, isEmergency, LABEL_EMERGENCY, tanpaHm, type AlatOption } from "./AlatAutocomplete";
 import { EvidenceInput, useEvidenceEnabled } from "./EvidenceInput";
 import { KirimTujuan, TransferShortcut } from "./TransferShortcut";
 import { PEMASOK, kirimKe } from "../lib/kirim";
@@ -71,7 +71,7 @@ export function BbmTransactionModal({
   // A genset has no HM/KM reading, so the field is hidden once the kode kendaraan names one (by its
   // code or its jenis unit in Master Alat Berat).
   const [alat, setAlat] = useState<AlatOption>();
-  const isGenset = /genset/i.test(kodeKendaraan) || alat?.jenis_unit === "GENSET";
+  const isGenset = tanpaHm(kodeKendaraan, alat);
 
   const saldoSaatIni = summary?.saldoTerakhir.find((s) => s.jenis_bbm === jenisBbm && s.lokasi === lokasi)?.saldo_stock ?? 0;
   const saldoProyeksi = tipe === "DITERIMA" ? saldoSaatIni + jumlah : saldoSaatIni - jumlah;
@@ -281,6 +281,7 @@ export function BbmTransactionModal({
               {alat && (alat.jenis_unit || alat.nama) && (
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{[alat.jenis_unit, alat.nama].filter(Boolean).join(" · ")}</p>
               )}
+              {isEmergency(kodeKendaraan) && <p className="text-[11px] text-[var(--accent-amber)] font-medium mt-0.5">{LABEL_EMERGENCY}; tulis keperluannya di Keterangan</p>}
               {alatLain(alat, lokasi) && <p className="text-[11px] text-[var(--accent-amber)] font-medium mt-0.5">{alatLain(alat, lokasi)}</p>}
             </div>
             {!isGenset && (

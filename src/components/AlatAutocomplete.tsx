@@ -12,6 +12,14 @@ export const grupLokasi = (lokasi: string): AlatGrup => {
 export const alatLain = (alat: AlatOption | undefined, lokasi: string) =>
   alat && lokasi && alat.grup !== grupLokasi(lokasi) ? `Unit milik ${alat.grup}, bukan ${grupLokasi(lokasi)}: pastikan memang dipinjam` : "";
 
+// EMERGENCY: BBM used for an emergency, not by a unit (e.g. bakar sarang tawon). Offered at every
+// lokasi, with no HM/KM; what it was for goes in Keterangan.
+export const KODE_EMERGENCY = "EMERGENCY";
+export const LABEL_EMERGENCY = "Pemakaian darurat (cth. bakar sarang tawon) · tanpa HM/KM";
+export const isEmergency = (kode: string) => kode.trim().toUpperCase() === KODE_EMERGENCY;
+// No HM/KM reading: a genset (by its code or its jenis unit in Master Alat Berat) or EMERGENCY.
+export const tanpaHm = (kode: string, alat?: AlatOption) => /genset/i.test(kode) || alat?.jenis_unit === "GENSET" || isEmergency(kode);
+
 // Kode Kendaraan picked from Master Data Alat Berat (small list, loaded once and filtered by the
 // browser); anything else (e.g. KONTRAKTOR) can still be typed. `onAlat` gets the matching unit.
 // With `lokasi` the list shows only that lokasi's group (KNS / WJA / AKSS).
@@ -54,6 +62,7 @@ export function AlatAutocomplete({
         {options.filter((o) => !lokasi || o.grup === grupLokasi(lokasi)).map((o) => (
           <option key={o.kode} value={o.kode} label={[o.jenis_unit, o.nama].filter(Boolean).join(" · ")} />
         ))}
+        <option value={KODE_EMERGENCY} label={LABEL_EMERGENCY} />
       </datalist>
     </>
   );

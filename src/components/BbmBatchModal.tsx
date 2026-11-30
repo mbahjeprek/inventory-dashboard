@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { JENIS_BBM, jenisBbmLabel, jenisDiLokasi, wrongJenis, type JenisBbm } from "../lib/bbmJenis";
 import { api, type BbmSummary } from "../lib/api";
-import { alatLain, grupLokasi, type AlatOption } from "./AlatAutocomplete";
+import { alatLain, grupLokasi, isEmergency, KODE_EMERGENCY, LABEL_EMERGENCY, tanpaHm, type AlatOption } from "./AlatAutocomplete";
 import { PEMASOK, tujuanColumn } from "../lib/kirim";
 import { BatchGrid, HeaderField, fmtNum, headerInputCls, isBlankIn, localToday, parseNum, runningStock, type Cells, type GridCol } from "./BatchGrid";
 
@@ -38,7 +38,8 @@ export function BbmBatchModal({
   const alatByKode = useMemo(() => new Map(alat.map((a) => [a.kode.toUpperCase(), a])), [alat]);
   const alatOf = (c: Cells) => alatByKode.get((c.kendaraan ?? "").trim().toUpperCase());
   const masuk = (c: Cells) => c.tipe === "DITERIMA";
-  const genset = (c: Cells) => /genset/i.test(c.kendaraan ?? "") || alatOf(c)?.jenis_unit === "GENSET";
+  // No HM/KM: a genset or EMERGENCY.
+  const genset = (c: Cells) => tanpaHm(c.kendaraan ?? "", alatOf(c));
   // Nilam's Stock Out with a Tujuan: sent into that estate's tank (a Transfer), no vehicle / HM / SPB.
   const supplier = lokasi === PEMASOK;
   const kirim = (c: Cells) => supplier && !masuk(c) && !!c.ke;
@@ -60,17 +61,21 @@ export function BbmBatchModal({
       key: "kendaraan",
       label: "Kendaraan / Alat",
       width: 150,
-      options: alat.filter((a) => a.grup === grupLokasi(lokasi)).map((a) => ({ value: a.kode, label: [a.jenis_unit, a.nama].filter(Boolean).join(" · ") })),
+      options: [
+        ...alat.filter((a) => a.grup === grupLokasi(lokasi)).map((a) => ({ value: a.kode, label: [a.jenis_unit, a.nama].filter(Boolean).join(" · ") })),
+        { value: KODE_EMERGENCY, label: LABEL_EMERGENCY },
+      ],
       placeholder: "cth. MPN02",
       off: (c) => (masuk(c) || kirim(c)) && "-",
       hint: (c) => {
+        if (isEmergency(c.kendaraan ?? "")) return LABEL_EMERGENCY;
         const a = alatOf(c);
         const lain = alatLain(a, lokasi);
         return a ? (lain ? `⚠ ${lain}` : [a.jenis_unit, a.nama].filter(Boolean).join(" · ")) : undefined;
       },
     },
     { key: "jumlah", label: "Jumlah (LTR)", width: 90, type: "number", align: "right" },
-    { key: "hm", label: "HM / KM", width: 110, placeholder: "cth. 4373.7 h", copy: false, off: (c) => (masuk(c) || kirim(c) ? "-" : genset(c) && "genset") },
+    { key: "hm", label: "HM / KM", width: 110, placeholder: "cth. 4373.7 h", copy: false, off: (c) => (masuk(c) || kirim(c) ? "-" : genset(c) && (isEmergency(c.kendaraan ?? "") ? "-" : "genset")) },
     // Nilam has the Tujuan column instead: what stays there is used by Nilam.
     ...(supplier
       ? []
