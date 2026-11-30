@@ -11214,7 +11214,7 @@ app.post("/api/koperasi/anggota", async (req, res) => {
   if (!kode) return res.status(400).json({ error: jenis === "KARYAWAN" ? "NIK wajib diisi" : "Kode wajib diisi" });
   if (jenis === "INSTANSI" && !nama) return res.status(400).json({ error: "Nama wajib diisi" });
   // An instansi has no limit and isn't cut from a salary: a karyawan's NIK can't be one.
-  if (jenis === "INSTANSI" && (await queryOne("SELECT 1 FROM karyawan WHERE UPPER(REPLACE(nik, ' ', '')) = @kode", { kode: kode.replace(/s+/g, "") })))
+  if (jenis === "INSTANSI" && (await queryOne("SELECT 1 FROM karyawan WHERE UPPER(REPLACE(nik, ' ', '')) = @kode", { kode: kode.replace(/\s+/g, "") })))
     return res.status(400).json({ error: "Kode ini NIK karyawan; daftarkan sebagai Karyawan, bukan Instansi" });
   const k = jenis === "KARYAWAN" ? await queryOne("SELECT nama, estate, lokasi_kerja FROM karyawan WHERE UPPER(REPLACE(nik, ' ', '')) = @kode", { kode }) : null;
   if (jenis === "KARYAWAN" && !k && !nama) return res.status(400).json({ error: "NIK ini tidak ada di master karyawan; isi namanya" });
