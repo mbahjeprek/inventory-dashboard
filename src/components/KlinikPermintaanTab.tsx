@@ -1226,8 +1226,12 @@ const keputusanAwal = (lines: PermintaanLine[]) =>
 function waTeksPermintaan(p: Permintaan, level: (typeof TTD_URUT)[number]) {
   const o = p.ttd?.[level];
   const sudah = TTD_URUT.filter((k) => p.approval?.[k]).map((k) => `${TTD_LEVEL_LABEL[k]}: ${p.approval[k]!.nama}`);
-  const items = p.lines.slice(0, 80).map((l, i) => {
-    const ket = [l.keterangan, l.stok_text].filter((x) => x && x.trim()).join(", ");
+  // Every item (the reply refers to them by number); keterangan and stok without saying the same thing twice.
+  const items = p.lines.map((l, i) => {
+    const ket = [l.keterangan, l.stok_text]
+      .map((x) => (x ?? "").trim())
+      .filter((x, j, a) => x && !a.slice(0, j).some((y) => y && (y.toLowerCase().includes(x.toLowerCase()) || x.toLowerCase().includes(y.toLowerCase()))))
+      .join(", ");
     const kep =
       l.status === "SEBAGIAN"
         ? ` [disetujui ${fmt(l.disetujui ?? 0, 2)}${l.alasan ? `: ${l.alasan}` : ""}]`
@@ -1244,7 +1248,7 @@ function waTeksPermintaan(p: Permintaan, level: (typeof TTD_URUT)[number]) {
     sudah.length ? `Sudah ditandatangani: ${sudah.join("; ")}` : "",
     "",
     `Item (${p.lines.length}):`,
-    items.join("\n") + (p.lines.length > 80 ? `\n... dan ${p.lines.length - 80} item lain` : ""),
+    items.join("\n"),
     "",
     `Mohon dicek. Balas *SETUJU* bila semua disetujui, atau sebutkan *nomor item* yang dikurangi (berapa) / ditolak beserta alasannya. Balas *TIDAK* bila seluruh permintaan ditolak.`,
   ]

@@ -476,7 +476,6 @@ export function SuratBarangDetail({ id, onBack }: { id: number; onBack: () => vo
 function waTeksSurat(s: SuratBarang, level: SbBox) {
   const sudah = SB_URUT.filter((k) => s.approval?.[k]).map((k) => `${SB_LABEL[k]}: ${s.approval[k]!.nama}`);
   const barang = s.items
-    .slice(0, 60)
     .map((i, n) => `${n + 1}. ${i.nama}${i.type ? ` (${i.type})` : ""} - ${i.qty.toLocaleString("id-ID")} ${i.satuan}${i.keterangan ? ` · ${i.keterangan}` : ""}`)
     .join("\n");
   return [
@@ -489,7 +488,7 @@ function waTeksSurat(s: SuratBarang, level: SbBox) {
     s.keperluan ? `Keperluan: ${s.keperluan}` : "",
     "",
     `Barang (${s.items.length}):`,
-    barang + (s.items.length > 60 ? `\n... dan ${s.items.length - 60} barang lain` : ""),
+    barang,
     "",
     `Mohon dicek. Balas *SETUJU* bila disetujui, atau *TIDAK* disertai alasannya.`,
   ]
