@@ -327,8 +327,10 @@ function requiredPerms(req: express.Request): Need {
     // finishing a stok opname (it books the koreksi) too.
     if (is(/^\/koperasi\/(rusak|koreksi)\/\d+\/periksa$/) || is(/^\/koperasi\/opname\/\d+\/selesai$/)) return ["koperasi.approve"];
     const input =
-      (m === "POST" && is(/^\/koperasi\/((jual|beli|rusak)(\/batch)?|opname|koreksi|depo\/biaya|permintaan)$/)) ||
-      (m === "PUT" && (is(/^\/koperasi\/opname\/\d+\/lines$/) || is(/^\/koperasi\/permintaan\/\d+(\/masuk)?$/)));
+      (m === "POST" && is(/^\/koperasi\/((jual|beli|rusak)(\/batch)?|opname|koreksi|depo\/biaya|permintaan|draft)$/)) ||
+      (m === "PUT" && (is(/^\/koperasi\/opname\/\d+\/lines$/) || is(/^\/koperasi\/permintaan\/\d+(\/masuk)?$/) || is(/^\/koperasi\/draft\/\d+$/))) ||
+      // A draft of Input Banyak: whoever may do Input Banyak keeps / throws away drafts.
+      (m === "DELETE" && is(/^\/koperasi\/draft\/\d+$/));
     return input ? ["koperasi.input"] : ["koperasi.edit"];
   }
   return "super";
@@ -11819,6 +11821,67 @@ app.post("/api/koperasi/jual/batch", async (req, res) => {
 });
 
 // Input Banyak Pembelian: many barang bought on one day, each row with its own No PO / nota.
+// ---- Draft of Input Banyak (see schema.sql koperasi_draft): kept half-way and finished later, by any koperasi admin ----
+const KOP_DRAFT_JENIS = ["BELI", "JUAL"];
+// What a draft holds: the header values and the grid's rows (cells as text), size-limited.
+function kopDraftBody(b: any): { error: string } | { judul: string; data: string; n: number } {
+  const rows = (Array.isArray(b?.data?.rows) ? b.data.rows : [])
+    .slice(0, 500)
+    .map((r: any) => Object.fromEntries(Object.entries(r && typeof r === "object" ? r : {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 30), String(v ?? "").slice(0, 300)])));
+  const isi = rows.filter((r: Record<string, string>) => Object.values(r).some((v) => v.trim()));
+  if (!isi.length) return { error: "Draft masih kosong; isi minimal satu baris" };
+  const tanggal = isIsoDate(b?.data?.tanggal) ? b.data.tanggal : "";
+  const judul = String(b?.judul ?? "").trim().slice(0, 120);
+  return { judul, data: JSON.stringify({ tanggal, update_harga: b?.data?.update_harga !== false, rows: isi }), n: isi.length };
+}
+app.get("/api/koperasi/draft", async (req, res) => {
+  const jenis = String(req.query.jenis ?? "");
+  const data = await queryMany(
+    `SELECT id, jenis, judul, n_baris, data->>'tanggal' AS tanggal, dibuat_oleh, diubah_oleh, created_at, updated_at
+       FROM koperasi_draft WHERE koperasi = @k AND (@jenis = '' OR jenis = @jenis) ORDER BY updated_at DESC LIMIT 100`,
+    { k: KOPERASI, jenis }
+  );
+  res.json(data);
+});
+app.get("/api/koperasi/draft/:id", async (req, res) => {
+  const d = await queryOne("SELECT * FROM koperasi_draft WHERE id = @id AND koperasi = @k", { id: Number(req.params.id) || 0, k: KOPERASI });
+  if (!d) return res.status(404).json({ error: "Draft tidak ditemukan (mungkin sudah disimpan / dihapus)" });
+  res.json(d);
+});
+app.post("/api/koperasi/draft", async (req, res) => {
+  const jenis = String(req.body?.jenis ?? "");
+  if (!KOP_DRAFT_JENIS.includes(jenis)) return res.status(400).json({ error: "Jenis draft tidak valid" });
+  const v = kopDraftBody(req.body);
+  if ("error" in v) return res.status(400).json(v);
+  const u = req.user!;
+  const r = await queryOne<{ id: number }>(
+    `INSERT INTO koperasi_draft (koperasi, jenis, judul, data, n_baris, user_id, dibuat_oleh, diubah_oleh)
+     VALUES (@k, @jenis, @judul, @data::jsonb, @n, @uid, @nama, @nama) RETURNING id`,
+    { k: KOPERASI, jenis, judul: v.judul, data: v.data, n: v.n, uid: u.id, nama: u.nama }
+  );
+  await logActivity(req, { module: "KOPERASI", estate: KOPERASI, aksi: `Simpan Draft ${jenis === "BELI" ? "Stock In" : "Stock Out"}`, objek: v.judul || `#${r!.id}`, detail: `${v.n} baris` });
+  res.json({ id: r!.id });
+});
+app.put("/api/koperasi/draft/:id", async (req, res) => {
+  const v = kopDraftBody(req.body);
+  if ("error" in v) return res.status(400).json(v);
+  const r = await queryOne<{ jenis: string }>(
+    "UPDATE koperasi_draft SET judul = @judul, data = @data::jsonb, n_baris = @n, diubah_oleh = @nama, updated_at = now() WHERE id = @id AND koperasi = @k RETURNING jenis",
+    { judul: v.judul, data: v.data, n: v.n, nama: req.user!.nama, id: Number(req.params.id) || 0, k: KOPERASI }
+  );
+  if (!r) return res.status(404).json({ error: "Draft tidak ditemukan (mungkin sudah disimpan / dihapus); simpan sebagai draft baru" });
+  res.json({ success: true });
+});
+app.delete("/api/koperasi/draft/:id", async (req, res) => {
+  const d = await queryOne<{ judul: string; jenis: string; n_baris: number }>("DELETE FROM koperasi_draft WHERE id = @id AND koperasi = @k RETURNING judul, jenis, n_baris", {
+    id: Number(req.params.id) || 0,
+    k: KOPERASI,
+  });
+  if (!d) return res.status(404).json({ error: "Draft tidak ditemukan" });
+  await logActivity(req, { module: "KOPERASI", estate: KOPERASI, aksi: `Hapus Draft ${d.jenis === "BELI" ? "Stock In" : "Stock Out"}`, objek: d.judul || `#${req.params.id}`, detail: `${d.n_baris} baris` });
+  res.json({ success: true });
+});
+
 app.post("/api/koperasi/beli/batch", async (req, res) => {
   const b = req.body ?? {};
   if (!isIsoDate(b.tanggal) || b.tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid (tidak boleh setelah hari ini)" });
@@ -11858,6 +11921,8 @@ app.post("/api/koperasi/beli/batch", async (req, res) => {
         },
         client
       );
+      // Saved from a draft: the draft is done.
+      if (Number(b.draft_id) > 0) await execute("DELETE FROM koperasi_draft WHERE id = @id AND koperasi = @kop", { id: Number(b.draft_id), kop: KOPERASI }, client);
       // The last row of a barang sets its harga beli (and harga jual, unless switched off).
       for (const r of rows.filter((r) => r.harga > 0))
         await execute(`UPDATE koperasi_barang SET harga_beli = @harga${b.update_harga !== false ? ", harga_jual = @harga" : ""} WHERE kode = @kode AND NOT EXISTS (SELECT 1 FROM koperasi_tx x WHERE x.barang_kode = @kode AND x.jenis = 'BELI' AND x.tanggal_iso > @tanggal)`, { harga: r.harga, kode: r.barang_kode, tanggal: b.tanggal }, client);

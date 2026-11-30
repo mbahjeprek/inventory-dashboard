@@ -753,6 +753,11 @@ export type KopAnggota = {
   terakhir?: string | null;
   total_bulan_ini?: number;
 };
+// A Koperasi Input Banyak kept half-way (Simpan draft), finished later from any device.
+export type KopDraftJenis = "BELI" | "JUAL";
+export type KopDraftData = { tanggal: string; update_harga: boolean; rows: Record<string, string>[] };
+export type KopDraftRingkas = { id: number; jenis: KopDraftJenis; judul: string; n_baris: number; tanggal: string | null; dibuat_oleh: string; diubah_oleh: string; created_at: string; updated_at: string };
+export type KopDraft = KopDraftRingkas & { data: KopDraftData };
 export type KopBayar = "POTONG_GAJI" | "TUNAI" | "INSTANSI";
 export type KopTx = {
   id: number;
@@ -1934,6 +1939,11 @@ export const api = {
     req<{ id: number; tanggal_iso: string; qty: number; exp_iso: string | null; no_po: string; keterangan: string }[]>(`/api/koperasi/barang/${encodeURIComponent(kode)}/kedatangan`),
   kopKedatanganExp: (id: number, exp_iso: string) =>
     req<{ success: boolean }>(`/api/koperasi/kedatangan/${id}/exp`, { method: "PUT", body: JSON.stringify({ exp_iso }) }),
+  kopDrafts: (jenis: KopDraftJenis) => req<KopDraftRingkas[]>(`/api/koperasi/draft?${new URLSearchParams({ jenis })}`),
+  kopDraft: (id: number) => req<KopDraft>(`/api/koperasi/draft/${id}`),
+  kopDraftSave: (id: number | null, body: { jenis: KopDraftJenis; judul: string; data: KopDraftData }) =>
+    req<{ id?: number; success?: boolean }>(id ? `/api/koperasi/draft/${id}` : "/api/koperasi/draft", { method: id ? "PUT" : "POST", body: JSON.stringify(body) }),
+  kopDraftDelete: (id: number) => req<{ success: boolean }>(`/api/koperasi/draft/${id}`, { method: "DELETE" }),
   kopSaveBarang: (kode: string | null, body: Partial<KopBarang>) =>
     req<{ kode?: string }>(kode ? `/api/koperasi/barang/${encodeURIComponent(kode)}` : "/api/koperasi/barang", { method: kode ? "PUT" : "POST", body: JSON.stringify(body) }),
   kopAnggota: (params: { search?: string; status?: string; jenis?: string } = {}) => req<KopAnggota[]>(`/api/koperasi/anggota?${new URLSearchParams(params as any)}`),
@@ -2007,7 +2017,8 @@ export const api = {
     req<{ success: boolean }>("/api/koperasi/beli", { method: "POST", body: JSON.stringify(body) }),
   kopJualBatch: (body: { tanggal: string; evidence_id: string | null; depo?: string; rows: { anggota_kode: string; barang_kode: string; qty: number; harga: number }[] }) =>
     req<{ count: number; bons: number }>("/api/koperasi/jual/batch", { method: "POST", body: JSON.stringify(body) }),
-  kopBeliBatch: (body: { tanggal: string; evidence_id: string | null; update_harga: boolean; rows: { barang_kode: string; qty: number; harga: number; no_po: string; exp_iso?: string }[] }) =>
+  // draft_id: saved from that draft (it is deleted with the save).
+  kopBeliBatch: (body: { tanggal: string; evidence_id: string | null; update_harga: boolean; draft_id?: number | null; rows: { barang_kode: string; qty: number; harga: number; no_po: string; exp_iso?: string }[] }) =>
     req<{ count: number }>("/api/koperasi/beli/batch", { method: "POST", body: JSON.stringify(body) }),
   kopRusak: (body: { tanggal: string; barang_kode: string; qty: number; alasan: "EXPIRED" | "RUSAK"; keterangan: string; evidence_id: string | null }) =>
     req<{ success: boolean }>("/api/koperasi/rusak", { method: "POST", body: JSON.stringify(body) }),

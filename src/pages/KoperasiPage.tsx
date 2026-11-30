@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PetugasBaris, usePetugas } from "../components/PetugasAlur";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Banknote, Boxes, ChevronRight, ChevronsDownUp, ChevronsUpDown, CalendarClock, Check, ClipboardCheck, ClipboardList, Droplets, FileText, HandCoins, ShieldCheck, LayoutDashboard, ListPlus, Lock, Package, Receipt, PackageX, Pencil, Plus, Search, ShoppingBasket, Trash2, Truck, UserPlus, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Banknote, Boxes, ChevronRight, ChevronsDownUp, ChevronsUpDown, CalendarClock, Check, ClipboardCheck, ClipboardList, Droplets, FileClock, FileText, HandCoins, ShieldCheck, LayoutDashboard, ListPlus, Lock, Package, Receipt, PackageX, Pencil, Plus, Search, ShoppingBasket, Trash2, Truck, UserPlus, Users, X } from "lucide-react";
 import {
   api,
   errorText,
@@ -8,6 +8,7 @@ import {
   type KopBarang,
   type KopBayar,
   type KopBayarRow,
+  type KopDraft,
   type KopCara,
   type KopTagihan,
   type KopTunggakan,
@@ -28,7 +29,7 @@ import { DepoAirTab } from "../components/DepoAirTab";
 import { KopPermintaanTab } from "../components/KopPermintaanTab";
 import { fmtQty, isoDisplay, localToday } from "../lib/opname";
 import { tanggalWaktu } from "../lib/datetime";
-import { KopBeliBatchModal, KopJualBatchModal } from "../components/KoperasiBatchModal";
+import { KopBeliBatchModal, KopDraftList, KopJualBatchModal } from "../components/KoperasiBatchModal";
 import { KoperasiDashboard } from "../components/KoperasiDashboard";
 import { KoperasiOpname } from "../components/KoperasiOpname";
 import { printKopSlips } from "../lib/kopSlip";
@@ -158,7 +159,14 @@ export function KoperasiPage() {
   const [reloadSimpan, setReload] = useState(0);
   const tick = useRefreshTick();
   const reload = reloadSimpan + tick;
-  const [modal, setModal] = useState<"" | "jual" | "beli" | "rusak" | "jualBatch" | "beliBatch">("");
+  const [modal, setModal] = useState<"" | "jual" | "beli" | "rusak" | "jualBatch" | "beliBatch" | "draftBeli">("");
+  // Draft Stock In: how many wait (the button), and the one opened again in Input Banyak.
+  const [nDraft, setNDraft] = useState(0);
+  const [draftBuka, setDraftBuka] = useState<KopDraft | null>(null);
+  useEffect(() => {
+    if (!canInput) return;
+    api.kopDrafts("BELI").then((l) => setNDraft(l.length)).catch(() => setNDraft(0));
+  }, [reload, modal, canInput]);
 
   useEffect(() => {
     api.kopPeriode().then(setPeriodes).catch(() => setPeriodes([]));
@@ -188,9 +196,14 @@ export function KoperasiPage() {
             <button onClick={() => setModal("beli")} className={btnOutline}>
               <Truck size={16} /> Input Stock In
             </button>
-            <button onClick={() => setModal("beliBatch")} className={btnOutline}>
+            <button onClick={() => (setDraftBuka(null), setModal("beliBatch"))} className={btnOutline}>
               <ListPlus size={16} /> Input Banyak Stock In
             </button>
+            {nDraft > 0 && (
+              <button onClick={() => setModal("draftBeli")} title="Input Banyak Stock In yang disimpan sebagai draft: lanjutkan" className={btnOutline}>
+                <FileClock size={16} /> Draft Stock In <span className="ml-0.5 px-1.5 rounded-full text-xs bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">{nDraft}</span>
+              </button>
+            )}
             <button onClick={() => setModal("jualBatch")} className={btnOutline}>
               <ListPlus size={16} /> Input Banyak Stock Out
             </button>
@@ -299,7 +312,8 @@ export function KoperasiPage() {
       {modal === "beli" && <BeliModal onClose={() => setModal("")} onSuccess={done} />}
       {modal === "rusak" && <RusakModal alasanAwal={rusakAlasan} onClose={() => setModal("")} onSuccess={done} />}
       {modal === "jualBatch" && <KopJualBatchModal onClose={() => setModal("")} onSuccess={done} />}
-      {modal === "beliBatch" && <KopBeliBatchModal onClose={() => setModal("")} onSuccess={done} />}
+      {modal === "beliBatch" && <KopBeliBatchModal key={draftBuka?.id ?? "baru"} draft={draftBuka} onClose={() => (setModal(""), setDraftBuka(null))} onSuccess={() => (setDraftBuka(null), done())} />}
+      {modal === "draftBeli" && <KopDraftList onBuka={(d) => (setDraftBuka(d), setModal("beliBatch"))} onClose={() => setModal("")} onChanged={() => setReload((n) => n + 1)} />}
     </div>
   );
 }

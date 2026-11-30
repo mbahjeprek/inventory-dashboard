@@ -72,6 +72,8 @@ export function BatchGrid({
   evidenceLabel = "Foto Bukti (satu untuk semua baris)",
   perRowEvidence = false,
   carryDown = false,
+  initialRows,
+  footerActions,
 }: {
   title: string;
   subtitle?: string;
@@ -101,16 +103,22 @@ export function BatchGrid({
   // Typing in a row whose `carry` cells are empty fills them from the nearest row above (Koperasi: the
   // NIK of the person whose barang are listed under each other), wherever the row was clicked.
   carryDown?: boolean;
+  // Rows to start from instead of this browser's draft (a draft saved on the server, opened again).
+  initialRows?: Cells[];
+  // More buttons beside Simpan (e.g. Simpan draft): they get the filled rows and a way to drop this browser's copy.
+  footerActions?: (rows: Cells[], clearLocal: () => void) => ReactNode;
 }) {
   const typed = columns.filter((c) => c.type !== "select" && !c.carry).map((c) => c.key);
   const isBlank = (c: Cells) => typed.every((k) => !(c[k] ?? "").trim());
   const fresh = () => toRows([{ ...blankRow }, { ...blankRow }, { ...blankRow }]);
 
+  const dariServer = !!initialRows?.length;
   const [rows, setRows] = useState<Row[]>(() => {
+    if (dariServer) return toRows([...initialRows!, { ...blankRow }]);
     const d = readDraft(draftKey);
     return d ? toRows(d.rows) : fresh();
   });
-  const [restored, setRestored] = useState(() => !!readDraft(draftKey));
+  const [restored, setRestored] = useState(() => !dariServer && !!readDraft(draftKey));
   // Which draft the rows belong to: while another one is being loaded nothing is saved over it.
   const [owner, setOwner] = useState(draftKey);
   const [evidenceId, setEvidenceId] = useState<string | null>(null);
@@ -166,10 +174,18 @@ export function BatchGrid({
 
   // The draft's header values, once, when it was restored at open.
   useEffect(() => {
+    if (dariServer) return;
     const d = readDraft(draftKey);
     if (d && d.extra !== undefined) onRestoreExtra?.(d.extra);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const clearLocal = () => {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // nothing to clear
+    }
+  };
 
   // Another draft (e.g. another jenis / lokasi picked in the header): its rows, or a fresh table.
   useEffect(() => {
@@ -505,13 +521,16 @@ export function BatchGrid({
             )}
           </div>
           {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
-          <button
-            onClick={save}
-            disabled={submitting || !filled.length}
-            className="w-full py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
-          >
-            {submitting ? "Menyimpan..." : `Simpan ${filled.length || ""} Transaksi`}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {footerActions?.(filled, clearLocal)}
+            <button
+              onClick={save}
+              disabled={submitting || !filled.length}
+              className="flex-1 min-w-[200px] py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {submitting ? "Menyimpan..." : `Simpan ${filled.length || ""} Transaksi`}
+            </button>
+          </div>
         </div>
       </div>
     </div>

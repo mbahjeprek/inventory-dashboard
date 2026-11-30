@@ -1415,6 +1415,24 @@ CREATE TABLE IF NOT EXISTS klinik_surat_barang (
 );
 CREATE INDEX IF NOT EXISTS idx_klinik_surat_barang ON klinik_surat_barang(klinik, tanggal);
 
+-- Koperasi Input Banyak saved half-way (Simpan draft) and opened again later, from any device, by any koperasi admin:
+-- jenis BELI (Stock In; one draft per tanda terima barang masuk) / JUAL; judul = its name (e.g. the tanda terima);
+-- data = { tanggal, update_harga, rows: [the grid's cells] }. Deleted when its Input Banyak is saved.
+CREATE TABLE IF NOT EXISTS koperasi_draft (
+  id SERIAL PRIMARY KEY,
+  koperasi TEXT NOT NULL DEFAULT 'NILAM',
+  jenis TEXT NOT NULL,
+  judul TEXT NOT NULL DEFAULT '',
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  n_baris INTEGER NOT NULL DEFAULT 0,
+  user_id INTEGER,
+  dibuat_oleh TEXT NOT NULL DEFAULT '',
+  diubah_oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_koperasi_draft ON koperasi_draft(koperasi, jenis, updated_at DESC);
+
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use
 -- the service key), so: RLS on for every table (no policies = nothing for those roles), their rights taken back, and the
