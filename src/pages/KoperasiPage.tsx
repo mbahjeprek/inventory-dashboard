@@ -2080,9 +2080,14 @@ function AnggotaTab({ reload, canEdit, onChanged }: { reload: number; canEdit: b
   );
 }
 
+// Add / edit an anggota with the same data the list shows: NIK / Kode, Nama, Jabatan, Estate, Divisi (+ Catatan).
+// A karyawan picked from master karyawan brings his nama / estate / divisi (shown, not typed); a NIK not in master
+// karyawan and an instansi are filled in by hand. Jabatan / Estate / Divisi suggest the values the list already uses.
 function AnggotaModal({ anggota, onClose, onSuccess }: { anggota: KopAnggota | null; onClose: () => void; onSuccess: () => void }) {
   const [jenis, setJenis] = useState<"KARYAWAN" | "INSTANSI">(anggota?.jenis ?? "KARYAWAN");
   const [picked, setPicked] = useState<KopAnggota | null>(null);
+  // A karyawan whose NIK isn't in master karyawan (new, not uploaded yet): typed in full.
+  const [manual, setManual] = useState(false);
   const [f, setF] = useState({
     kode: anggota?.kode ?? "",
     nama: anggota?.nama ?? "",
@@ -2094,18 +2099,51 @@ function AnggotaModal({ anggota, onClose, onSuccess }: { anggota: KopAnggota | n
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saran, setSaran] = useState<{ jabatan: string[]; estate: string[]; divisi: string[] }>({ jabatan: [], estate: [], divisi: [] });
+  useEffect(() => {
+    api
+      .kopAnggota({ status: "" })
+      .then((rows) => {
+        // The values already used, most used first.
+        const uniq = (get: (a: KopAnggota) => string) => {
+          const n = new Map<string, number>();
+          for (const a of rows) {
+            const v = (get(a) ?? "").trim();
+            if (v) n.set(v, (n.get(v) ?? 0) + 1);
+          }
+          return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([v]) => v);
+        };
+        setSaran({ jabatan: uniq((a) => a.jabatan), estate: uniq((a) => a.estate), divisi: uniq((a) => a.divisi) });
+      })
+      .catch(() => {});
+  }, []);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
-  // Name / estate of a karyawan still in master karyawan come from there.
-  const fromMaster = !!anggota && anggota.jenis === "KARYAWAN" && anggota.di_master;
+  const kosongkan = () => setF((x) => ({ ...x, kode: "", nama: "", estate: "", divisi: "" }));
+  const pilih = (a: KopAnggota | null) => {
+    setPicked(a);
+    if (a) setF((x) => ({ ...x, kode: a.kode, nama: a.nama, estate: a.estate ?? "", divisi: a.divisi ?? "", jabatan: x.jabatan || a.jabatan || "" }));
+    else kosongkan();
+  };
+  const baru = !anggota;
+  const karyawan = jenis === "KARYAWAN";
+  // Name / estate / divisi of a karyawan in master karyawan come from there (the list shows master's).
+  const fromMaster = anggota ? anggota.jenis === "KARYAWAN" && anggota.di_master : karyawan && !manual;
   const save = async () => {
-    setBusy(true);
     setError("");
+    if (baru && karyawan && !manual && !picked) return setError("Pilih karyawan dulu");
+    const kosong = [
+      baru && !f.kode.trim() && (karyawan ? "NIK" : "Kode"),
+      !fromMaster && !f.nama.trim() && "Nama",
+      karyawan && !f.jabatan.trim() && "Jabatan",
+      !fromMaster && !f.estate.trim() && "Estate",
+      !fromMaster && karyawan && !f.divisi.trim() && "Divisi",
+    ].filter(Boolean);
+    if (kosong.length) return setError(`Wajib diisi: ${kosong.join(", ")}`);
+    setBusy(true);
     try {
-      if (anggota) await api.kopSaveAnggota(anggota.kode, f);
-      else if (jenis === "KARYAWAN") {
-        if (!picked) throw new Error("Pilih karyawan dulu");
-        await api.kopAddAnggota({ jenis, kode: picked.kode, jabatan: f.jabatan, catatan: f.catatan });
-      } else await api.kopAddAnggota({ jenis, kode: f.kode, nama: f.nama, catatan: f.catatan });
+      const d = { ...f, kode: f.kode.trim(), nama: f.nama.trim(), jabatan: f.jabatan.trim(), estate: f.estate.trim(), divisi: f.divisi.trim(), catatan: f.catatan.trim() };
+      if (anggota) await api.kopSaveAnggota(anggota.kode, d);
+      else await api.kopAddAnggota({ jenis, kode: d.kode, nama: d.nama, jabatan: karyawan ? d.jabatan : "", estate: d.estate, divisi: d.divisi, catatan: d.catatan });
       onSuccess();
     } catch (e) {
       setError(errorText(e, e instanceof Error ? e.message : "Gagal menyimpan anggota"));
@@ -2113,55 +2151,74 @@ function AnggotaModal({ anggota, onClose, onSuccess }: { anggota: KopAnggota | n
       setBusy(false);
     }
   };
+  const roCls = `${inputCls} disabled:bg-[#f8fafc] disabled:text-[var(--text-secondary)]`;
+  const wajib = <span className="text-[var(--accent-red)]">*</span>;
+  const tampilIsian = !baru || !karyawan || manual || !!picked;
   return (
     <Modal title={anggota ? `Edit ${anggota.kode}` : "Tambah Anggota"} onClose={onClose}>
       <div className="space-y-3">
-        {!anggota && (
+        {baru && (
           <div className="flex gap-4 text-sm">
             <label className="flex items-center gap-1.5">
-              <input type="radio" checked={jenis === "KARYAWAN"} onChange={() => setJenis("KARYAWAN")} /> Karyawan
+              <input type="radio" checked={karyawan} onChange={() => (setJenis("KARYAWAN"), setError(""), kosongkan())} /> Karyawan
             </label>
             <label className="flex items-center gap-1.5">
-              <input type="radio" checked={jenis === "INSTANSI"} onChange={() => setJenis("INSTANSI")} /> Instansi (Kantor, Mess, dll)
+              <input type="radio" checked={!karyawan} onChange={() => (setJenis("INSTANSI"), setPicked(null), setManual(false), setError(""), kosongkan())} /> Instansi (Kantor, Mess, dll)
             </label>
           </div>
         )}
-        {!anggota && jenis === "KARYAWAN" ? (
-          <AnggotaPicker value={picked} onChange={setPicked} karyawanOnly />
-        ) : !anggota ? (
+        {baru && karyawan && !manual && (
+          <div className="space-y-1">
+            <AnggotaPicker value={picked} onChange={pilih} karyawanOnly />
+            {!picked && (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Karyawan yang sudah jadi anggota tidak muncul di sini (yang tidak aktif bisa diaktifkan lewat Edit di daftar).{" "}
+                <button type="button" onClick={() => (setManual(true), kosongkan())} className="text-[var(--accent-blue)] hover:underline">
+                  NIK belum ada di master karyawan? Isi manual
+                </button>
+              </p>
+            )}
+          </div>
+        )}
+        {baru && karyawan && manual && (
+          <p className="text-[11px] text-[var(--accent-amber)]">
+            Isi manual: NIK ini belum ada di master karyawan.{" "}
+            <button type="button" onClick={() => (setManual(false), kosongkan())} className="text-[var(--accent-blue)] hover:underline">
+              Cari dari master karyawan
+            </button>
+          </p>
+        )}
+        {tampilIsian && (
           <>
-            <div>
-              <label className={labelCls}>Kode (mis. KANTOR, MESS TAMU)</label>
-              <input value={f.kode} onChange={set("kode")} className={inputCls} />
-            </div>
-            <div>
-              <label className={labelCls}>Nama</label>
-              <input value={f.nama} onChange={set("nama")} className={inputCls} />
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <label className={labelCls}>Nama {fromMaster && "(dari master karyawan)"}</label>
-              <input value={f.nama} onChange={set("nama")} disabled={fromMaster} className={`${inputCls} disabled:bg-[#f8fafc]`} />
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className={labelCls}>Estate</label>
-                <input value={f.estate} onChange={set("estate")} disabled={fromMaster} className={`${inputCls} disabled:bg-[#f8fafc]`} />
+                <label className={labelCls}>
+                  {karyawan ? "NIK" : "Kode (mis. KANTOR, MESS TAMU)"} {baru && (manual || !karyawan) && wajib}
+                </label>
+                <input value={f.kode} onChange={set("kode")} disabled={!baru || (karyawan && !manual)} placeholder={karyawan ? "mis. TBL2346" : ""} className={roCls} />
               </div>
               <div>
-                <label className={labelCls}>Divisi</label>
-                <input value={f.divisi} onChange={set("divisi")} disabled={fromMaster} className={`${inputCls} disabled:bg-[#f8fafc]`} />
+                <label className={labelCls}>Nama {fromMaster ? "(dari master karyawan)" : wajib}</label>
+                <input value={f.nama} onChange={set("nama")} disabled={fromMaster} className={roCls} />
+              </div>
+            </div>
+            {karyawan && (
+              <div>
+                <label className={labelCls}>Jabatan {wajib}</label>
+                <input value={f.jabatan} onChange={set("jabatan")} list="kop-saran-jabatan" placeholder="mis. Kary Panen" className={inputCls} />
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className={labelCls}>Estate {fromMaster ? "(dari master)" : wajib}</label>
+                <input value={f.estate} onChange={set("estate")} list="kop-saran-estate" disabled={fromMaster} placeholder="mis. Nilam" className={roCls} />
+              </div>
+              <div>
+                <label className={labelCls}>Divisi {fromMaster ? "(dari master)" : karyawan && wajib}</label>
+                <input value={f.divisi} onChange={set("divisi")} list="kop-saran-divisi" disabled={fromMaster} placeholder="mis. Divisi B / Umum" className={roCls} />
               </div>
             </div>
           </>
-        )}
-        {jenis === "KARYAWAN" && (
-          <div>
-            <label className={labelCls}>Jabatan</label>
-            <input value={f.jabatan} onChange={set("jabatan")} className={inputCls} />
-          </div>
         )}
         <div>
           <label className={labelCls}>Catatan</label>
@@ -2172,6 +2229,21 @@ function AnggotaModal({ anggota, onClose, onSuccess }: { anggota: KopAnggota | n
             <input type="checkbox" checked={f.aktif} onChange={set("aktif")} /> Aktif (boleh mengambil barang)
           </label>
         )}
+        <datalist id="kop-saran-jabatan">
+          {saran.jabatan.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+        <datalist id="kop-saran-estate">
+          {saran.estate.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+        <datalist id="kop-saran-divisi">
+          {saran.divisi.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
         {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
         <div className="flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
