@@ -11290,7 +11290,9 @@ app.get("/api/koperasi/limit/:kode", async (req, res) => {
 app.get("/api/koperasi/tx", async (req, res) => {
   const { jenis = "JUAL", periode = "", anggota = "", barang = "", status = "", search = "", menunggu = "", page = "1", pageSize = "100" } = req.query as Record<string, string>;
   // Column filters of the table (header row) and its sort.
-  const { f_po = "", f_barang = "", f_anggota = "", f_ket = "", dari = "", sampai = "", sort = "", dir = "" } = req.query as Record<string, string>;
+  const { dari = "", sampai = "", sort = "", dir = "" } = req.query as Record<string, string>;
+  // Trimmed: a filter of only spaces would otherwise become '%%' and drop the rows whose column is NULL.
+  const [f_po, f_barang, f_anggota, f_ket] = ["f_po", "f_barang", "f_anggota", "f_ket"].map((k) => String(req.query[k] ?? "").trim());
   const conditions = ["t.koperasi = @k"];
   if (f_po) conditions.push("t.no_po ILIKE @f_po");
   if (f_barang) conditions.push("(b.nama ILIKE @f_barang OR t.barang_kode ILIKE @f_barang)");

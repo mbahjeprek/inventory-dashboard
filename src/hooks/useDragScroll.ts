@@ -43,6 +43,9 @@ export function useTableDragScroll() {
     const onOver = cursorAt;
 
     const onDown = (e: MouseEvent) => {
+      // A drag released outside the page fires no click: forget it here, or the next real click (a row button,
+      // a text press) would be swallowed.
+      dragged = false;
       const b = box(e.target);
       if (!b || e.button !== 0 || !scrollable(b)) return;
       if ((e.target as HTMLElement).closest("button, a, input, select, textarea, label")) return;
