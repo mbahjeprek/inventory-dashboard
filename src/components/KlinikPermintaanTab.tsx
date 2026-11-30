@@ -20,6 +20,7 @@ import { ExportButtons } from "./ExportButtons";
 import { EvidenceInput, EvidenceLink, useEvidenceEnabled } from "./EvidenceInput";
 import { KlinikSuratBarang } from "./KlinikSuratBarang";
 import { KonfirmasiTtd } from "./KonfirmasiTtd";
+import { CatatJawabanWa, WaKotak, WaTombol } from "./WaPersetujuan";
 import { kotakTtd } from "../lib/mewakili";
 import { TTD_DEFAULT, TTD_LABEL, ttdLengkap, TTD_LEVEL_LABEL, TTD_URUT, URGENSI_LABEL, estateLabel, permintaanHtml, waktuTtd } from "../lib/permintaanSurat";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -972,6 +973,8 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
+  // Recording the WhatsApp answer of the next box (CatatWaPermintaan).
+  const [wa, setWa] = useState(false);
   // The box waiting for "Ya, sudah benar" (KonfirmasiTtd) before it is signed.
   const [yakin, setYakin] = useState<(typeof TTD_URUT)[number] | null>(null);
   if (p.status === "DRAFT") return null;
@@ -980,6 +983,8 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
   // The unsigned boxes this account may sign now.
   const bisa = p.status === "DIAJUKAN" && !sudahTtd ? ((p as Permintaan & { bisa_ttd?: string[] }).bisa_ttd ?? []).filter((k): k is (typeof TTD_URUT)[number] => (TTD_URUT as readonly string[]).includes(k)) : [];
   const berikut = TTD_URUT.find((k) => !p.approval?.[k]);
+  // The pembuat (or the Upload surat tick) may ask the next signer over WhatsApp and record the answer.
+  const bisaWa = p.status === "DIAJUKAN" && !!(p as Permintaan & { bisa_wa?: boolean }).bisa_wa && !!berikut;
   const kirim = async (aksi: "SETUJU" | "TOLAK", level = bisa[0]) => {
     if (!level) return;
     if (aksi === "TOLAK" && alasan.trim().length < 3) return setError("Isi alasan penolakan");
@@ -1002,13 +1007,18 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold text-[var(--text-primary)]">Tanda Tangan</p>
         <StatusSurat p={p} />
-        {bisaOffline && !offline && (
-          <button onClick={() => setOffline(true)} className={`${btn} ml-auto`} title="Surat ini sudah ditandatangani lengkap di kertas: upload fotonya, permintaan langsung Disetujui">
+        <span className="ml-auto" />
+        {bisaWa && !wa && !offline && (
+          <WaTombol teks={waTeksPermintaan(p, berikut!)} untuk={`${TTD_LEVEL_LABEL[berikut!]} (${p.ttd?.[berikut!]?.nama || p.ttd?.[berikut!]?.jabatan || "-"})`} onCatat={() => (setWa(true), setOffline(false))} />
+        )}
+        {bisaOffline && !offline && !wa && (
+          <button onClick={() => setOffline(true)} className={btn} title="Surat ini sudah ditandatangani lengkap di kertas: upload fotonya, permintaan langsung Disetujui">
             <FileUp size={15} /> Upload surat bertanda tangan
           </button>
         )}
       </div>
       {offline && <SuratOffline p={p} onClose={() => setOffline(false)} onDone={() => (setOffline(false), onDone())} />}
+      {wa && berikut && <CatatWaPermintaan key={berikut} p={p} level={berikut} onClose={() => setWa(false)} onDone={() => (setWa(false), onDone())} />}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
         {TTD_URUT.map((k) => {
           const a = p.approval?.[k];
@@ -1029,9 +1039,13 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
               </p>
               <p className="text-sm font-medium text-[var(--text-primary)] leading-tight mt-0.5">{kt.nama || "-"}</p>
               <p className="text-[11px] text-[var(--text-muted)]">{kt.jabatan}</p>
+              {a?.cara === "WA" ? (
+                <WaKotak a={a} />
+              ) : (
               <p className={`text-[11px] mt-0.5 ${a ? "text-[var(--accent-green)]" : now ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}>
-                {a?.offline ? `Di surat asli · diupload ${waktuTtd(a.at)}` : wk && a ? <>for · ditandatangani <b>{a.nama}</b> {waktuTtd(a.at)}</> : a ? `Ditandatangani ${waktuTtd(a.at)}` : now ? "Giliran Anda tanda tangan" : k === berikut && p.status === "DIAJUKAN" ? "Giliran tanda tangan" : "Menunggu kotak sebelumnya"}
+                {a?.offline ? `Di surat asli · diupload ${waktuTtd(a.at)}` : wk && a ? <>for · ditandatangani <b>{a.nama}</b> {waktuTtd(a.at)}</> : a ? `Ditandatangani ${waktuTtd(a.at)}` : now ? "Giliran Anda tanda tangan" : k === berikut && p.status === "DIAJUKAN" ? (bisaWa ? "Giliran tanda tangan (di aplikasi atau via WA)" : "Giliran tanda tangan") : "Menunggu kotak sebelumnya"}
               </p>
+              )}
               {a?.offline && (
                 <p className="text-[11px] mt-0.5 flex flex-wrap gap-x-2">
                   {(a.fotos ?? []).map((f, i) => (
@@ -1114,6 +1128,170 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
   );
 }
 
+// The decision per item (Approved / Sebagian with the amount / Ditolak) with its alasan, as on the paper form or in
+// the WhatsApp reply.
+function KeputusanTabel({
+  lines,
+  item,
+  set,
+  cek,
+  kolom,
+  sumber,
+}: {
+  lines: PermintaanLine[];
+  item: Record<number, KeputusanItem>;
+  set: (id: number, patch: Partial<KeputusanItem>) => void;
+  cek: boolean;
+  kolom: string;
+  sumber: string;
+}) {
+  const merah = "!border-[var(--accent-red)] bg-[var(--accent-red-bg)]";
+  return (
+    <div className="bg-white border border-[var(--border)] rounded-md overflow-auto max-h-[360px]">
+      <table className="w-full text-sm">
+        <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)] sticky top-0">
+          <tr className="text-left">
+            <th className="px-2 py-1.5">No</th>
+            <th className="px-2 py-1.5">Uraian</th>
+            <th className="px-2 py-1.5 text-right">Diminta</th>
+            <th className="px-2 py-1.5 w-36">{kolom}</th>
+            <th className="px-2 py-1.5 w-24">Disetujui</th>
+            <th className="px-2 py-1.5">Alasan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => {
+            const e = item[l.id!];
+            return (
+              <tr key={l.id} className="border-t border-[var(--border)] align-top">
+                <td className="px-2 py-1 text-[var(--text-muted)]">{i + 1}</td>
+                <td className="px-2 py-1">{l.nama}</td>
+                <td className="px-2 py-1 text-right whitespace-nowrap">
+                  {fmt(l.jumlah, 2)} {l.satuan}
+                </td>
+                <td className="px-2 py-1">
+                  <select value={e.status} onChange={(ev) => set(l.id!, { status: ev.target.value as PermintaanLineStatus, disetujui: "" })} className={cellIn}>
+                    <option value="APPROVED">Approved</option>
+                    <option value="SEBAGIAN">Sebagian</option>
+                    <option value="DITOLAK">Ditolak</option>
+                  </select>
+                </td>
+                <td className="px-2 py-1">
+                  {e.status === "SEBAGIAN" ? (
+                    <input
+                      type="number"
+                      min={0}
+                      max={l.jumlah}
+                      value={e.disetujui}
+                      onChange={(ev) => set(l.id!, { disetujui: ev.target.value })}
+                      placeholder="berapa?"
+                      className={`${cellIn} ${cek && keputusanJumlahSalah(l, e) ? merah : ""}`}
+                    />
+                  ) : (
+                    <span className="text-xs text-[var(--text-muted)]">{e.status === "APPROVED" ? fmt(l.jumlah, 2) : "0"}</span>
+                  )}
+                </td>
+                <td className="px-2 py-1">
+                  {perluAlasan(e.status) && (
+                    <input
+                      value={e.alasan}
+                      onChange={(ev) => set(l.id!, { alasan: ev.target.value })}
+                      placeholder={`Alasan sesuai ${sumber} (wajib)`}
+                      maxLength={300}
+                      className={`${cellIn} ${cek && keputusanAlasanKurang(e) ? merah : ""}`}
+                    />
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const keputusanJumlahSalah = (l: PermintaanLine, e: KeputusanItem) => e.status === "SEBAGIAN" && !(Number(e.disetujui) > 0 && Number(e.disetujui) < l.jumlah);
+const keputusanAlasanKurang = (e: KeputusanItem) => perluAlasan(e.status) && e.alasan.trim().length < 3;
+// The items' current decisions as the starting point (an item still waiting = Approved).
+const keputusanAwal = (lines: PermintaanLine[]) =>
+  Object.fromEntries(
+    lines.map((l) => {
+      const status: PermintaanLineStatus = !l.status || l.status === "MENUNGGU" ? "APPROVED" : l.status;
+      return [l.id!, { status, disetujui: status === "SEBAGIAN" && l.disetujui !== null && l.disetujui !== undefined ? String(l.disetujui) : "", alasan: l.alasan ?? "" }];
+    })
+  ) as Record<number, KeputusanItem>;
+
+// The request as a WhatsApp message to the signer of `level`: the items with what was decided so far, and the
+// answer asked (SETUJU, or the items cut / refused with the reason, or TIDAK).
+function waTeksPermintaan(p: Permintaan, level: (typeof TTD_URUT)[number]) {
+  const o = p.ttd?.[level];
+  const sudah = TTD_URUT.filter((k) => p.approval?.[k]).map((k) => `${TTD_LEVEL_LABEL[k]}: ${p.approval[k]!.nama}`);
+  const items = p.lines.slice(0, 80).map((l, i) => {
+    const ket = [l.keterangan, l.stok_text].filter((x) => x && x.trim()).join(", ");
+    const kep =
+      l.status === "SEBAGIAN"
+        ? ` [disetujui ${fmt(l.disetujui ?? 0, 2)}${l.alasan ? `: ${l.alasan}` : ""}]`
+        : l.status === "DITOLAK"
+          ? ` [ditolak${l.alasan ? `: ${l.alasan}` : ""}]`
+          : "";
+    return `${i + 1}. ${l.nama} - ${fmt(l.jumlah, 2)} ${l.satuan} (${URGENSI_LABEL[l.urgensi] ?? l.urgensi})${ket ? ` · ${ket}` : ""}${kep}`;
+  });
+  return [
+    `*Mohon persetujuan Permintaan Obat*`,
+    `Nomor: ${p.nomor}`,
+    `Klinik: ${estateLabel(p.klinik)} · Tanggal: ${p.tanggal.split("-").reverse().join("/")}${p.periode ? ` · Periode: ${p.periode}` : ""}`,
+    `Untuk: ${TTD_LEVEL_LABEL[level]} - ${[o?.nama, o?.jabatan].filter(Boolean).join(", ") || "-"}`,
+    sudah.length ? `Sudah ditandatangani: ${sudah.join("; ")}` : "",
+    "",
+    `Item (${p.lines.length}):`,
+    items.join("\n") + (p.lines.length > 80 ? `\n... dan ${p.lines.length - 80} item lain` : ""),
+    "",
+    `Mohon dicek. Balas *SETUJU* bila semua disetujui, atau sebutkan *nomor item* yang dikurangi (berapa) / ditolak beserta alasannya. Balas *TIDAK* bila seluruh permintaan ditolak.`,
+  ]
+    .filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== ""))
+    .join("\n");
+}
+
+// Recording the WhatsApp answer of the next box, with the decision per item in the reply.
+function CatatWaPermintaan({ p, level, onClose, onDone }: { p: Permintaan; level: (typeof TTD_URUT)[number]; onClose: () => void; onDone: () => void }) {
+  const [item, setItem] = useState<Record<number, KeputusanItem>>(() => keputusanAwal(p.lines));
+  const [cek, setCek] = useState(false);
+  const set = (id: number, patch: Partial<KeputusanItem>) => setItem((x) => ({ ...x, [id]: { ...x[id], ...patch } }));
+  const n = (s: PermintaanLineStatus) => p.lines.filter((l) => item[l.id!].status === s).length;
+  return (
+    <CatatJawabanWa
+      kotak={TTD_LEVEL_LABEL[level]}
+      namaAwal={p.ttd?.[level]?.nama ?? ""}
+      jabatanAwal={p.ttd?.[level]?.jabatan ?? ""}
+      cekSetuju={() => {
+        const salah = p.lines.filter((l) => keputusanJumlahSalah(l, item[l.id!]) || keputusanAlasanKurang(item[l.id!]));
+        if (!salah.length) return null;
+        setCek(true);
+        return `Lengkapi item Sebagian (jumlah disetujui) / Ditolak (alasan): ${salah.map((l) => l.nama).join(", ")}`;
+      }}
+      onSimpan={async (j) => {
+        await api.permintaanTtdWa(p.id, {
+          level,
+          ...j,
+          lines: p.lines.map((l) => ({ id: l.id!, status: item[l.id!].status, disetujui: item[l.id!].disetujui === "" ? null : Number(item[l.id!].disetujui), alasan: item[l.id!].alasan.trim() })),
+        });
+        onDone();
+      }}
+      onClose={onClose}
+    >
+      <div>
+        <p className="text-xs font-medium text-[var(--text-secondary)] mb-1">
+          Item sesuai balasan WA{" "}
+          <span className="font-normal text-[var(--text-muted)]">
+            ({n("APPROVED")} approved · {n("SEBAGIAN")} sebagian · {n("DITOLAK")} ditolak) · yang tidak disebut di balasan biarkan Approved
+          </span>
+        </p>
+        <KeputusanTabel lines={p.lines} item={item} set={set} cek={cek} kolom="Di balasan WA" sumber="balasan WA" />
+      </div>
+    </CatatJawabanWa>
+  );
+}
+
 // ---- Surat offline: the form signed in full on paper, uploaded as photos (one per page) with the names as written in
 // each box not signed in the app and the decision per item as on the paper; the request becomes final ----
 type KeputusanItem = { status: PermintaanLineStatus; disetujui: string; alasan: string };
@@ -1124,27 +1302,18 @@ function SuratOffline({ p, onClose, onDone }: { p: Permintaan; onClose: () => vo
   const [ttd, setTtd] = useState(
     () => Object.fromEntries(kosong.map((k) => [k, { nama: p.ttd?.[k]?.nama ?? "", jabatan: p.ttd?.[k]?.jabatan ?? "" }])) as Record<string, { nama: string; jabatan: string }>
   );
-  const [item, setItem] = useState<Record<number, KeputusanItem>>(() =>
-    Object.fromEntries(
-      p.lines.map((l) => {
-        const status: PermintaanLineStatus = !l.status || l.status === "MENUNGGU" ? "APPROVED" : l.status;
-        return [l.id!, { status, disetujui: status === "SEBAGIAN" && l.disetujui !== null && l.disetujui !== undefined ? String(l.disetujui) : "", alasan: l.alasan ?? "" }];
-      })
-    )
-  );
+  const [item, setItem] = useState<Record<number, KeputusanItem>>(() => keputusanAwal(p.lines));
   const [cek, setCek] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const set = (id: number, patch: Partial<KeputusanItem>) => setItem((x) => ({ ...x, [id]: { ...x[id], ...patch } }));
-  const jumlahSalah = (l: (typeof p.lines)[number]) => item[l.id!].status === "SEBAGIAN" && !(Number(item[l.id!].disetujui) > 0 && Number(item[l.id!].disetujui) < l.jumlah);
-  const alasanKurang = (l: (typeof p.lines)[number]) => perluAlasan(item[l.id!].status) && item[l.id!].alasan.trim().length < 3;
   const n = (s: PermintaanLineStatus) => p.lines.filter((l) => item[l.id!].status === s).length;
   const kirim = async () => {
     setError("");
     if (!fotos.length) return setError("Upload foto surat yang sudah ditandatangani (semua halaman)");
     const tanpaNama = kosong.filter((k) => ttd[k].nama.trim().length < 2);
     if (tanpaNama.length) return setCek(true), setError(`Isi nama penanda tangan sesuai surat: ${tanpaNama.map((k) => TTD_LEVEL_LABEL[k]).join(", ")}`);
-    const salah = p.lines.filter((l) => jumlahSalah(l) || alasanKurang(l));
+    const salah = p.lines.filter((l) => keputusanJumlahSalah(l, item[l.id!]) || keputusanAlasanKurang(item[l.id!]));
     if (salah.length) return setCek(true), setError(`Lengkapi item Sebagian (jumlah disetujui) / Ditolak (alasan): ${salah.map((l) => l.nama).join(", ")}`);
     if (!window.confirm(`Simpan ${p.nomor} sebagai Disetujui dari surat bertanda tangan?\n${n("APPROVED")} approved, ${n("SEBAGIAN")} sebagian, ${n("DITOLAK")} ditolak. Setelah ini dokumen final.`)) return;
     setBusy(true);
@@ -1220,67 +1389,7 @@ function SuratOffline({ p, onClose, onDone }: { p: Permintaan; onClose: () => vo
             ({n("APPROVED")} approved · {n("SEBAGIAN")} sebagian · {n("DITOLAK")} ditolak)
           </span>
         </p>
-        <div className="bg-white border border-[var(--border)] rounded-md overflow-auto max-h-[360px]">
-          <table className="w-full text-sm">
-            <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)] sticky top-0">
-              <tr className="text-left">
-                <th className="px-2 py-1.5">No</th>
-                <th className="px-2 py-1.5">Uraian</th>
-                <th className="px-2 py-1.5 text-right">Diminta</th>
-                <th className="px-2 py-1.5 w-36">Di surat</th>
-                <th className="px-2 py-1.5 w-24">Disetujui</th>
-                <th className="px-2 py-1.5">Alasan</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.lines.map((l, i) => {
-                const e = item[l.id!];
-                return (
-                  <tr key={l.id} className="border-t border-[var(--border)] align-top">
-                    <td className="px-2 py-1 text-[var(--text-muted)]">{i + 1}</td>
-                    <td className="px-2 py-1">{l.nama}</td>
-                    <td className="px-2 py-1 text-right whitespace-nowrap">
-                      {fmt(l.jumlah, 2)} {l.satuan}
-                    </td>
-                    <td className="px-2 py-1">
-                      <select value={e.status} onChange={(ev) => set(l.id!, { status: ev.target.value as PermintaanLineStatus, disetujui: "" })} className={cellIn}>
-                        <option value="APPROVED">Approved</option>
-                        <option value="SEBAGIAN">Sebagian</option>
-                        <option value="DITOLAK">Ditolak</option>
-                      </select>
-                    </td>
-                    <td className="px-2 py-1">
-                      {e.status === "SEBAGIAN" ? (
-                        <input
-                          type="number"
-                          min={0}
-                          max={l.jumlah}
-                          value={e.disetujui}
-                          onChange={(ev) => set(l.id!, { disetujui: ev.target.value })}
-                          placeholder="berapa?"
-                          className={`${cellIn} ${cek && jumlahSalah(l) ? merah : ""}`}
-                        />
-                      ) : (
-                        <span className="text-xs text-[var(--text-muted)]">{e.status === "APPROVED" ? fmt(l.jumlah, 2) : "0"}</span>
-                      )}
-                    </td>
-                    <td className="px-2 py-1">
-                      {perluAlasan(e.status) && (
-                        <input
-                          value={e.alasan}
-                          onChange={(ev) => set(l.id!, { alasan: ev.target.value })}
-                          placeholder="Alasan sesuai surat (wajib)"
-                          maxLength={300}
-                          className={`${cellIn} ${cek && alasanKurang(l) ? merah : ""}`}
-                        />
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <KeputusanTabel lines={p.lines} item={item} set={set} cek={cek} kolom="Di surat" sumber="surat" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {error && <span className="text-sm text-[var(--accent-red)]">{error}</span>}

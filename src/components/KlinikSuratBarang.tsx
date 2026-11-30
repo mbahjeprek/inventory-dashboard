@@ -9,6 +9,7 @@ import { waktuTtd } from "../lib/permintaanSurat";
 import { SB_LABEL, SB_URUT, formatNomor, gabungNomor, ikutTanggal, pisahNomor, suratBarangHtml } from "../lib/suratBarang";
 import { EvidenceInput, EvidenceLink, useEvidenceEnabled } from "./EvidenceInput";
 import { KonfirmasiTtd } from "./KonfirmasiTtd";
+import { CatatJawabanWa, WaKotak, WaTombol } from "./WaPersetujuan";
 import { mewakili } from "../lib/mewakili";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
@@ -471,6 +472,31 @@ export function SuratBarangDetail({ id, onBack }: { id: number; onBack: () => vo
   );
 }
 
+// The letter as a WhatsApp message to the signer of `level`: the barang and the answer asked (SETUJU or TIDAK).
+function waTeksSurat(s: SuratBarang, level: SbBox) {
+  const sudah = SB_URUT.filter((k) => s.approval?.[k]).map((k) => `${SB_LABEL[k]}: ${s.approval[k]!.nama}`);
+  const barang = s.items
+    .slice(0, 60)
+    .map((i, n) => `${n + 1}. ${i.nama}${i.type ? ` (${i.type})` : ""} - ${i.qty.toLocaleString("id-ID")} ${i.satuan}${i.keterangan ? ` · ${i.keterangan}` : ""}`)
+    .join("\n");
+  return [
+    `*Mohon persetujuan Permintaan Barang Klinik*`,
+    `Nomor: ${s.nomor || "-"}`,
+    `Perihal: ${s.perihal || "-"}`,
+    `Tanggal: ${tgl(s.tanggal)}`,
+    `Untuk: ${SB_LABEL[level]} - ${s.ttd?.[level]?.nama || "-"}`,
+    sudah.length ? `Sudah ditandatangani: ${sudah.join("; ")}` : "",
+    s.keperluan ? `Keperluan: ${s.keperluan}` : "",
+    "",
+    `Barang (${s.items.length}):`,
+    barang + (s.items.length > 60 ? `\n... dan ${s.items.length - 60} barang lain` : ""),
+    "",
+    `Mohon dicek. Balas *SETUJU* bila disetujui, atau *TIDAK* disertai alasannya.`,
+  ]
+    .filter((x, i, a) => x !== "" || (i > 0 && a[i - 1] !== ""))
+    .join("\n");
+}
+
 function TtdPanel({ s, onDone }: { s: SuratBarang; onDone: () => void }) {
   const { user } = useAuth();
   const [tolakMode, setTolakMode] = useState(false);
@@ -479,8 +505,11 @@ function TtdPanel({ s, onDone }: { s: SuratBarang; onDone: () => void }) {
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
   const [yakin, setYakin] = useState(false);
+  // Recording the WhatsApp answer of the next box.
+  const [wa, setWa] = useState(false);
   if (s.status === "DRAFT") return null;
   const berikut = SB_URUT.find((k) => !s.approval?.[k]);
+  const bisaWa = s.status === "DIAJUKAN" && !!s.bisa_wa && !!berikut;
   const bisa = s.status === "DIAJUKAN" ? (s.bisa_ttd ?? [])[0] : undefined;
   const bisaOffline = s.status === "DIAJUKAN" && can(user, "klinik.ttd_offline");
   const kirim = async (aksi: "SETUJU" | "TOLAK") => {
@@ -505,18 +534,36 @@ function TtdPanel({ s, onDone }: { s: SuratBarang; onDone: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-semibold text-[var(--text-primary)]">Tanda Tangan</p>
         <StatusSuratBarang s={s} />
-        {bisaOffline && !offline && (
-          <button onClick={() => setOffline(true)} className={`${btn} ml-auto`} title="Surat ini sudah ditandatangani lengkap di kertas: upload fotonya, surat langsung Disetujui">
+        <span className="ml-auto" />
+        {bisaWa && !wa && !offline && (
+          <WaTombol teks={waTeksSurat(s, berikut!)} untuk={`${SB_LABEL[berikut!]} (${s.ttd?.[berikut!]?.nama || "-"})`} onCatat={() => (setWa(true), setOffline(false))} />
+        )}
+        {bisaOffline && !offline && !wa && (
+          <button onClick={() => setOffline(true)} className={btn} title="Surat ini sudah ditandatangani lengkap di kertas: upload fotonya, surat langsung Disetujui">
             <FileUp size={15} /> Upload surat bertanda tangan
           </button>
         )}
       </div>
       {offline && <SuratOffline s={s} onClose={() => setOffline(false)} onDone={() => (setOffline(false), onDone())} />}
+      {wa && berikut && (
+        <CatatJawabanWa
+          key={berikut}
+          kotak={SB_LABEL[berikut]}
+          namaAwal={s.ttd?.[berikut]?.nama ?? ""}
+          bolehTolak={berikut !== "dimohon"}
+          onSimpan={async (j) => {
+            await api.sbTtdWa(s.id, { level: berikut, aksi: j.aksi, nama: j.nama, tanggal: j.tanggal, alasan: j.alasan, evidence_id: j.evidence_id });
+            setWa(false);
+            onDone();
+          }}
+          onClose={() => setWa(false)}
+        />
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {SB_URUT.map((k) => {
           const a = s.approval?.[k];
           const now = bisa === k;
-          const wk = !!a && mewakili(a.nama, s.ttd?.[k]?.nama, a.offline);
+          const wk = !!a && mewakili(a.nama, s.ttd?.[k]?.nama, a.offline || a.cara === "WA");
           return (
             <div
               key={k}
@@ -527,6 +574,9 @@ function TtdPanel({ s, onDone }: { s: SuratBarang; onDone: () => void }) {
                 {SB_LABEL[k]}
               </p>
               <p className="text-sm font-medium text-[var(--text-primary)] leading-tight mt-0.5">{(wk ? s.ttd?.[k]?.nama : a?.nama || s.ttd?.[k]?.nama) || "-"}</p>
+              {a?.cara === "WA" ? (
+                <WaKotak a={a} />
+              ) : (
               <p className={`text-[11px] mt-0.5 ${a ? "text-[var(--accent-green)]" : now ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}>
                 {a?.offline
                   ? `Di surat asli · diupload ${waktuTtd(a.at)}`
@@ -537,9 +587,12 @@ function TtdPanel({ s, onDone }: { s: SuratBarang; onDone: () => void }) {
                     : now
                       ? "Giliran Anda tanda tangan"
                       : k === berikut && s.status === "DIAJUKAN"
-                        ? "Giliran tanda tangan"
+                        ? bisaWa
+                          ? "Giliran tanda tangan (di aplikasi atau via WA)"
+                          : "Giliran tanda tangan"
                         : "Menunggu kotak sebelumnya"}
               </p>
+              )}
               {a?.offline && (
                 <p className="text-[11px] mt-0.5 flex flex-wrap gap-x-2">
                   {(a.fotos ?? []).map((f, i) => (

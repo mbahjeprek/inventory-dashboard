@@ -271,6 +271,8 @@ function requiredPerms(req: express.Request): Need {
   if (is(/^\/klinik-permintaan\/(menunggu|\d+\/ttd)$/)) return TTD_PERMS;
   // Surat offline: the paper form signed in full, uploaded by an account with the tick for it (it makes the request final).
   if (is(/^\/klinik-permintaan\/\d+\/surat-offline$/)) return ["klinik.ttd_offline"];
+  // Persetujuan lewat WhatsApp: recorded by the pembuat (Input Klinik) or the Upload surat tick (the route checks which).
+  if (is(/^\/klinik-(permintaan|surat-barang)\/\d+\/ttd-wa$/)) return ["klinik.input", "klinik.ttd_offline"];
   if (is(/^\/klinik-permintaan\/\d+$/) && m === "GET") return ["klinik.view", ...TTD_PERMS];
   // Pemenuhan: dipenuhi / tanggal with Input Klinik, the status approval with Approve Permintaan Obat (checked in the route).
   if (is(/^\/klinik-permintaan\/\d+\/pemenuhan$/)) return ["klinik.input", "klinik.permintaan_approve", ...TTD_ITEM_PERMS];
@@ -5318,7 +5320,7 @@ app.get("/api/klinik-permintaan/:id", async (req, res) => {
   if (!p) return res.status(404).json({ error: "Permintaan tidak ditemukan" });
   if (!checkKlinik(req, res, p.klinik)) return;
   const lines = await queryMany("SELECT * FROM klinik_permintaan_line WHERE permintaan_id = @id ORDER BY urut, id", { id: p.id });
-  res.json({ ...p, lines, bisa_ttd: permintaanBisaTtd(req.user!, p, await akunEstate()) });
+  res.json({ ...p, lines, bisa_ttd: permintaanBisaTtd(req.user!, p, await akunEstate()), bisa_wa: p.status === "DIAJUKAN" && bolehCatatWa(req.user!, p) });
 });
 
 type PLine = { obat_kode: string | null; nama: string; satuan: string; jumlah: number; urgensi: string; stok: number | null; stok_text: string; keterangan: string };
@@ -5664,6 +5666,117 @@ app.post("/api/klinik-permintaan/:id/surat-offline", async (req, res) => {
   res.json({ success: true, status: "DISETUJUI" });
 });
 
+// ---- Persetujuan lewat WhatsApp: the next box approved over WhatsApp ----
+// The pembuat sends the list to the signer (manager) in WhatsApp ("Kirim WA"); when the answer comes he records it here
+// with the capture of the reply: the box is marked "DISETUJUI VIA WHATSAPP" (cara WA) with the name of who answered and
+// the date of the reply, and the items take the decisions in the reply (Sebagian / Ditolak with alasan). A TIDAK sends
+// the request back to the klinik as a draft, like a refusal in the app. Recorded by the account that made the request,
+// one with Upload surat bertanda tangan, or a Super User.
+const bolehCatatWa = (u: SessionUser, row: any) => u.role === "superuser" || (row.user_id != null && row.user_id === u.id) || u.perms.includes("klinik.ttd_offline");
+// The item rank of a box's decisions (as ITEM_RANK_LABEL): Diketahui 1, Disetujui 1 2, Disetujui 2 3.
+const TTD_LEVEL_RANK: Record<string, number> = { dibuat: 0, diketahui: 1, disetujui1: 2, disetujui2: 3 };
+type WaJawab = { nama: string; jabatan: string; tanggal: string; alasan: string; tolak: boolean };
+function waJawaban(req: express.Request, jabatanKotak: string): { error: string } | WaJawab {
+  const b = req.body ?? {};
+  const tolak = b.aksi === "TOLAK";
+  const nama = String(b.nama ?? "").trim().slice(0, 100);
+  if (nama.length < 2) return { error: "Isi nama yang menjawab di WhatsApp" };
+  const tanggal = String(b.tanggal ?? "");
+  if (!isIsoDate(tanggal) || tanggal > jakartaToday()) return { error: "Tanggal balasan WhatsApp tidak valid" };
+  const alasan = String(b.alasan ?? "").trim().slice(0, 500);
+  if (tolak && alasan.length < 3) return { error: "Tulis alasan penolakan dari balasan WhatsApp" };
+  return { nama, jabatan: String(b.jabatan ?? jabatanKotak ?? "").trim().slice(0, 100), tanggal, alasan, tolak };
+}
+
+app.post("/api/klinik-permintaan/:id/ttd-wa", async (req, res) => {
+  const u = req.user!;
+  const p = await queryOne<any>("SELECT * FROM klinik_permintaan WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!p) return res.status(404).json({ error: "Permintaan tidak ditemukan" });
+  if (!checkKlinik(req, res, p.klinik)) return;
+  if (p.status !== "DIAJUKAN") return res.status(409).json({ error: p.status === "DRAFT" ? "Ajukan permintaan dulu" : "Permintaan sudah disetujui lengkap" });
+  if (!bolehCatatWa(u, p)) return res.status(403).json({ error: "Jawaban WhatsApp dicatat oleh pembuat permintaan ini (atau akun dengan hak Upload surat bertanda tangan)" });
+  const level = ttdBerikut(p.approval)!;
+  if (req.body?.level && req.body.level !== level) return res.status(409).json({ error: `Tanda tangan berurutan: sekarang giliran ${TTD_LEVEL_LABEL[level]}; muat ulang halamannya` });
+  if (!evidenceEnabled()) return res.status(400).json({ error: "Penyimpanan foto belum aktif; capture WhatsApp tidak bisa disimpan" });
+  const j = waJawaban(req, p.ttd?.[level]?.jabatan ?? "");
+  if ("error" in j) return res.status(400).json({ error: j.error });
+  const rank = TTD_LEVEL_RANK[level] ?? 0;
+  // The decisions in the reply, checked before the photo is taken.
+  const keputusan = [] as { id: number; nama: string; status: string; disetujui: number | null; alasan: string; satuan: string; jumlah: number }[];
+  if (!j.tolak) {
+    const lines = await queryMany<any>("SELECT * FROM klinik_permintaan_line WHERE permintaan_id = @id ORDER BY id", { id: p.id });
+    const input = new Map<number, any>((Array.isArray(req.body?.lines) ? req.body.lines : []).map((x: any) => [Number(x?.id), x]));
+    for (const l of lines) {
+      const it = input.get(l.id);
+      if (!it || !["APPROVED", "SEBAGIAN", "DITOLAK"].includes(it.status)) continue;
+      const status = it.status as string;
+      const alasan = status === "APPROVED" ? "" : String(it.alasan ?? "").trim().slice(0, 300);
+      const disetujui = status === "APPROVED" ? Number(l.jumlah) : status === "DITOLAK" ? 0 : Number(it.disetujui);
+      if (status === l.status && disetujui === (l.disetujui === null ? null : Number(l.disetujui)) && alasan === (l.alasan ?? "")) continue;
+      if ((l.approval_level ?? 0) > rank)
+        return res.status(409).json({ error: `${l.nama}: sudah diputuskan ${l.approval_oleh ?? ""} (${ITEM_RANK_LABEL[l.approval_level]}); ${TTD_LEVEL_LABEL[level]} tidak bisa mengubahnya` });
+      if (status === "SEBAGIAN" && !(disetujui > 0 && disetujui < Number(l.jumlah)))
+        return res.status(400).json({ error: `${l.nama}: isi jumlah yang disetujui (lebih dari 0 dan kurang dari ${fmtQty(l.jumlah)} ${l.satuan})` });
+      if (status !== "APPROVED" && alasan.length < 3) return res.status(400).json({ error: `${l.nama}: isi alasan ${status === "DITOLAK" ? "ditolak" : "disetujui sebagian"} sesuai balasan WhatsApp` });
+      keputusan.push({ id: l.id, nama: l.nama, status, disetujui, alasan, satuan: l.satuan, jumlah: Number(l.jumlah) });
+    }
+  }
+  const ev = await claimEvidence(req, res);
+  if (ev === undefined) return;
+  const at = new Date().toISOString();
+  const wa = { nama: j.nama, jabatan: j.jabatan, at, cara: "WA", tanggal: j.tanggal, fotos: [ev], catat_oleh: u.nama, catat_user_id: u.id };
+  if (j.tolak) {
+    const ok = await queryOne(
+      "UPDATE klinik_permintaan SET status = 'DRAFT', diajukan_at = NULL, approval = '{}'::jsonb, tolak = @tolak::jsonb, updated_at = now() WHERE id = @id AND status = 'DIAJUKAN' AND COALESCE(approval, '{}'::jsonb) = @lama::jsonb RETURNING id",
+      { tolak: JSON.stringify({ ...wa, level, alasan: j.alasan }), lama: JSON.stringify(p.approval ?? {}), id: p.id }
+    );
+    if (!ok) return res.status(409).json({ error: "Permintaan ini baru saja berubah (ditandatangani / disetujui); muat ulang halamannya" });
+    await logActivity(req, { module: "KLINIK", estate: p.klinik, aksi: "Tolak Permintaan Obat (WA)", objek: p.nomor, detail: `${TTD_LEVEL_LABEL[level]}: ${j.nama} lewat WhatsApp ${j.tanggal} · alasan: ${j.alasan}` });
+    return res.json({ success: true, status: "DRAFT" });
+  }
+  const approval = { ...(p.approval ?? {}), [level]: wa };
+  const lengkap = !ttdBerikut(approval);
+  const oleh = `${j.nama} (WA, dicatat ${u.nama})`;
+  let otomatis = 0;
+  try {
+    await withTransaction(async (c) => {
+      const r = await queryOne(
+        "UPDATE klinik_permintaan SET approval = @approval::jsonb, status = @status, updated_at = now() WHERE id = @id AND status = 'DIAJUKAN' AND COALESCE(approval, '{}'::jsonb) = @lama::jsonb RETURNING id",
+        { approval: JSON.stringify(approval), status: lengkap ? "DISETUJUI" : "DIAJUKAN", lama: JSON.stringify(p.approval ?? {}), id: p.id },
+        c
+      );
+      if (!r) throw new AksesError("Permintaan ini baru saja berubah (ditandatangani / disetujui); muat ulang halamannya");
+      for (const k of keputusan)
+        await execute(
+          "UPDATE klinik_permintaan_line SET status = @status, disetujui = @disetujui, alasan = @alasan, approval_oleh = @oleh, approval_at = now(), approval_level = @rank WHERE id = @id",
+          { ...k, oleh, rank },
+          c
+        );
+      // The last box closes it: an item nobody decided is approved in full (as a signature in the app does).
+      if (lengkap)
+        otomatis = (
+          await queryMany(
+            "UPDATE klinik_permintaan_line SET status = 'APPROVED', disetujui = jumlah, alasan = '', approval_oleh = @oleh, approval_at = now(), approval_level = @rank WHERE permintaan_id = @id AND status = 'MENUNGGU' RETURNING id",
+            { oleh, rank, id: p.id },
+            c
+          )
+        ).length;
+    });
+  } catch (e: any) {
+    return res.status(e instanceof AksesError ? 409 : 400).json({ error: e?.message ?? "Gagal menyimpan" });
+  }
+  await logActivity(req, {
+    module: "KLINIK",
+    estate: p.klinik,
+    aksi: "Persetujuan WA Permintaan Obat",
+    objek: p.nomor,
+    detail: `${TTD_LEVEL_LABEL[level]}: ${j.nama}${j.jabatan ? ` (${j.jabatan})` : ""} lewat WhatsApp ${j.tanggal}${keputusan
+      .map((k) => `; ${k.nama}: ${k.status}${k.status === "SEBAGIAN" ? ` ${fmtQty(k.disetujui ?? 0)}/${fmtQty(k.jumlah)} ${k.satuan}` : ""}${k.alasan ? ` (${k.alasan})` : ""}`)
+      .join("")}${lengkap ? ` · lengkap, final${otomatis ? ` · ${otomatis} item yang masih menunggu otomatis Approved` : ""}` : ` · belum: ${TTD_LEVELS.filter((k) => !approval[k]).map((k) => TTD_LEVEL_LABEL[k]).join(", ")}`}`,
+  });
+  res.json({ success: true, status: lengkap ? "DISETUJUI" : "DIAJUKAN" });
+});
+
 app.delete("/api/klinik-permintaan/:id", async (req, res) => {
   const p = await queryOne<any>("SELECT * FROM klinik_permintaan WHERE id = @id", { id: Number(req.params.id) || 0 });
   if (!p) return res.status(404).json({ error: "Permintaan tidak ditemukan" });
@@ -5765,7 +5878,7 @@ app.get("/api/klinik-surat-barang/:id", async (req, res) => {
   const s = await queryOne<any>("SELECT * FROM klinik_surat_barang WHERE id = @id", { id: Number(req.params.id) || 0 });
   if (!s) return res.status(404).json({ error: "Surat tidak ditemukan" });
   if (!checkKlinik(req, res, s.klinik)) return;
-  res.json({ ...s, bisa_ttd: sbBisaTtd(req.user!, s, await akunEstate()) });
+  res.json({ ...s, bisa_ttd: sbBisaTtd(req.user!, s, await akunEstate()), bisa_wa: s.status === "DIAJUKAN" && bolehCatatWa(req.user!, s) });
 });
 
 app.post("/api/klinik-surat-barang", async (req, res) => {
@@ -5902,6 +6015,52 @@ app.post("/api/klinik-surat-barang/:id/surat-offline", async (req, res) => {
 });
 
 // Rekap Permintaan: every requested item of the account's kliniks (or one), as the request spreadsheet.
+// Persetujuan lewat WhatsApp of a Permintaan Barang: the next box (Diperiksa / Disetujui Oleh) recorded from the reply
+// with its capture, as for the Permintaan Obat (bolehCatatWa / waJawaban). TIDAK sends the letter back as a draft.
+app.post("/api/klinik-surat-barang/:id/ttd-wa", async (req, res) => {
+  const u = req.user!;
+  const s = await queryOne<any>("SELECT * FROM klinik_surat_barang WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!s) return res.status(404).json({ error: "Surat tidak ditemukan" });
+  if (!checkKlinik(req, res, s.klinik)) return;
+  if (s.status !== "DIAJUKAN") return res.status(409).json({ error: s.status === "DRAFT" ? "Ajukan surat dulu" : "Surat sudah disetujui lengkap" });
+  if (!bolehCatatWa(u, s)) return res.status(403).json({ error: "Jawaban WhatsApp dicatat oleh pembuat surat ini (atau akun dengan hak Upload surat bertanda tangan)" });
+  const level = sbBerikut(s.approval)!;
+  if (req.body?.level && req.body.level !== level) return res.status(409).json({ error: `Tanda tangan berurutan: sekarang giliran ${SB_LABEL[level]}; muat ulang halamannya` });
+  if (!evidenceEnabled()) return res.status(400).json({ error: "Penyimpanan foto belum aktif; capture WhatsApp tidak bisa disimpan" });
+  const j = waJawaban(req, "");
+  if ("error" in j) return res.status(400).json({ error: j.error });
+  if (j.tolak && level === "dimohon") return res.status(400).json({ error: "Kotak Dimohon Oleh tidak bisa menolak; ubah lewat draft" });
+  const ev = await claimEvidence(req, res);
+  if (ev === undefined) return;
+  const at = new Date().toISOString();
+  const wa = { nama: j.nama, at, cara: "WA", tanggal: j.tanggal, fotos: [ev], catat_oleh: u.nama, catat_user_id: u.id };
+  const objek = `${s.nomor} · ${s.perihal}`;
+  if (j.tolak) {
+    const ok = await queryOne(
+      "UPDATE klinik_surat_barang SET status = 'DRAFT', diajukan_at = NULL, approval = '{}'::jsonb, tolak = @tolak::jsonb, updated_at = now() WHERE id = @id AND status = 'DIAJUKAN' AND approval = @lama::jsonb RETURNING id",
+      { tolak: JSON.stringify({ ...wa, level, alasan: j.alasan }), lama: JSON.stringify(s.approval ?? {}), id: s.id }
+    );
+    if (!ok) return res.status(409).json({ error: "Surat ini baru saja berubah (ditandatangani / disetujui); muat ulang halamannya" });
+    await logActivity(req, { module: "KLINIK", estate: s.klinik, aksi: "Tolak Permintaan Barang Klinik (WA)", objek, detail: `${SB_LABEL[level]}: ${j.nama} lewat WhatsApp ${j.tanggal} · alasan: ${j.alasan}` });
+    return res.json({ success: true, status: "DRAFT" });
+  }
+  const approval = { ...(s.approval ?? {}), [level]: wa };
+  const lengkap = !sbBerikut(approval);
+  const ok = await queryOne(
+    "UPDATE klinik_surat_barang SET approval = @approval::jsonb, status = @status, updated_at = now() WHERE id = @id AND status = 'DIAJUKAN' AND approval = @lama::jsonb RETURNING id",
+    { approval: JSON.stringify(approval), lama: JSON.stringify(s.approval ?? {}), status: lengkap ? "DISETUJUI" : "DIAJUKAN", id: s.id }
+  );
+  if (!ok) return res.status(409).json({ error: "Surat ini baru saja berubah; muat ulang halamannya" });
+  await logActivity(req, {
+    module: "KLINIK",
+    estate: s.klinik,
+    aksi: "Persetujuan WA Permintaan Barang Klinik",
+    objek,
+    detail: `${SB_LABEL[level]}: ${j.nama} lewat WhatsApp ${j.tanggal}${lengkap ? " · lengkap, disetujui" : ` · berikutnya ${SB_LABEL[sbBerikut(approval)!]}`}`,
+  });
+  res.json({ success: true, status: lengkap ? "DISETUJUI" : "DIAJUKAN" });
+});
+
 app.get("/api/klinik-permintaan-rekap", async (req, res) => {
   const klinik = String(req.query.klinik ?? "");
   const kliniks = KLINIK_OPTIONS.filter((k) => (!klinik || k === klinik) && estateAllowed(req.user!, k));

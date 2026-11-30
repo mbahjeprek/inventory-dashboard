@@ -392,7 +392,8 @@ export type PermintaanUrgensi = "HIGH" | "MEDIUM" | "LOW";
 export type PermintaanLineStatus = "MENUNGGU" | "APPROVED" | "SEBAGIAN" | "DITOLAK";
 export type PermintaanOrang = { nama: string; jabatan: string };
 // offline: signed on the paper form, uploaded as photos (fotos, one per page) by upload_oleh.
-export type PermintaanTtdOleh = { nama: string; jabatan: string; user_id?: number; at: string; offline?: boolean; fotos?: string[]; upload_oleh?: string };
+// cara WA: approved over WhatsApp, recorded by catat_oleh with the capture of the reply (fotos) and its date (tanggal).
+export type PermintaanTtdOleh = { nama: string; jabatan: string; user_id?: number; at: string; offline?: boolean; fotos?: string[]; upload_oleh?: string; cara?: "WA"; tanggal?: string; catat_oleh?: string };
 export type PermintaanMenunggu = Pick<Permintaan, "id" | "klinik" | "nomor" | "tanggal" | "periode" | "departemen" | "created_by" | "diajukan_at" | "approval" | "ttd"> & {
   items: number;
   high: number;
@@ -830,7 +831,7 @@ export type ChatMessage = { id: number; user_id: number; nama: string; isi: stri
 // or uploaded signed on paper (offline, with the photos).
 export type SbOrang = { nama: string; jabatan: string };
 export type SbItem = { nama: string; type: string; qty: number; satuan: string; keterangan: string };
-export type SbTtdOleh = { nama: string; user_id?: number; at: string; offline?: boolean; fotos?: string[]; upload_oleh?: string };
+export type SbTtdOleh = { nama: string; user_id?: number; at: string; offline?: boolean; fotos?: string[]; upload_oleh?: string; cara?: "WA"; tanggal?: string; catat_oleh?: string };
 export type SbBox = "dimohon" | "diperiksa" | "disetujui";
 export interface SuratBarang {
   id: number;
@@ -851,6 +852,8 @@ export interface SuratBarang {
   created_at: string;
   diajukan_at: string | null;
   bisa_ttd?: SbBox[];
+  // May this account record a WhatsApp answer (the pembuat / Upload surat tick)?
+  bisa_wa?: boolean;
 }
 export type SuratBarangRow = Pick<SuratBarang, "id" | "klinik" | "nomor" | "tanggal" | "perihal" | "status" | "approval" | "tolak" | "created_by" | "created_at" | "diajukan_at"> & { items: number };
 export type SuratBarangInput = Pick<SuratBarang, "nomor" | "tanggal" | "perihal" | "kepada" | "cc" | "dari" | "keperluan" | "items" | "ttd"> & { klinik: string; ajukan?: boolean };
@@ -1756,6 +1759,11 @@ export const api = {
     id: number,
     body: { evidence_ids: string[]; ttd: Partial<Record<keyof PermintaanTtd, { nama: string; jabatan: string }>>; lines: { id: number; status: PermintaanLineStatus; disetujui: number | null; alasan: string }[] }
   ) => req<{ success: boolean; status: Permintaan["status"] }>(`/api/klinik-permintaan/${id}/surat-offline`, { method: "POST", body: JSON.stringify(body) }),
+  // Persetujuan lewat WhatsApp of the next box (see WaPersetujuan).
+  permintaanTtdWa: (
+    id: number,
+    body: { level: string; aksi: "SETUJU" | "TOLAK"; nama: string; jabatan: string; tanggal: string; alasan: string; evidence_id: string; lines?: { id: number; status: PermintaanLineStatus; disetujui: number | null; alasan: string }[] }
+  ) => req<{ success: boolean; status: Permintaan["status"] }>(`/api/klinik-permintaan/${id}/ttd-wa`, { method: "POST", body: JSON.stringify(body) }),
   permintaanDelete: (id: number) => req<{ success: boolean }>(`/api/klinik-permintaan/${id}`, { method: "DELETE" }),
   permintaanRekap: (params: Record<string, string>) => req<{ rows: PermintaanRekapRow[] }>(`/api/klinik-permintaan-rekap?${new URLSearchParams(params)}`),
   lengkapiList: (kind: LengkapiKind, estate: string, bulan: string) => req<LengkapiList>(`/api/lengkapi/${kind}?${new URLSearchParams({ estate, bulan })}`),
@@ -1944,6 +1952,8 @@ export const api = {
     req<{ success: boolean; status: SuratBarang["status"] }>(`/api/klinik-surat-barang/${id}/ttd`, { method: "POST", body: JSON.stringify(body) }),
   sbSuratOffline: (id: number, body: { evidence_ids: string[]; ttd: Partial<Record<SbBox, { nama: string }>> }) =>
     req<{ success: boolean; status: SuratBarang["status"] }>(`/api/klinik-surat-barang/${id}/surat-offline`, { method: "POST", body: JSON.stringify(body) }),
+  sbTtdWa: (id: number, body: { level: SbBox; aksi: "SETUJU" | "TOLAK"; nama: string; tanggal: string; alasan: string; evidence_id: string }) =>
+    req<{ success: boolean; status: SuratBarang["status"] }>(`/api/klinik-surat-barang/${id}/ttd-wa`, { method: "POST", body: JSON.stringify(body) }),
   baBelum: (modul: string, unit: string) => req<BaBelum>(`/api/berita-acara/belum?${new URLSearchParams({ modul, unit })}`),
   baBuat: (body: { modul: string; unit: string; tanggal: string; isian: Record<string, any>; ref_ids: number[] }) =>
     req<{ id: number; nomor: string }>("/api/berita-acara", { method: "POST", body: JSON.stringify(body) }),

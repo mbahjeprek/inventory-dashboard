@@ -24,7 +24,9 @@ export const mewakili = (signer: string | null | undefined, namaKotak: string | 
 // `kosong` = a box of a position nobody holds yet (no name), signed by someone for that jabatan: the signer's name
 // with "for <jabatan>".
 type Orang = { nama?: string | null; jabatan?: string | null } | null | undefined;
-export function kotakTtd(a: (Orang & { offline?: boolean }) | null | undefined, kotak: Orang) {
+export function kotakTtd(a: (Orang & { offline?: boolean; cara?: string }) | null | undefined, kotak: Orang) {
+  // Signed on paper or approved over WhatsApp: the answerer's own approval, named as recorded.
+  if (a && (a.offline || a.cara === "WA")) return { mode: null, nama: a.nama || kotak?.nama?.trim() || "", jabatan: a.jabatan || kotak?.jabatan?.trim() || "" };
   const nk = kotak?.nama?.trim() ?? "";
   const jk = kotak?.jabatan?.trim() ?? "";
   if (a && !a.offline && a.nama?.trim() && !nk) return { mode: "kosong" as const, nama: a.nama, jabatan: `for ${jk || a.jabatan || ""}`.trim() };

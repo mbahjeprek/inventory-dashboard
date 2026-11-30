@@ -58,9 +58,9 @@ export function suratBarangHtml(s: SuratBarang): string {
   const ttd = SB_URUT.map((k) => {
     const a = s.approval?.[k];
     // Signed "for" the person named in the box: the box keeps his name, the stamp says who signed.
-    const wk = !!a && mewakili(a.nama, s.ttd?.[k]?.nama, a.offline);
+    const wk = !!a && mewakili(a.nama, s.ttd?.[k]?.nama, a.offline || a.cara === "WA");
     const cap = a
-      ? `<div class="cap">${wk ? "for<br>" : ""}${a.offline ? "DITANDATANGANI DI SURAT ASLI<br>diupload " : "DISETUJUI SECARA ELEKTRONIK<br>"}${esc(waktu(a.at))}${wk ? `<br>oleh ${esc(a.nama)}` : ""}</div>`
+      ? `<div class="cap">${wk ? "for<br>" : ""}${a.cara === "WA" ? `DISETUJUI VIA WHATSAPP<br>${esc((a.tanggal ?? a.at.slice(0, 10)).split("-").reverse().join("/"))}` : `${a.offline ? "DITANDATANGANI DI SURAT ASLI<br>diupload " : "DISETUJUI SECARA ELEKTRONIK<br>"}${esc(waktu(a.at))}`}${wk ? `<br>oleh ${esc(a.nama)}` : ""}</div>`
       : "";
     return `<div class="tt"><div>${SB_LABEL[k]},</div><div class="ruang">${cap}</div><div class="nm"><b><u>${esc((wk ? s.ttd?.[k]?.nama : a?.nama || s.ttd?.[k]?.nama) || "")}</u></b></div></div>`;
   }).join("");

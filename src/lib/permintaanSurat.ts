@@ -82,7 +82,7 @@ export function permintaanHtml(p: Permintaan): string {
     const kt = kotakTtd(a, p.ttd?.[k]);
     const wk = kt.mode === "for";
     const ruang = a
-      ? `<div class="ruang el"><div class="cap">${wk ? "for<br>" : ""}${a.offline ? "DITANDATANGANI DI SURAT ASLI<br>diupload " : "DISETUJUI SECARA ELEKTRONIK<br>"}${esc(waktuTtd(a.at))}${wk ? `<br>oleh ${esc(a.nama)}` : ""}</div></div>`
+      ? `<div class="ruang el"><div class="cap">${wk ? "for<br>" : ""}${a.cara === "WA" ? `DISETUJUI VIA WHATSAPP<br>${esc((a.tanggal ?? a.at.slice(0, 10)).split("-").reverse().join("/"))}` : `${a.offline ? "DITANDATANGANI DI SURAT ASLI<br>diupload " : "DISETUJUI SECARA ELEKTRONIK<br>"}${esc(waktuTtd(a.at))}`}${wk ? `<br>oleh ${esc(a.nama)}` : ""}</div></div>`
       : `<div class="ruang"></div>`;
     const nama = kt.nama;
     const jab = kt.jabatan;
