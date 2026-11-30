@@ -507,7 +507,7 @@ function TxTable({
             title="Tampilkan semua"
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] text-[var(--accent-blue)]"
           >
-            {status === "MENUNGGU" ? "Menunggu pemeriksaan (semua bulan)" : `Disetujui ${periodeLabel(periode)}`} <X size={12} />
+            {status === "MENUNGGU" ? "Menunggu pemeriksaan (semua bulan)" : (periodeEff ? `Disetujui ${periodeLabel(periodeEff)}` : "Disetujui (semua bulan)")} <X size={12} />
           </button>
         )}
         {periode && (
