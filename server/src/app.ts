@@ -7758,8 +7758,7 @@ app.post("/api/stock-opname/:id/ttd", async (req, res) => {
   let ttd: any;
   if (cara === "AKUN") {
     if (!namaCocok(u.nama, s.orang.nama)) return res.status(403).json({ error: `Kotak ${s.label} untuk ${s.orang.nama}; ditandatangani dengan akunnya sendiri` });
-    const lain = opnameSlots(o.pihak).find((x) => x.kunci !== s.kunci && x.orang.ttd?.cara === "AKUN" && x.orang.ttd.user_id === u.id);
-    if (lain) return res.status(403).json({ error: `Akun ini sudah menandatangani sebagai ${lain.label}; satu orang satu tanda tangan` });
+    // The same person named in two boxes (saksi and pemegang) signs both: each box is checked against its own name.
     ttd = { cara, nama: s.orang.nama, jabatan: s.orang.jabatan ?? "", user_id: u.id, at };
   } else {
     if (!opnameBolehCatat(u, o)) return res.status(403).json({ error: "Tanda tangan di layar dicatat oleh petugas opname / approver modul ini" });
