@@ -7577,7 +7577,12 @@ app.get("/api/stock-opname", async (req, res) => {
      GROUP BY o.id ORDER BY o.created_at DESC, o.id DESC LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
-  for (const r of data as any[]) if (opnameHidden(u, r)) r.selisih = null;
+  for (const r of data as any[]) {
+    if (opnameHidden(u, r)) r.selisih = null;
+    const slots = opnameSlots(r.pihak);
+    r.ttd_n = { sudah: slots.filter((x) => x.orang.ttd).length, total: slots.length };
+    r.pihak = opnameTanpaTtd(r.pihak);
+  }
   res.json({ data, total, page: parseInt(page) || 1, pageSize: limit });
 });
 
@@ -7649,6 +7654,180 @@ app.get("/api/stock-opname/penyetuju", async (req, res) => {
   );
 });
 
+// ---- Tanda tangan Berita Acara Stok Opname: each Tim Penghitung, Saksi and the Pemegang Gudang ----
+// Kept on the person in pihak (pihak.tim[i].ttd, pihak.saksi[i].ttd, pihak.pemegang.ttd):
+//   { cara: "AKUN" (own account, user_id) | "LAYAR" (drawn on the screen, gambar) | "KERTAS" (photo of the signed paper, fotos),
+//     nama, jabatan, at, input_oleh / input_nama (who recorded LAYAR / KERTAS) }.
+// Signed once the count is submitted (SUBMITTED, or after approval); Kembalikan clears them (the count changes).
+// The approval box is the approval itself (approved_by).
+type OpnameSlot = { kunci: string; label: string; orang: any };
+function opnameSlots(p: any): OpnameSlot[] {
+  if (!p?.tim?.length) return [];
+  const orang = (l: any[]) => (Array.isArray(l) ? l : []).filter((o) => String(o?.nama ?? "").trim());
+  const tim = orang(p.tim);
+  const saksi = orang(p.saksi);
+  return [
+    ...tim.map((o, i) => ({ kunci: `tim:${p.tim.indexOf(o)}`, label: tim.length > 1 ? `Tim Penghitung ${i + 1}` : "Tim Penghitung", orang: o })),
+    ...saksi.map((o, i) => ({ kunci: `saksi:${p.saksi.indexOf(o)}`, label: saksi.length > 1 ? `Saksi ${i + 1}` : "Saksi", orang: o })),
+    ...(String(p.pemegang?.nama ?? "").trim() ? [{ kunci: "pemegang", label: "Pemegang Gudang", orang: p.pemegang }] : []),
+  ];
+}
+// pihak with the signature of one box set (ttd) or removed (null).
+function opnameSetTtd(p: any, kunci: string, ttd: any | null) {
+  const n = structuredClone(p);
+  const [peran, i] = kunci.split(":");
+  const o = peran === "pemegang" ? n.pemegang : n[peran]?.[Number(i)];
+  if (!o) return null;
+  if (ttd) o.ttd = ttd;
+  else delete o.ttd;
+  return n;
+}
+const opnameTanpaTtd = (p: any) => {
+  if (!p?.tim) return p;
+  const n = structuredClone(p);
+  for (const o of [...(n.tim ?? []), ...(n.saksi ?? []), n.pemegang]) if (o) delete o.ttd;
+  return n;
+};
+// The account a box is for: the one account of the estate whose name matches the name on the opname (as on a BA).
+const opnameDitunjuk = (o: OpnameRow, orang: any, akun: AkunNama[]) => {
+  const cocok = akun.filter((a) => a.estates.includes(o.estate) && namaCocok(a.nama, String(orang?.nama ?? "")));
+  return cocok.length === 1 ? cocok[0] : null;
+};
+const opnameBisaTtd = (o: OpnameRow) => o.status === "SUBMITTED" || o.status === "APPROVED";
+// Recording for someone else (on the screen / the paper): whoever counts or approves opnames of that module.
+const opnameBolehCatat = (u: SessionUser, o: OpnameRow) => estateAllowed(u, o.estate) && (opnameCan(u, o.module, "opname") || opnameCan(u, o.module, "approve"));
+// The boxes as the page shows them, with what this account may do on each.
+function opnameTtdView(u: SessionUser, o: OpnameRow, akun: AkunNama[]) {
+  const catat = opnameBolehCatat(u, o);
+  const buka = opnameBisaTtd(o);
+  return opnameSlots(o.pihak).map((s) => {
+    const d = opnameDitunjuk(o, s.orang, akun);
+    const t = s.orang.ttd ?? null;
+    const pencatat = t ? (t.cara === "AKUN" ? t.user_id : t.input_oleh) : null;
+    return {
+      kunci: s.kunci,
+      label: s.label,
+      nama: s.orang.nama,
+      jabatan: s.orang.jabatan ?? "",
+      ttd: t,
+      ditunjuk: d ? { user_id: d.id, nama: d.nama } : null,
+      bisa: {
+        akun: buka && !t && estateAllowed(u, o.estate) && namaCocok(u.nama, s.orang.nama),
+        layar: buka && !t && catat && (!d || u.role === "superuser"),
+        kertas: buka && !t && catat,
+        kosongkan: !!t && o.status !== "BATAL" && (u.role === "superuser" || (o.status !== "APPROVED" && pencatat === u.id)),
+      },
+    };
+  });
+}
+// The opnames waiting for this account's own signature (named in a box, not signed yet).
+async function opnameTtdSaya(u: SessionUser) {
+  const rows = await queryMany<OpnameRow>(
+    `SELECT o.*, (SELECT COUNT(*)::int FROM opname_line l WHERE l.opname_id = o.id) total,
+            (SELECT COUNT(*)::int FROM opname_line l WHERE l.opname_id = o.id AND l.stok_fisik IS NOT NULL AND ROUND((l.stok_fisik - l.stok_sistem)::numeric, 3) <> 0) selisih
+       FROM opname o WHERE o.status IN ('SUBMITTED', 'APPROVED') AND o.estate = ANY(@e::text[]) AND o.pihak ? 'tim'
+        AND (o.status = 'SUBMITTED' OR o.approved_at > now() - interval '30 days') ORDER BY o.tanggal, o.id`,
+    { e: u.estates }
+  );
+  if (!rows.length) return [];
+  const akun = await akunEstate();
+  return rows
+    .map((o) => ({ o, slot: opnameSlots(o.pihak).filter((s) => !s.orang.ttd && opnameDitunjuk(o, s.orang, akun)?.id === u.id) }))
+    .filter((r) => r.slot.length)
+    .map(({ o, slot }) => ({
+      opname: { id: o.id, module: o.module, estate: o.estate, tanggal: o.tanggal, status: o.status, total: o.total, selisih: o.selisih, submitted_by_nama: o.submitted_by_nama, lihat: opnameCan(u, o.module, "view") },
+      slot: slot.map((s) => ({ kunci: s.kunci, label: s.label })),
+    }));
+}
+app.get("/api/stock-opname/ttd-saya", async (req, res) => {
+  res.json({ data: await opnameTtdSaya(req.user!) });
+});
+// Sign one box: with the account (AKUN, the name on the box is this account's) or drawn on the screen (LAYAR).
+app.post("/api/stock-opname/:id/ttd", async (req, res) => {
+  const u = req.user!;
+  const o = await queryOne<OpnameRow>("SELECT * FROM opname WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!o) return res.status(404).json({ error: "Stok opname tidak ditemukan" });
+  if (!estateAllowed(u, o.estate)) return res.status(403).json({ error: "Akses ditolak" });
+  if (!opnameBisaTtd(o)) return res.status(409).json({ error: o.status === "DRAFT" ? "Tanda tangan dibuka setelah opname diajukan" : "Opname ini sudah dibatalkan" });
+  const s = opnameSlots(o.pihak).find((x) => x.kunci === String(req.body?.slot ?? ""));
+  if (!s) return res.status(400).json({ error: "Kotak tanda tangan tidak valid" });
+  if (s.orang.ttd) return res.status(409).json({ error: `Kotak ${s.label} sudah ditandatangani ${s.orang.ttd.nama}` });
+  const akun = await akunEstate();
+  const cara = req.body?.cara === "AKUN" ? "AKUN" : "LAYAR";
+  const at = new Date().toISOString();
+  let ttd: any;
+  if (cara === "AKUN") {
+    if (!namaCocok(u.nama, s.orang.nama)) return res.status(403).json({ error: `Kotak ${s.label} untuk ${s.orang.nama}; ditandatangani dengan akunnya sendiri` });
+    const lain = opnameSlots(o.pihak).find((x) => x.kunci !== s.kunci && x.orang.ttd?.cara === "AKUN" && x.orang.ttd.user_id === u.id);
+    if (lain) return res.status(403).json({ error: `Akun ini sudah menandatangani sebagai ${lain.label}; satu orang satu tanda tangan` });
+    ttd = { cara, nama: s.orang.nama, jabatan: s.orang.jabatan ?? "", user_id: u.id, at };
+  } else {
+    if (!opnameBolehCatat(u, o)) return res.status(403).json({ error: "Tanda tangan di layar dicatat oleh petugas opname / approver modul ini" });
+    const d = opnameDitunjuk(o, s.orang, akun);
+    if (d && u.role !== "superuser") return res.status(403).json({ error: `Kotak ${s.label} untuk akun ${d.nama}; ditandatangani sendiri dengan akunnya (menu Persetujuan)` });
+    const gambar = String(req.body?.gambar ?? "");
+    if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(gambar) || gambar.length > 400_000) return res.status(400).json({ error: "Tanda tangan di layar tidak terbaca; ulangi" });
+    ttd = { cara, nama: s.orang.nama, jabatan: s.orang.jabatan ?? "", gambar, input_oleh: u.id, input_nama: u.nama, at };
+  }
+  const baru = opnameSetTtd(o.pihak, s.kunci, ttd);
+  // Only over the boxes as read (two signing at once: the second is refused, not lost).
+  const ok = await queryOne("UPDATE opname SET pihak = @baru::jsonb WHERE id = @id AND pihak = @lama::jsonb AND status IN ('SUBMITTED', 'APPROVED') RETURNING id", {
+    baru: JSON.stringify(baru),
+    lama: JSON.stringify(o.pihak),
+    id: o.id,
+  });
+  if (!ok) return res.status(409).json({ error: "Opname ini baru saja berubah; muat ulang halamannya" });
+  await logOpname(req, o, "Tanda Tangan Stok Opname", `${s.label}: ${s.orang.nama}${s.orang.jabatan ? ` (${s.orang.jabatan})` : ""} · ${cara === "AKUN" ? "dengan akun" : `di layar, dicatat ${u.nama}`}`);
+  res.json({ success: true });
+});
+// The Berita Acara signed on paper: its photos (one per page) sign the boxes ticked, as written on the paper.
+app.post("/api/stock-opname/:id/ttd-kertas", async (req, res) => {
+  const u = req.user!;
+  const o = await queryOne<OpnameRow>("SELECT * FROM opname WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!o) return res.status(404).json({ error: "Stok opname tidak ditemukan" });
+  if (!opnameBolehCatat(u, o)) return res.status(403).json({ error: "Foto berita acara diupload oleh petugas opname / approver modul ini" });
+  if (!opnameBisaTtd(o)) return res.status(409).json({ error: o.status === "DRAFT" ? "Tanda tangan dibuka setelah opname diajukan" : "Opname ini sudah dibatalkan" });
+  if (!evidenceEnabled()) return res.status(400).json({ error: "Penyimpanan foto belum aktif; berita acara tidak bisa diupload" });
+  const fotos = [...new Set((Array.isArray(req.body?.evidence_ids) ? req.body.evidence_ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/.test(x)))].slice(0, 10) as string[];
+  if (!fotos.length) return res.status(400).json({ error: "Upload foto berita acara yang sudah ditandatangani (semua halaman)" });
+  const pilih = new Set((Array.isArray(req.body?.slots) ? req.body.slots : []).map(String));
+  const slots = opnameSlots(o.pihak).filter((s) => pilih.has(s.kunci) && !s.orang.ttd);
+  if (!slots.length) return res.status(400).json({ error: "Centang siapa saja yang sudah tanda tangan di kertas" });
+  const at = new Date().toISOString();
+  let baru = o.pihak;
+  for (const s of slots) baru = opnameSetTtd(baru, s.kunci, { cara: "KERTAS", nama: s.orang.nama, jabatan: s.orang.jabatan ?? "", fotos, input_oleh: u.id, input_nama: u.nama, at });
+  try {
+    await withTransaction(async (c) => {
+      // The photos: uploaded by this account (a Super User may use any), not used by another form.
+      const ok = await queryMany("UPDATE evidence SET used = true WHERE id = ANY(@ids::uuid[]) AND used = false AND (user_id = @uid OR @su) RETURNING id", { ids: fotos, uid: u.id, su: u.role === "superuser" }, c);
+      if (ok.length !== fotos.length) throw new AksesError("Foto berita acara tidak valid, upload ulang fotonya");
+      const r = await queryOne("UPDATE opname SET pihak = @baru::jsonb WHERE id = @id AND pihak = @lama::jsonb AND status IN ('SUBMITTED', 'APPROVED') RETURNING id", { baru: JSON.stringify(baru), lama: JSON.stringify(o.pihak), id: o.id }, c);
+      if (!r) throw new AksesError("Opname ini baru saja berubah; muat ulang halamannya");
+    });
+  } catch (e: any) {
+    return res.status(e instanceof AksesError ? 409 : 400).json({ error: e?.message ?? "Gagal menyimpan" });
+  }
+  await logOpname(req, o, "Tanda Tangan Stok Opname", `Di kertas (foto ${fotos.length} halaman, upload ${u.nama}): ${slots.map((s) => `${s.label} ${s.orang.nama}`).join(", ")}`);
+  res.json({ success: true });
+});
+// Kosongkan a box signed by mistake: by whoever signed / recorded it before approval, or a Super User.
+app.post("/api/stock-opname/:id/ttd/kosongkan", async (req, res) => {
+  const u = req.user!;
+  const o = await queryOne<OpnameRow>("SELECT * FROM opname WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!o) return res.status(404).json({ error: "Stok opname tidak ditemukan" });
+  if (!estateAllowed(u, o.estate)) return res.status(403).json({ error: "Akses ditolak" });
+  const s = opnameSlots(o.pihak).find((x) => x.kunci === String(req.body?.slot ?? ""));
+  const t = s?.orang.ttd;
+  if (!s || !t) return res.status(409).json({ error: "Kotak ini belum ditandatangani" });
+  const pencatat = t.cara === "AKUN" ? t.user_id : t.input_oleh;
+  if (!(u.role === "superuser" || (o.status !== "APPROVED" && o.status !== "BATAL" && pencatat === u.id)))
+    return res.status(403).json({ error: o.status === "APPROVED" ? "Opname sudah disetujui; hanya Super User yang bisa mengosongkan tanda tangan" : "Hanya yang menandatangani / mencatatnya (atau Super User) yang bisa mengosongkan" });
+  const ok = await queryOne("UPDATE opname SET pihak = @baru::jsonb WHERE id = @id AND pihak = @lama::jsonb RETURNING id", { baru: JSON.stringify(opnameSetTtd(o.pihak, s.kunci, null)), lama: JSON.stringify(o.pihak), id: o.id });
+  if (!ok) return res.status(409).json({ error: "Opname ini baru saja berubah; muat ulang halamannya" });
+  await logOpname(req, o, "Batal Tanda Tangan Stok Opname", `${s.label} dikosongkan (sebelumnya ${t.nama}, ${t.cara === "AKUN" ? "dengan akun" : t.cara === "KERTAS" ? `di kertas, upload ${t.input_nama}` : `di layar, dicatat ${t.input_nama}`})`);
+  res.json({ success: true });
+});
+
 app.get("/api/stock-opname/:id", async (req, res) => {
   const o = await loadOpname(req, res, "view");
   if (!o) return;
@@ -7662,7 +7841,8 @@ app.get("/api/stock-opname/:id", async (req, res) => {
   // Hitung buta: the counter gets no stok sistem until the count is finished.
   const hidden = opnameHidden(req.user!, o);
   if (hidden) for (const l of lines as any[]) l.stok_sistem = null;
-  res.json({ opname: { ...o, disembunyikan: hidden }, lines });
+  const ttd_slot = opnameSlots(o.pihak).length ? opnameTtdView(req.user!, o, await akunEstate()) : [];
+  res.json({ opname: { ...o, disembunyikan: hidden }, lines, ttd_slot });
 });
 
 // Saves counts (stok_fisik null = not counted) and notes while DRAFT.
@@ -7976,6 +8156,15 @@ app.put("/api/stock-opname/:id/info", async (req, res) => {
     if (o.status !== "DRAFT" && o.status !== "SUBMITTED") return refuse(res, 400, "Opname ini sudah selesai");
     const ph = await opnamePihak(req.body, o.module, o.estate);
     if (typeof ph === "string") return refuse(res, 400, ph);
+    const lama = o.pihak ?? {};
+    const sama = (a: any, b: any) => String(a?.nama ?? "").trim().toLowerCase() === String(b?.nama ?? "").trim().toLowerCase();
+    const bawa = (baru: any, dulu: any[]) => {
+      const t = dulu.find((x) => x?.ttd && sama(x, baru))?.ttd;
+      if (t) baru.ttd = t;
+    };
+    for (const x of ph.pihak.tim) bawa(x, lama.tim ?? []);
+    for (const x of ph.pihak.saksi) bawa(x, lama.saksi ?? []);
+    bawa(ph.pihak.pemegang, lama.pemegang ? [lama.pemegang] : []);
     await execute("UPDATE opname SET tim = @tim, saksi = @saksi, pemegang = @pemegang, pihak = @pihak::jsonb WHERE id = @id", { tim: ph.tim, saksi: ph.saksi, pemegang: ph.pemegang, pihak: JSON.stringify(ph.pihak), id: o.id }, client);
     return { o, ph };
   });
@@ -8010,8 +8199,8 @@ app.post("/api/stock-opname/:id/return", async (req, res) => {
     if (!o) return null;
     if (o.status !== "SUBMITTED") return refuse(res, 400, "Opname ini tidak sedang menunggu approval");
     await execute(
-      `UPDATE opname SET status = 'DRAFT', catatan_review = @c, submitted_by = NULL, submitted_by_nama = NULL, submitted_at = NULL WHERE id = @id`,
-      { c: catatan, id: o.id },
+      `UPDATE opname SET status = 'DRAFT', catatan_review = @c, submitted_by = NULL, submitted_by_nama = NULL, submitted_at = NULL, pihak = @pihak::jsonb WHERE id = @id`,
+      { c: catatan, id: o.id, pihak: JSON.stringify(opnameTanpaTtd(o.pihak ?? {})) },
       client
     );
     return o;
@@ -10413,6 +10602,8 @@ app.get("/api/persetujuan/jumlah", async (req, res) => {
       : 0;
   // Berita Acara boxes (pelaksana / saksi) this account is named for and hasn't signed.
   const baTtd = (await baTtdSaya(u)).length;
+  // Stok opname boxes (tim / saksi / pemegang) this account is named for and hasn't signed.
+  const opnameTtd = (await opnameTtdSaya(u)).length;
   // Permintaan Barang Klinik whose next box is this account's.
   let barang = 0;
   if (u.role === "superuser" || SB_TTD_PERMS_REQ.some((x) => u.perms.includes(x))) {
@@ -10422,7 +10613,7 @@ app.get("/api/persetujuan/jumlah", async (req, res) => {
     const akun = rows.length ? await akunEstate() : [];
     barang = rows.filter((r) => sbBisaTtd(u, r, akun).length).length;
   }
-  res.json({ permintaan, ba, kop, koreksi, ba_ttd: baTtd, barang, total: permintaan + ba + kop + koreksi + baTtd + barang });
+  res.json({ permintaan, ba, kop, koreksi, ba_ttd: baTtd, barang, opname_ttd: opnameTtd, total: permintaan + ba + kop + koreksi + baTtd + barang + opnameTtd });
 });
 
 // Who does each step of a Barang Rusak / Expired flow of a unit (Koperasi at Nilam, or a Klinik): the accounts with

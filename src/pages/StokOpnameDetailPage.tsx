@@ -27,7 +27,8 @@ import {
   FileDown,
   FileUp,
 } from "lucide-react";
-import { api, ApiError, errorText, type Opname, type OpnameLine, type PickerItem, type StockScope } from "../lib/api";
+import { api, ApiError, errorText, type Opname, type OpnameLine, type OpnameTtdSlot, type PickerItem, type StockScope } from "../lib/api";
+import { OpnameTtdPanel, capTtd } from "../components/OpnameTtd";
 import { useAuth } from "../context/AuthContext";
 import { OpnameStatusBadge } from "../components/OpnameStatusBadge";
 import { canOpname } from "../lib/access";
@@ -63,6 +64,8 @@ export function StokOpnameDetailPage() {
   const id = Number(useParams().id);
   const { user } = useAuth();
   const [opname, setOpname] = useState<Opname | null>(null);
+  // The signature boxes of the Berita Acara (tim / saksi / pemegang), see OpnameTtdPanel.
+  const [ttdSlot, setTtdSlot] = useState<OpnameTtdSlot[]>([]);
   const [lines, setLines] = useState<OpnameLine[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [edits, setEdits] = useState<Record<number, Edit>>({});
@@ -91,6 +94,7 @@ export function StokOpnameDetailPage() {
       .opname(id)
       .then((res) => {
         setOpname(res.opname);
+        setTtdSlot(res.ttd_slot ?? []);
         setLines(res.lines);
         setEdits({});
       })
@@ -200,6 +204,7 @@ export function StokOpnameDetailPage() {
   // The expiry of a klinik batch can be corrected until approval (the approval moves the stock to it).
   const canExp = isKlinik && (canCount || (isSuper && opname.status === "SUBMITTED"));
 
+  const ttdBelum = ttdSlot.filter((s) => !s.ttd);
   const totalPages = Math.max(Math.ceil(filtered.length / PAGE_SIZE), 1);
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const invalidIds = dirtyIds.filter((lid) => {
@@ -383,12 +388,23 @@ export function StokOpnameDetailPage() {
     ],
     landscape: true,
     estate: opname.estate,
-    signatures: [
-      ...pihakOf.tim.filter((o) => o.nama).map((o, i) => ({ label: i === 0 ? "Tim Penghitung" : " ", nama: o.nama, jabatan: o.jabatan })),
-      ...pihakOf.saksi.filter((o) => o.nama).map((o, i) => ({ label: i === 0 ? "Saksi" : " ", nama: o.nama, jabatan: o.jabatan })),
-      { label: "Pemegang Gudang", nama: pihakOf.pemegang.nama, jabatan: pihakOf.pemegang.jabatan },
-      { label: "Disetujui", nama: opname.approved_by_nama ?? pihakOf.penyetuju.nama, jabatan: pihakOf.penyetuju.jabatan },
-    ],
+    signatures: ttdSlot.length
+      ? [
+          // Signed in the app: the drawing, or the stamp of a signature with the account / on paper.
+          ...ttdSlot.map((s) => ({ label: s.label, nama: s.nama, jabatan: s.jabatan, gambar: s.ttd?.gambar, cap: s.ttd && !s.ttd.gambar ? capTtd(s.ttd) : undefined })),
+          {
+            label: "Disetujui",
+            nama: opname.approved_by_nama ?? pihakOf.penyetuju.nama,
+            jabatan: pihakOf.penyetuju.jabatan,
+            cap: opname.status === "APPROVED" ? `DISETUJUI DI APLIKASI\n${when(opname.approved_at)}` : undefined,
+          },
+        ]
+      : [
+          ...pihakOf.tim.filter((o) => o.nama).map((o, i) => ({ label: i === 0 ? "Tim Penghitung" : " ", nama: o.nama, jabatan: o.jabatan })),
+          ...pihakOf.saksi.filter((o) => o.nama).map((o, i) => ({ label: i === 0 ? "Saksi" : " ", nama: o.nama, jabatan: o.jabatan })),
+          { label: "Pemegang Gudang", nama: pihakOf.pemegang.nama, jabatan: pihakOf.pemegang.jabatan },
+          { label: "Disetujui", nama: opname.approved_by_nama ?? pihakOf.penyetuju.nama, jabatan: pihakOf.penyetuju.jabatan },
+        ],
     columns: [
       { label: "No", align: "right" },
       { label: "Kode", nowrap: true },
@@ -595,7 +611,9 @@ export function StokOpnameDetailPage() {
                 onClick={() =>
                   setDialog({
                     title: "Setujui dan terapkan koreksi?",
-                    message: `${(stats.plus + stats.minus).toLocaleString("id-ID")} item akan dikoreksi ke stok fisiknya (${stats.plus} lebih, ${stats.minus} kurang). Item yang belum dihitung tidak diubah. Setelah itu transaksi stok ${locName} dibuka kembali.`,
+                    message: `${(stats.plus + stats.minus).toLocaleString("id-ID")} item akan dikoreksi ke stok fisiknya (${stats.plus} lebih, ${stats.minus} kurang). Item yang belum dihitung tidak diubah. Setelah itu transaksi stok ${locName} dibuka kembali.${
+                      ttdBelum.length ? ` Catatan: ${ttdBelum.length} orang belum tanda tangan berita acara (${ttdBelum.map((s) => s.nama).join(", ")}); masih bisa tanda tangan setelah disetujui.` : ""
+                    }`,
                     confirmLabel: "Setujui",
                     tone: "green",
                     onConfirm: runAction("approve"),
@@ -667,6 +685,7 @@ export function StokOpnameDetailPage() {
           </button>
         )}
       </div>
+      <OpnameTtdPanel opname={opname} slots={ttdSlot} onChanged={load} />
       {opname.status === "DRAFT" && opname.hitung_buta && !opname.dibuka_at && (
         <div className="flex flex-wrap items-center gap-3 text-sm rounded-lg border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] text-[var(--accent-blue)] px-4 py-3">
           <EyeOff size={18} className="shrink-0" />

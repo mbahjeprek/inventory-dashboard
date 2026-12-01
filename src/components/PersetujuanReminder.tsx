@@ -35,6 +35,7 @@ export function PersetujuanReminder() {
     !!jumlah.kop && `${jumlah.kop} Permintaan Barang Koperasi menunggu persetujuan Anda`,
     !!jumlah.koreksi && `${jumlah.koreksi} Koreksi Stok menunggu persetujuan Anda`,
     !!jumlah.ba_ttd && `${jumlah.ba_ttd} Berita Acara Pemusnahan menunggu tanda tangan Anda (pelaksana / saksi)`,
+    !!jumlah.opname_ttd && `${jumlah.opname_ttd} Stok Opname menunggu tanda tangan Anda (tim / saksi / pemegang gudang)`,
   ].filter(Boolean) as string[];
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setBuka(false)}>

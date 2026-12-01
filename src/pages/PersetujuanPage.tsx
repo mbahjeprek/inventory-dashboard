@@ -9,6 +9,7 @@ import { BaPeriksaModal, jenisKlinik, jenisKoperasi } from "../components/BaPemu
 import { useAuth } from "../context/AuthContext";
 import { KoreksiPengajuanList } from "../components/KoreksiPengajuan";
 import { BaTtdSaya } from "../components/BaTtdSaya";
+import { OpnameTtdSaya } from "../components/OpnameTtd";
 import { can, TTD_PERMS } from "../lib/access";
 import { TTD_LEVEL_LABEL, TTD_URUT, estateLabel, waktuTtd } from "../lib/permintaanSurat";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
@@ -85,6 +86,7 @@ export function PersetujuanPage() {
       </div>
       {error && <p className="text-sm text-[var(--accent-red)]">{error}</p>}
       <BaTtdSaya />
+      <OpnameTtdSaya />
       {bolehKoreksi && <KoreksiPengajuanList />}
       {bolehKop && (
         <section className={SEKSI}>

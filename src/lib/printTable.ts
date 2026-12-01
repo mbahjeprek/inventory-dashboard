@@ -12,7 +12,8 @@ export type TableReport = {
   rows: Cell[][];
   landscape?: boolean;
   // Boxes to sign under the table (a Berita Acara): role and the person's name.
-  signatures?: { label: string; nama: string; jabatan?: string }[];
+  // gambar: a signature drawn on the screen; cap: the stamp of one signed otherwise (with the account, on paper).
+  signatures?: { label: string; nama: string; jabatan?: string; gambar?: string; cap?: string }[];
   // The estate it is for: picks the company of the kop (KNS -> PT. Kartika Nugraha Sakti).
   estate?: string;
 };
@@ -151,6 +152,8 @@ export function printTable(report: AnyReport) {
     .sign span { display: block; height: 52px; }
     .sign b { display: block; border-top: 1px solid #1a2634; padding-top: 2px; font-weight: 600; }
     .sign i { display: block; font-style: normal; color: #5b6b7c; font-size: 7.5pt; }
+    .sign span img { max-height: 52px; max-width: 100%; }
+    .sign span.cap { display: flex; align-items: center; justify-content: center; font-size: 6.5pt; font-weight: 600; color: #1f3d12; line-height: 1.2; }
     ${signed ? `${KOP_CSS} .kop { margin-bottom: 10px; } .kop-pt { font-size: 12pt; } .kop-unit { font-size: 10pt; } .kop-logo, .kop-spasi { width: 90px; } h1 { text-align: center; }` : ""}
   </style></head><body>
     ${signed ? kopHtml(perusahaanEstate("estate" in report ? report.estate : undefined), "") : ""}
@@ -158,7 +161,7 @@ export function printTable(report: AnyReport) {
     ${subtitle.map((s) => `<p class="meta">${escapeHtml(s)}</p>`).join("")}
     <p class="meta">Dicetak: ${escapeHtml(printedAtText())}${rowCount(report)}</p>
     ${asSections(report).map(table).join("")}
-    ${"signatures" in report && report.signatures?.length ? `<div class="sign">${report.signatures.map((s) => `<div>${escapeHtml(s.label)}<span></span><b>${escapeHtml(s.nama || " ")}</b>${s.jabatan ? `<i>${escapeHtml(s.jabatan)}</i>` : ""}</div>`).join("")}</div>` : ""}
+    ${"signatures" in report && report.signatures?.length ? `<div class="sign">${report.signatures.map((s) => `<div>${escapeHtml(s.label)}${s.gambar?.startsWith("data:image/png;base64,") ? `<span><img src="${escapeHtml(s.gambar)}" alt=""></span>` : s.cap ? `<span class="cap">${escapeHtml(s.cap).split("\n").join("<br>")}</span>` : "<span></span>"}<b>${escapeHtml(s.nama || " ")}</b>${s.jabatan ? `<i>${escapeHtml(s.jabatan)}</i>` : ""}</div>`).join("")}</div>` : ""}
   </body></html>`;
 
   printDocument(html);

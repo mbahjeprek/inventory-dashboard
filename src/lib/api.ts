@@ -1094,7 +1094,23 @@ export type Opname = {
 };
 export type OpnameOrang = { nama: string; jabatan: string };
 export type OpnamePihak = { tim: OpnameOrang[]; saksi: OpnameOrang[]; pemegang: OpnameOrang; penyetuju: OpnameOrang & { user_id: number } };
-export type OpnameListRow = Opname & { total: number; dihitung: number; selisih: number };
+export type OpnameListRow = Opname & { total: number; dihitung: number; selisih: number; ttd_n?: { sudah: number; total: number } };
+// A signature on the Berita Acara Stok Opname (tim / saksi / pemegang): own account, drawn on the screen, or the paper's photo.
+export type OpnameTtd = { cara: "AKUN" | "LAYAR" | "KERTAS"; nama: string; jabatan: string; at: string; user_id?: number; gambar?: string; fotos?: string[]; input_oleh?: number; input_nama?: string };
+export type OpnameTtdSlot = {
+  kunci: string;
+  label: string;
+  nama: string;
+  jabatan: string;
+  ttd: OpnameTtd | null;
+  // The account the name is (one match in the estate): only it signs the box (or a Super User on the screen).
+  ditunjuk: { user_id: number; nama: string } | null;
+  bisa: { akun: boolean; layar: boolean; kertas: boolean; kosongkan: boolean };
+};
+export type OpnameTtdSaya = {
+  opname: { id: number; module: OpnameModule; estate: string; tanggal: string; status: string; total: number; selisih: number; submitted_by_nama: string | null; lihat: boolean };
+  slot: { kunci: string; label: string }[];
+};
 export type OpnameLine = {
   id: number;
   kode: string;
@@ -1970,7 +1986,7 @@ export const api = {
   // Who does each step of a Barang Rusak / Expired flow of a unit (from the accounts' ticks), see PetugasAlur.
   petugas: (modul: "KOPERASI" | "KLINIK", unit: string) =>
     req<{ input: string[]; approve: string[]; ba: string[]; pengganti: string[] }>(`/api/petugas?${new URLSearchParams({ modul, unit })}`),
-  persetujuanJumlah: () => req<{ permintaan: number; ba: number; kop?: number; koreksi?: number; ba_ttd?: number; barang?: number; total: number }>("/api/persetujuan/jumlah"),
+  persetujuanJumlah: () => req<{ permintaan: number; ba: number; kop?: number; koreksi?: number; ba_ttd?: number; barang?: number; opname_ttd?: number; total: number }>("/api/persetujuan/jumlah"),
   // Pengajuan Koreksi Stok (Gudang / Klinik) of the account's estates; status MENUNGGU (default) or SEMUA.
   koreksiList: (params: { status?: "MENUNGGU" | "SEMUA"; module?: "GUDANG" | "KLINIK" | "PUPUK"; estate?: string } = {}) =>
     req<{ data: KoreksiPengajuan[] }>(`/api/koreksi-pengajuan?${new URLSearchParams(params as Record<string, string>)}`),
@@ -2120,7 +2136,13 @@ export const api = {
   opnameBuka: (id: number) => req<{ success: boolean }>(`/api/stock-opname/${id}/buka`, { method: "POST", body: "{}" }),
   createOpname: (payload: { module: OpnameModule; estate: string; tanggal: string; catatan?: string; pihak: OpnamePihak; hitung_buta: boolean }) =>
     req<{ success: boolean; id: number }>("/api/stock-opname", { method: "POST", body: JSON.stringify(payload) }),
-  opname: (id: number) => req<{ opname: Opname; lines: OpnameLine[] }>(`/api/stock-opname/${id}`),
+  opname: (id: number) => req<{ opname: Opname; lines: OpnameLine[]; ttd_slot: OpnameTtdSlot[] }>(`/api/stock-opname/${id}`),
+  opnameTtd: (id: number, body: { slot: string; cara: "AKUN" | "LAYAR"; gambar?: string }) =>
+    req<{ success: boolean }>(`/api/stock-opname/${id}/ttd`, { method: "POST", body: JSON.stringify(body) }),
+  opnameTtdKertas: (id: number, body: { slots: string[]; evidence_ids: string[] }) =>
+    req<{ success: boolean }>(`/api/stock-opname/${id}/ttd-kertas`, { method: "POST", body: JSON.stringify(body) }),
+  opnameTtdKosongkan: (id: number, slot: string) => req<{ success: boolean }>(`/api/stock-opname/${id}/ttd/kosongkan`, { method: "POST", body: JSON.stringify({ slot }) }),
+  opnameTtdSaya: () => req<{ data: OpnameTtdSaya[] }>("/api/stock-opname/ttd-saya"),
   saveOpname: (id: number, payload: { catatan?: string; lines: { id: number; stok_fisik: number | null; keterangan: string; exp_fisik?: string | null }[] }) =>
     req<{ success: boolean; adjusted?: number }>(`/api/stock-opname/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   addOpnameLine: (id: number, kode: string, exp = "") =>
