@@ -47,6 +47,7 @@ const PetaBlokPage = page(() => import("./pages/PetaBlokPage"), "PetaBlokPage");
 const MasterBarangPage = page(() => import("./pages/MasterBarangPage"), "MasterBarangPage");
 const KoperasiPage = page(() => import("./pages/KoperasiPage"), "KoperasiPage");
 const KendaraanPage = page(() => import("./pages/KendaraanPage"), "KendaraanPage");
+const TenagaKerjaPage = page(() => import("./pages/TenagaKerjaPage"), "TenagaKerjaPage");
 const UsersPage = page(() => import("./pages/UsersPage"), "UsersPage");
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
 const InventoryPupukPage = page(() => import("./pages/InventoryPupukPage"), "InventoryPupukPage");
@@ -376,6 +377,17 @@ function App() {
                   </RequirePageAccess>
                 }
               />
+              {(["KNS", "WJA"] as const).map((e) => (
+                <Route
+                  key={e}
+                  path={`/tenaga-kerja-${e.toLowerCase()}`}
+                  element={
+                    <RequirePageAccess>
+                      <TenagaKerjaPage key={e} estate={e} />
+                    </RequirePageAccess>
+                  }
+                />
+              ))}
               <Route
                 path="/kendaraan"
                 element={

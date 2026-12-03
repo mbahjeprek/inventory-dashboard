@@ -1433,6 +1433,60 @@ CREATE TABLE IF NOT EXISTS koperasi_draft (
 );
 CREATE INDEX IF NOT EXISTS idx_koperasi_draft ON koperasi_draft(koperasi, jenis, updated_at DESC);
 
+-- Tenaga Kerja & Areal KNS / WJA: a dashboard of the workers and the area since the estate began. tk_pekerja = one row per
+-- employee from the monthly Laporan Personalia (sheet Data TK) uploaded on the page: who, jabatan, status, lokasi and
+-- TMK (start date). An employee missing from a newer laporan has left: tgl_keluar = the first day of that laporan's
+-- periode (keluar_periode), unless typed on the page. Headcount of a month = TMK on / before its end and not left by then.
+-- No KTP / rekening / upah / alamat is kept. tk_areal = the area per month (Ha, cumulative at the month's end), typed.
+CREATE TABLE IF NOT EXISTS tk_pekerja (
+  id SERIAL PRIMARY KEY,
+  estate TEXT NOT NULL,
+  nik TEXT NOT NULL,
+  nama TEXT NOT NULL,
+  jabatan TEXT NOT NULL DEFAULT '',
+  kategori TEXT NOT NULL DEFAULT '',
+  perjanjian TEXT NOT NULL DEFAULT '',
+  afdeling TEXT NOT NULL DEFAULT '',
+  lokasi TEXT NOT NULL DEFAULT '',
+  gol TEXT NOT NULL DEFAULT '',
+  gender TEXT NOT NULL DEFAULT '',
+  pendidikan TEXT NOT NULL DEFAULT '',
+  asal TEXT NOT NULL DEFAULT '',
+  tmk DATE,
+  tgl_keluar DATE,
+  keluar_ket TEXT NOT NULL DEFAULT '',
+  periode_awal TEXT NOT NULL DEFAULT '',
+  periode_akhir TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_pekerja_nik ON tk_pekerja(estate, upper(nik));
+-- One row per uploaded laporan: which periode, how many rows, who and when.
+CREATE TABLE IF NOT EXISTS tk_upload (
+  id SERIAL PRIMARY KEY,
+  estate TEXT NOT NULL,
+  periode TEXT NOT NULL,
+  nama_file TEXT NOT NULL DEFAULT '',
+  n_pekerja INTEGER NOT NULL DEFAULT 0,
+  n_baru INTEGER NOT NULL DEFAULT 0,
+  n_keluar INTEGER NOT NULL DEFAULT 0,
+  user_id INTEGER,
+  oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_tk_upload ON tk_upload(estate, created_at DESC);
+CREATE TABLE IF NOT EXISTS tk_areal (
+  id SERIAL PRIMARY KEY,
+  estate TEXT NOT NULL,
+  bulan TEXT NOT NULL,
+  izin_ha DOUBLE PRECISION,
+  lc_ha DOUBLE PRECISION,
+  tanam_ha DOUBLE PRECISION,
+  keterangan TEXT NOT NULL DEFAULT '',
+  oleh TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_areal_bulan ON tk_areal(estate, bulan);
+
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use
 -- the service key), so: RLS on for every table (no policies = nothing for those roles), their rights taken back, and the

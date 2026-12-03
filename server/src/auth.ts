@@ -79,6 +79,9 @@ export const ALL_PERMS: string[] = [
   "pruning.view",
   "pruning.input",
   "pruning.edit",
+  // Tenaga Kerja & Areal KNS / WJA: Lihat the dashboard; Ubah = upload the Laporan Personalia, keluar, areal.
+  "tk.view",
+  "tk.edit",
 ];
 
 // Session: the token only identifies the account; estates and perms are re-read from the users

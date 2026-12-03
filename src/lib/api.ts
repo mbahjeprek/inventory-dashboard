@@ -620,10 +620,30 @@ export type PupukSummary = {
   saldoPerTanggal: PupukSaldo[];
 };
 
+// Tenaga Kerja & Areal KNS / WJA (server: /api/tk/:estate).
+export type TkImportRow = {
+  nik: string;
+  nama: string;
+  jabatan: string;
+  kategori: string;
+  perjanjian: string;
+  afdeling: string;
+  lokasi: string;
+  gol: string;
+  gender: string;
+  pendidikan: string;
+  asal: string;
+  tmk: string | null;
+};
+export type TkPekerja = TkImportRow & { id: number; tgl_keluar: string | null; keluar_ket: string; periode_awal: string; periode_akhir: string };
+export type TkAreal = { bulan: string; izin_ha: number | null; lc_ha: number | null; tanam_ha: number | null; keterangan: string; oleh: string; updated_at: string };
+export type TkUpload = { periode: string; nama_file: string; n_pekerja: number; n_baru: number; n_keluar: number; oleh: string; created_at: string };
+export type TkData = { pekerja: TkPekerja[]; areal: TkAreal[]; upload: TkUpload[] };
+
 export type ActivityLog = {
   id: number;
   created_at: string;
-  module: "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP";
+  module: "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK";
   estate: string | null;
   aksi: string;
   objek: string | null;
@@ -2018,6 +2038,14 @@ export const api = {
     req<{ success: boolean }>("/api/koperasi/depo/biaya", { method: "POST", body: JSON.stringify(body) }),
   depoHapusBiaya: (id: number) => req<{ success: boolean }>(`/api/koperasi/depo/biaya/${id}`, { method: "DELETE" }),
   kdUnits: () => req<KdUnit[]>("/api/kendaraan/unit"),
+  tk: (estate: string) => req<TkData>(`/api/tk/${estate}`),
+  tkImport: (estate: string, body: { periode: string; nama_file: string; rows: TkImportRow[] }) =>
+    req<{ n: number; baru: number; keluar: number; terbaru: boolean }>(`/api/tk/${estate}/import`, { method: "POST", body: JSON.stringify(body) }),
+  tkKeluar: (estate: string, id: number, tgl_keluar: string, keluar_ket: string) =>
+    req<{ success: true }>(`/api/tk/${estate}/pekerja/${id}`, { method: "PUT", body: JSON.stringify({ tgl_keluar, keluar_ket }) }),
+  tkAreal: (estate: string, body: { bulan: string; izin_ha: number | null; lc_ha: number | null; tanam_ha: number | null; keterangan: string }) =>
+    req<{ success: true }>(`/api/tk/${estate}/areal`, { method: "PUT", body: JSON.stringify(body) }),
+  tkArealHapus: (estate: string, bulan: string) => req<{ success: true }>(`/api/tk/${estate}/areal/${bulan}`, { method: "DELETE" }),
   kdTambahUnit: (body: KdUnitInput) => req<{ success: boolean; id: number }>("/api/kendaraan/unit", { method: "POST", body: JSON.stringify(body) }),
   kdEditUnit: (id: number, body: KdUnitInput) => req<{ success: boolean }>(`/api/kendaraan/unit/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   kdKondisi: (id: number, body: { kondisi: string; tgl_rusak: string | null; tgl_selesai: string | null; keterangan: string }) =>

@@ -84,6 +84,13 @@ export const OTHER_PERMS: { group: string; items: { key: string; label: string }
     ],
   },
   {
+    group: "Tenaga Kerja & Areal (KNS / WJA)",
+    items: [
+      { key: "tk.view", label: "Lihat Dashboard Tenaga Kerja & Areal (estate yang dicentang)" },
+      { key: "tk.edit", label: "Ubah Tenaga Kerja & Areal (upload Laporan Personalia, tandai karyawan keluar, isi areal)" },
+    ],
+  },
+  {
     group: "Kendaraan & Alat Berat",
     items: [
       { key: "kendaraan.view", label: "Lihat Kendaraan & Alat Berat" },
@@ -215,6 +222,8 @@ export const PASIEN_PATH = "/master-pasien";
 export const KOPERASI_PATH = "/koperasi";
 // Kendaraan & Alat Berat (PT.AKSS): seen with Lihat Kendaraan.
 export const KENDARAAN_PATH = "/kendaraan";
+// Tenaga Kerja & Areal: one page per estate (KNS, WJA), seen with Lihat / Ubah Tenaga Kerja in that estate.
+export const TK_PATHS: Record<string, string> = { KNS: "/tenaga-kerja-kns", WJA: "/tenaga-kerja-wja" };
 
 // Pruning PT.AKSS: the menu was removed (its data stays in the database, its server routes Super User only);
 // nobody opens it, the Peta Blok has no Pruning tab and Pengguna no Pruning ticks.
@@ -276,6 +285,10 @@ export function pageAllowed(user: AuthUser | null, path: string): boolean {
   if (path === SOP_PATH || path.startsWith(`${SOP_PATH}/`)) return ["sop.view", "sop.edit", "sop.kunci"].some((p) => can(user, p));
   if (path === KOPERASI_PATH) return can(user, "koperasi.view") && userEstates(user).includes(KOPERASI_ESTATE);
   if (path === KENDARAAN_PATH) return can(user, "kendaraan.view");
+  {
+    const tk = Object.entries(TK_PATHS).find(([, p]) => p === path);
+    if (tk) return ["tk.view", "tk.edit"].some((p) => can(user, p)) && userEstates(user).includes(tk[0]);
+  }
   if (path === PRUNING_PATH) return !KEBUN_HANYA_SUPER && ["pruning.view", "pruning.input", "pruning.edit"].some((p) => can(user, p));
   // Peta Blok: seen with Lihat Peta Blok, Ubah Peta Blok or Master Blok.
   if (path === "/peta-blok") return ["master.peta", "master.peta_edit", "master.blok"].some((p) => can(user, p));
