@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { JENIS_BBM, jenisBbmLabel, jenisDiLokasi, wrongJenis, type JenisBbm } from "../lib/bbmJenis";
 import { api, type BbmSummary } from "../lib/api";
-import { alatLain, grupLokasi, isEmergency, KODE_EMERGENCY, LABEL_EMERGENCY, tanpaHm, type AlatOption } from "./AlatAutocomplete";
+import { alatLain, grupLokasi, isEmergency, KODE_KHUSUS, kodeKhusus, tanpaHm, type AlatOption } from "./AlatAutocomplete";
 import { PEMASOK, tujuanColumn } from "../lib/kirim";
 import { BatchGrid, HeaderField, fmtNum, headerInputCls, isBlankIn, localToday, parseNum, runningStock, type Cells, type GridCol } from "./BatchGrid";
 
@@ -63,12 +63,13 @@ export function BbmBatchModal({
       width: 150,
       options: [
         ...alat.filter((a) => a.grup === grupLokasi(lokasi)).map((a) => ({ value: a.kode, label: [a.jenis_unit, a.nama].filter(Boolean).join(" · ") })),
-        { value: KODE_EMERGENCY, label: LABEL_EMERGENCY },
+        ...KODE_KHUSUS.map(({ value, label }) => ({ value, label })),
       ],
       placeholder: "cth. MPN02",
       off: (c) => (masuk(c) || kirim(c)) && "-",
       hint: (c) => {
-        if (isEmergency(c.kendaraan ?? "")) return LABEL_EMERGENCY;
+        const k = kodeKhusus(c.kendaraan ?? "");
+        if (k) return k.label;
         const a = alatOf(c);
         const lain = alatLain(a, lokasi);
         return a ? (lain ? `⚠ ${lain}` : [a.jenis_unit, a.nama].filter(Boolean).join(" · ")) : undefined;

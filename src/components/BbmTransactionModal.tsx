@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { JENIS_BBM, jenisBbmLabel, jenisDiLokasi, wrongJenis, type JenisBbm } from "../lib/bbmJenis";
 import { X } from "lucide-react";
 import { api, errorText, type BbmSummary } from "../lib/api";
-import { AlatAutocomplete, alatLain, isEmergency, LABEL_EMERGENCY, tanpaHm, type AlatOption } from "./AlatAutocomplete";
+import { AlatAutocomplete, alatLain, kodeKhusus, tanpaHm, type AlatOption } from "./AlatAutocomplete";
 import { EvidenceInput, useEvidenceEnabled } from "./EvidenceInput";
 import { KirimTujuan, TransferShortcut } from "./TransferShortcut";
 import { PEMASOK, kirimKe } from "../lib/kirim";
@@ -281,7 +281,7 @@ export function BbmTransactionModal({
               {alat && (alat.jenis_unit || alat.nama) && (
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{[alat.jenis_unit, alat.nama].filter(Boolean).join(" · ")}</p>
               )}
-              {isEmergency(kodeKendaraan) && <p className="text-[11px] text-[var(--accent-amber)] font-medium mt-0.5">{LABEL_EMERGENCY}; tulis keperluannya di Keterangan</p>}
+              {kodeKhusus(kodeKendaraan) && <p className="text-[11px] text-[var(--accent-amber)] font-medium mt-0.5">{kodeKhusus(kodeKendaraan)!.label}; {kodeKhusus(kodeKendaraan)!.ket}</p>}
               {alatLain(alat, lokasi) && <p className="text-[11px] text-[var(--accent-amber)] font-medium mt-0.5">{alatLain(alat, lokasi)}</p>}
             </div>
             {!isGenset && (

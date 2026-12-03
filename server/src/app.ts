@@ -13446,13 +13446,13 @@ const LENGKAPI: Record<string, LengkapiKind> = {
     fields: [
       { key: "no_spb", label: "No. SPB", type: "text", applies: "true" },
       { key: "kode_kendaraan", label: "Kode Kendaraan", type: "text", applies: "COALESCE(pemakaian, 0) > 0" },
-      // As the form: no HM/KM for a genset (by its code or its Master Alat Berat jenis) or EMERGENCY.
+      // As the form: no HM/KM for a genset (by its code or its Master Alat Berat jenis), EMERGENCY or BANTUAN KE DESA.
       {
         key: "hm_terakhir",
         label: "HM/KM",
         type: "text",
         applies:
-          "COALESCE(pemakaian, 0) > 0 AND COALESCE(kode_kendaraan, '') NOT ILIKE '%GENSET%' AND upper(trim(COALESCE(kode_kendaraan, ''))) <> 'EMERGENCY' AND NOT EXISTS (SELECT 1 FROM alat_berat a WHERE upper(a.kode) = upper(kode_kendaraan) AND a.jenis_unit = 'GENSET')",
+          "COALESCE(pemakaian, 0) > 0 AND COALESCE(kode_kendaraan, '') NOT ILIKE '%GENSET%' AND upper(regexp_replace(trim(COALESCE(kode_kendaraan, '')), '[[:space:]]+', ' ', 'g')) NOT IN ('EMERGENCY', 'BANTUAN KE DESA') AND NOT EXISTS (SELECT 1 FROM alat_berat a WHERE upper(a.kode) = upper(kode_kendaraan) AND a.jenis_unit = 'GENSET')",
       },
       { key: "keterangan", label: "Keterangan", type: "text", applies: "true" },
       // OPEX / CAPEX of a Stock Out (a transfer to another estate has none).
