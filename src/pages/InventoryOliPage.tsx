@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { Search, ChevronLeft, ChevronRight, Droplet, PackagePlus, ListPlus, Pencil, Trash2 } from "lucide-react";
 import { api, errorText, type OliRecord, type OliSummary } from "../lib/api";
-import { StatCard, StatSorot } from "../components/StatCard";
+import { StatCard, StatSorot, StatArus } from "../components/StatCard";
 import { ExportButtons } from "../components/ExportButtons";
 import { PeriodeFilter, bulanIni } from "../components/PeriodeFilter";
 import { ActivityLogButton } from "../components/ActivityLogButton";
@@ -210,19 +210,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
                 setPage(1);
               }}
               footer={
-                <div>
-                  <div className="text-[11px] text-[var(--text-muted)] mb-1.5">{flowLabel}</div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-[var(--text-secondary)]">Stock In</div>
-                      <div className="text-sm font-semibold text-[var(--accent-green)]">{fmt(flowFor(j)?.diterima ?? 0)} LTR</div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-[var(--text-secondary)]">Stock Out</div>
-                      <div className="text-sm font-semibold text-[var(--accent-red)]">{fmt(flowFor(j)?.pemakaian ?? 0)} LTR</div>
-                    </div>
-                  </div>
-                </div>
+                <StatArus periode={flowLabel} masuk={flowFor(j)?.diterima ?? 0} keluar={flowFor(j)?.pemakaian ?? 0} satuan="LTR" />
               }
             />
           );

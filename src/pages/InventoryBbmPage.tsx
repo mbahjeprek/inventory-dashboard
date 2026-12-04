@@ -4,7 +4,7 @@ import { Search, ChevronLeft, ChevronRight, Fuel, Droplet, PackagePlus, Pencil, 
 import { PinjamPribadiModal } from "../components/PinjamPribadiModal";
 import { useOpenPinjaman } from "../hooks/useOpenPinjaman";
 import { api, errorText, type BbmRecord, type BbmSummary } from "../lib/api";
-import { StatCard, StatSorot } from "../components/StatCard";
+import { StatCard, StatSorot, StatArus } from "../components/StatCard";
 import { ExportButtons } from "../components/ExportButtons";
 import { PeriodeFilter, bulanIni } from "../components/PeriodeFilter";
 import { ActivityLogButton } from "../components/ActivityLogButton";
@@ -304,23 +304,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
               tone={tone}
               active={active}
               footer={
-                <div>
-                  <div className="text-[11px] text-[var(--text-muted)] mb-1.5">{flowLabel}</div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <div className="text-[11px] text-[var(--text-secondary)]">Stock In</div>
-                      <div className="text-sm font-semibold text-[var(--accent-green)]">
-                        {(flowFor(jenis, lok)?.diterima ?? 0).toLocaleString("id-ID")} LTR
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-[var(--text-secondary)]">Stock Out</div>
-                      <div className="text-sm font-semibold text-[var(--accent-red)]">
-                        {(flowFor(jenis, lok)?.pemakaian ?? 0).toLocaleString("id-ID")} LTR
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <StatArus periode={flowLabel} masuk={(flowFor(jenis, lok)?.diterima ?? 0)} keluar={(flowFor(jenis, lok)?.pemakaian ?? 0)} satuan="LTR" />
               }
               onClick={() => {
                 setJenisBbm(active ? "" : jenis);
