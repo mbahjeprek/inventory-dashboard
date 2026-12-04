@@ -36,8 +36,9 @@ import { useOpenPinjaman } from "../hooks/useOpenPinjaman";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { canModule, hasDashboard, pageAllowed, persetujuanMenu, userEstates, OPNAME_PATH, PINJAMAN_PATH, PASIEN_PATH, KOPERASI_PATH, KENDARAAN_PATH, TK_KEBUN, DOKUMEN_PATH, SOP_PATH, PERSETUJUAN_PATH, type Module } from "../lib/access";
 
-// subtitle: shown only on the active menu, which grows into a gold card (see NavRow).
-type NavItem = { to: string; label: string; icon: typeof Package; subtitle?: string };
+// subtitle: shown only on the active menu, which grows into a gold card (see NavRow). children: a menu that opens
+// its own sub-menus when clicked (e.g. WJA > Lubakan, Tagul); `to` is then unused.
+type NavItem = { to: string; label: string; icon: typeof Package; subtitle?: string; children?: NavItem[] };
 type NavSection = { title?: string; collapsible?: boolean; items: NavItem[] };
 
 // Every inventory module has one page per estate. The sidebar shows one estate picker plus one link
@@ -94,7 +95,13 @@ const navSections: NavSection[] = [
   { title: "Koperasi", items: [{ to: KOPERASI_PATH, label: "Koperasi PT.AKSS", icon: ShoppingBasket, subtitle: "Stock Out & Potong Gaji" }] },
   {
     title: "Tenaga Kerja & Areal",
-    items: TK_KEBUN.map((k) => ({ to: k.path, label: `${k.pt} ${k.kebun}`, icon: HardHat, subtitle: "Pekerja & areal sejak awal" })),
+    // One menu per PT; clicked, it shows its estates.
+    items: (["WJA", "KNS"] as const).map((pt) => ({
+      to: `#tk-${pt}`,
+      label: pt,
+      icon: HardHat,
+      children: TK_KEBUN.filter((k) => k.pt === pt).map((k) => ({ to: k.path, label: k.kebun, icon: MapPin, subtitle: `${pt} · Pekerja & areal sejak awal` })),
+    })),
   },
   { title: "Kendaraan", items: [{ to: KENDARAAN_PATH, label: "Kendaraan & Alat Berat", icon: Truck, subtitle: "Unit, kondisi & downtime PT.AKSS" }] },
   {
@@ -198,6 +205,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   const navigate = useNavigate();
   const location = useLocation();
   const [groupCollapsed, setGroupCollapsed] = useState<Record<string, boolean>>({});
+  // A menu with sub-menus (Tenaga Kerja > WJA / KNS): open while one of its pages is open, or when clicked.
+  const [subOpen, setSubOpen] = useState<Record<string, boolean>>({});
   const isDesktop = useIsDesktop();
   const [minimizedPref, setMinimized] = useState(() => {
     try {
@@ -236,7 +245,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
     // An account without an inventory module has no main Dashboard: only the pages it can open show.
     .map((s) => ({
       ...s,
-      items: s.items.filter((it) => (it.to === "/" ? hasDashboard(user) : it.to === PERSETUJUAN_PATH ? persetujuanMenu(user) || menunggu > 0 : pageAllowed(user, it.to))),
+      items: s.items
+        .map((it) => (it.children ? { ...it, children: it.children.filter((c) => pageAllowed(user, c.to)) } : it))
+        .filter((it) =>
+          it.children ? it.children.length > 0 : it.to === "/" ? hasDashboard(user) : it.to === PERSETUJUAN_PATH ? persetujuanMenu(user) || menunggu > 0 : pageAllowed(user, it.to)
+        ),
     }))
     .filter((s) => (s.title === "Inventory" ? moduleLinks.length > 0 || s.items.length > 0 : s.items.length > 0));
 
@@ -322,7 +335,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               ? true
               : !(groupCollapsed[section.title!] ?? (section.title !== "Inventory" && visibleSections.filter((x) => x.title).length > 1));
           const hasActive =
-            section.items.some((it) => isPathActive(it.to, location.pathname)) ||
+            section.items.some((it) => isPathActive(it.to, location.pathname) || !!it.children?.some((c) => isPathActive(c.to, location.pathname))) ||
             (section.title === "Inventory" && !!current);
 
           return (
@@ -414,7 +427,40 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                 ))}
 
               {isOpen &&
-                section.items.map((it) => (
+                section.items.map((it) => {
+                  if (!it.children) return null;
+                  const anakAktif = it.children.some((c) => isPathActive(c.to, location.pathname));
+                  const buka = minimized || (subOpen[it.to] ?? anakAktif);
+                  return (
+                    <div key={it.to}>
+                      {!minimized && (
+                        <button
+                          onClick={() => setSubOpen((o) => ({ ...o, [it.to]: !buka }))}
+                          className={`w-full flex items-center gap-3 px-2 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
+                            anakAktif ? "text-white" : "text-white/70 hover:bg-white/10 hover:text-white"
+                          }`}
+                        >
+                          <span className="w-7 h-7 shrink-0 flex items-center justify-center">
+                            <it.icon size={17} className="text-[#b9f0c9]" />
+                          </span>
+                          <span className="flex-1 text-left">{it.label}</span>
+                          {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-[#b9f0c9]" />}
+                          <ChevronDown size={14} className={`transition-transform ${buka ? "" : "-rotate-90"}`} />
+                        </button>
+                      )}
+                      {buka && (
+                        <div className={minimized ? "space-y-1" : "ml-5 pl-2 mt-0.5 border-l border-white/15 space-y-0.5"}>
+                          {it.children.map((c) => (
+                            <NavRow key={c.to} {...c} label={minimized ? `${it.label} ${c.label}` : c.label} active={isPathActive(c.to, location.pathname)} minimized={minimized} />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+              {isOpen &&
+                section.items.filter((it) => !it.children).map((it) => (
                   <NavRow
                     key={it.to}
                     {...it}
