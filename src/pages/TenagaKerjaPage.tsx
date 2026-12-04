@@ -164,7 +164,14 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const perHari = useMemo(() => data?.perHari ?? [], [data]);
   const blok = useMemo(() => data?.blok ?? [], [data]);
   const ada = perBulan.length > 0;
-  const terakhir = perBulan.at(-1);
+  // The month the cards and the daily chart show (picked at the top; the newest by default). The cumulative figures
+  // (areal pruned, slashing, HK, people) run from the start to its end.
+  const [bulanPilih, setBulanPilih] = useState("");
+  const iCari = perBulan.findIndex((b) => b.bulan === bulanPilih);
+  const iPilih = iCari >= 0 ? iCari : perBulan.length - 1;
+  const terakhir = perBulan[iPilih];
+  const sebelum = iPilih > 0 ? perBulan[iPilih - 1] : undefined;
+  const sampaiBulan = perBulan.slice(0, iPilih + 1);
   const awal = perHari.find((h) => h.hadir > 0)?.tanggal ?? perHari[0]?.tanggal;
 
   // ---- Area: Data Blok and what was worked on it, cumulative per month ----
@@ -215,7 +222,10 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     }
     return { perBlok: pb, kumulatif: kum };
   }, [data, perBulan, blokMap]);
-  const akhirKum = kumulatif.at(-1);
+  const akhirKum = kumulatif.find((k) => k.bulan === terakhir?.bulan) ?? kumulatif.at(-1);
+  // Bloks pruned / people who worked up to the picked month.
+  const blokPruningSampai = new Set((data?.perBlokBulan ?? []).filter((r) => r.pokok > 0 && r.bulan <= (terakhir?.bulan ?? "")).map((r) => `${r.afdeling}|${r.blok}`)).size;
+  const orangSampai = (data?.karyawan ?? []).filter((k) => k.pertama && k.pertama.slice(0, 7) <= (terakhir?.bulan ?? "")).length;
 
   // ---- Work per month by kelompok, and the matrix pekerjaan x month ----
   const kerjaBulan = useMemo(() => {
@@ -231,8 +241,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const matriksJabatan = useMemo(() => matriks((data?.perBulanJabatan ?? []).map((r) => ({ bulan: r.bulan, nama: r.jabatan || "(kosong)", n: r.orang })), lastBulan), [data, lastBulan]);
 
   // ---- Daily chart of one month ----
-  const [bulanHarian, setBulanHarian] = useState("");
-  const bulanH = bulanHarian && perBulan.some((b) => b.bulan === bulanHarian) ? bulanHarian : (terakhir?.bulan ?? "");
+  const bulanH = terakhir?.bulan ?? "";
   const hariIni = perHari.filter((h) => h.tanggal.startsWith(bulanH));
   const puncak = hariIni.reduce((m, h) => (h.hadir > (m?.hadir ?? -1) ? h : m), undefined as (typeof hariIni)[number] | undefined);
 
@@ -543,6 +552,23 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
 
       {ada && terakhir && (
         <>
+          <div className="flex flex-wrap items-center gap-2 bg-[var(--bg-card)] border border-[var(--border)] rounded-lg px-3 py-2">
+            <span className="text-sm font-medium text-[var(--text-primary)]">Tampilkan bulan</span>
+            <div className="inline-flex flex-wrap rounded-md border border-[var(--border)] overflow-hidden text-sm bg-white">
+              {perBulan.map((b) => (
+                <button
+                  key={b.bulan}
+                  onClick={() => setBulanPilih(b.bulan)}
+                  className={`px-3 py-1.5 ${b.bulan === terakhir.bulan ? "bg-[var(--accent-blue)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+                >
+                  {bulanPendek(b.bulan)}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-[var(--text-muted)]">
+              Kartu dan kehadiran harian mengikuti bulan ini (areal &amp; HK dihitung sejak awal sampai akhir bulan ini); grafik dan rekap per bulan tetap menampilkan semua bulan.
+            </span>
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
             <StatCard
               label={`Pekerja ${bulanLabel(terakhir.bulan)}`}
@@ -551,7 +577,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               footer={
                 <span className="text-xs text-[var(--text-secondary)]">
                   Orang di BKM · hadir min. 1x {terakhir.orang_hadir} · baru {terakhir.baru}
-                  {perBulan.length > 1 ? ` · tidak ada lagi sejak bulan lalu ${perBulan.at(-2)!.berhenti}` : ""}
+                  {sebelum ? ` · tidak ada lagi sejak ${bulanLabel(sebelum.bulan)} ${sebelum.berhenti}` : ""}
                 </span>
               }
             />
@@ -573,7 +599,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               tone="amber"
               footer={
                 <span className="text-xs text-[var(--text-secondary)]">
-                  {lamaBulan(perBulan[0].bulan, terakhir.bulan)} bulan · {data!.karyawan.filter((k) => k.hk > 0).length} orang pernah bekerja · {n0(perBulan.reduce((s, b) => s + b.hk, 0))} HK
+                  {lamaBulan(perBulan[0].bulan, terakhir.bulan)} bulan sampai {bulanLabel(terakhir.bulan)} · {orangSampai} orang pernah bekerja · {n0(sampaiBulan.reduce((s, b) => s + b.hk, 0))} HK
                 </span>
               }
             />
@@ -589,22 +615,22 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               }
             />
             <StatCard
-              label="Areal sudah pruning"
+              label={`Areal sudah pruning s/d ${bulanLabel(terakhir.bulan)}`}
               value={akhirKum ? `${n2(Math.round(akhirKum.haPruning * 100) / 100)} Ha` : "-"}
               icon={Scissors}
               tone="green"
               footer={
                 <span className="text-xs text-[var(--text-secondary)]">
-                  {pct(akhirKum?.haPruning ?? 0, areal.ha)} areal · {n0(akhirKum?.pokokKum)} pokok ({pct(akhirKum?.pokokKum ?? 0, areal.pokok)}) · {[...perBlok.values()].filter((b) => b.pokok > 0).length} blok
+                  {pct(akhirKum?.haPruning ?? 0, areal.ha)} areal · {n0(akhirKum?.pokokKum)} pokok ({pct(akhirKum?.pokokKum ?? 0, areal.pokok)}) · {blokPruningSampai} blok · {bulanLabel(terakhir.bulan)} {n0(terakhir.pokok)} pokok
                 </span>
               }
             />
             <StatCard
-              label="Slashing / perawatan"
+              label={`Slashing / perawatan s/d ${bulanLabel(terakhir.bulan)}`}
               value={`${n2(Math.round((akhirKum?.luasKum ?? 0) * 100) / 100)} Ha`}
               icon={Sprout}
               tone="green"
-              footer={<span className="text-xs text-[var(--text-secondary)]">Kumulatif sejak awal · {bulanLabel(terakhir.bulan)} {n2(Math.round(terakhir.luas * 100) / 100)} Ha</span>}
+              footer={<span className="text-xs text-[var(--text-secondary)]">Kumulatif sejak awal · bulan {bulanLabel(terakhir.bulan)} sendiri {n2(Math.round(terakhir.luas * 100) / 100)} Ha</span>}
             />
           </div>
 
@@ -650,7 +676,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                 {perBulan.map((b) => (
                   <button
                     key={b.bulan}
-                    onClick={() => setBulanHarian(b.bulan)}
+                    onClick={() => setBulanPilih(b.bulan)}
                     className={`text-xs px-2 py-0.5 rounded border ${b.bulan === bulanH ? "bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white" : "bg-white border-[var(--border)] text-[var(--text-secondary)]"}`}
                   >
                     {bulanPendek(b.bulan)}
