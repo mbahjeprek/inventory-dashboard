@@ -79,7 +79,7 @@ export const ALL_PERMS: string[] = [
   "pruning.view",
   "pruning.input",
   "pruning.edit",
-  // Tenaga Kerja & Areal KNS / WJA: Lihat the dashboard; Ubah = upload the Laporan Personalia, keluar, areal.
+  // Tenaga Kerja & Areal KNS / WJA: Lihat the dashboard; Ubah = upload a BKM, delete a month of it.
   "tk.view",
   "tk.edit",
 ];

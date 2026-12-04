@@ -311,7 +311,7 @@ function requiredPerms(req: express.Request): Need {
   }
   // Pruning PT.AKSS: Lihat (riwayat, rekap); Input = new entries (form or Excel upload); Edit = change / delete entries and a blok's target.
   if (is(/^\/pruning(\/|$)/)) return m === "GET" ? ["pruning.view", "pruning.input", "pruning.edit"] : m === "POST" && is(/^\/pruning(\/import)?$/) ? ["pruning.input"] : ["pruning.edit"];
-  // Tenaga Kerja & Areal KNS / WJA: Lihat; upload / keluar / areal with Ubah (the route checks the estate).
+  // Tenaga Kerja & Areal KNS / WJA: Lihat; a BKM uploaded / a month deleted with Ubah (the route checks the estate).
   if (is(/^\/tk\/[^/]+(\/|$)/)) return m === "GET" ? ["tk.view", "tk.edit"] : ["tk.edit"];
   if (is(/^\/kendaraan(\/|$)/)) {
     if (m === "GET") return ["kendaraan.view"];
@@ -10842,9 +10842,9 @@ const kdDate = (v: unknown) => (v === null || v === undefined || v === "" ? null
 const kdLogEstate = (alokasi: unknown) => (["NILAM", "ZAMRUD", "FIRUS"].includes(String(alokasi)) ? String(alokasi) : "NILAM");
 const KD_COLS = "id, pt, kode, id_unit, status, grup, jenis, nama, kepemilikan, tgl_perolehan, pemilik, alokasi, info, kondisi, tgl_rusak, tgl_selesai, keterangan, aktif, updated_at";
 
-// ---- Tenaga Kerja & Areal KNS / WJA (see schema.sql tk_pekerja / tk_upload / tk_areal) ----
-// Seen with Lihat Tenaga Kerja & Areal, changed (upload the Laporan Personalia, keluar, areal) with its Ubah; in the
-// account's estates. The page counts the months itself from the rows (a few hundred people).
+// ---- Tenaga Kerja & Areal KNS / WJA (see schema.sql tk_bkm / tk_pekerja / tk_blok / tk_upload) ----
+// Seen with Lihat Tenaga Kerja & Areal; a BKM uploaded / a month deleted with its Ubah; in the account's estates.
+// The figures are summed here (the BKM grows by a few thousand rows a month); the page draws them.
 const TK_ESTATES = ["KNS", "WJA"];
 const PERIODE_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const TGL_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -10861,168 +10861,246 @@ function tkEstate(req: express.Request, res: express.Response): string | null {
   return e;
 }
 const tkTeks = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const tkNum = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v) * 100) / 100 : NaN);
+const tkAngka = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v) * 10000) / 10000 : 0);
+const tkAngkaNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
+// ?afdeling= narrows to one afdeling (Lubakan, Tagul ...); empty = all of the estate.
 app.get("/api/tk/:estate", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const [pekerja, areal, upload] = await Promise.all([
-    queryMany(
-      `SELECT id, nik, nama, jabatan, kategori, perjanjian, afdeling, lokasi, gol, gender, pendidikan, asal,
-              to_char(tmk, 'YYYY-MM-DD') AS tmk, to_char(tgl_keluar, 'YYYY-MM-DD') AS tgl_keluar, keluar_ket, periode_awal, periode_akhir
-       FROM tk_pekerja WHERE estate = @estate ORDER BY tmk NULLS LAST, nama`,
+  const afdeling = tkTeks(req.query.afdeling, 60);
+  const p = { estate, afdeling };
+  const afd = "(@afdeling = '' OR afdeling = @afdeling)";
+  const [afdelings, perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload] = await Promise.all([
+    queryMany<{ afdeling: string }>(
+      "SELECT DISTINCT afdeling FROM (SELECT afdeling FROM tk_bkm WHERE estate = @estate UNION SELECT afdeling FROM tk_blok WHERE estate = @estate) x WHERE afdeling <> '' ORDER BY 1",
       { estate }
     ),
-    queryMany("SELECT bulan, izin_ha, lc_ha, tanam_ha, keterangan, oleh, updated_at FROM tk_areal WHERE estate = @estate ORDER BY bulan", { estate }),
-    queryMany("SELECT periode, nama_file, n_pekerja, n_baru, n_keluar, oleh, created_at FROM tk_upload WHERE estate = @estate ORDER BY created_at DESC LIMIT 12", { estate }),
+    // Per day: people on the BKM, present, absent by kind, and the work done.
+    queryMany(
+      `SELECT to_char(tanggal, 'YYYY-MM-DD') AS tanggal, count(DISTINCT upper(nik))::int AS orang,
+              count(DISTINCT upper(nik)) FILTER (WHERE absensi = 'HADIR')::int AS hadir,
+              count(*) FILTER (WHERE absensi LIKE 'MANGKIR%')::int AS mangkir,
+              count(*) FILTER (WHERE absensi LIKE 'IZIN%')::int AS izin,
+              count(*) FILTER (WHERE absensi LIKE 'SAKIT%')::int AS sakit,
+              count(*) FILTER (WHERE absensi <> 'HADIR' AND absensi NOT LIKE 'MANGKIR%' AND absensi NOT LIKE 'IZIN%' AND absensi NOT LIKE 'SAKIT%')::int AS lain,
+              count(*) FILTER (WHERE pekerjaan = 'PRUNING')::int AS hk_pruning,
+              count(*) FILTER (WHERE luas_ha > 0)::int AS hk_rawat,
+              sum(pokok + pokok2)::float AS pokok, sum(luas_ha)::float AS luas, sum(janjang)::float AS janjang, sum(kg)::float AS kg
+       FROM tk_bkm WHERE estate = @estate AND ${afd} GROUP BY tanggal ORDER BY tanggal`,
+      p
+    ),
+    // Per month: people on the BKM, those present at least once, HK, the days worked, the first / last month of each NIK.
+    queryMany(
+      `WITH b AS (SELECT *, to_char(tanggal, 'YYYY-MM') AS bulan FROM tk_bkm WHERE estate = @estate AND ${afd}),
+            n AS (SELECT upper(nik) AS nik, min(bulan) AS awal, max(bulan) AS akhir FROM b GROUP BY 1),
+            akhir AS (SELECT max(bulan) AS m FROM b)
+       SELECT b.bulan, count(DISTINCT upper(b.nik))::int AS orang,
+              count(DISTINCT upper(b.nik)) FILTER (WHERE absensi = 'HADIR')::int AS orang_hadir,
+              count(*) FILTER (WHERE absensi = 'HADIR')::int AS hk,
+              count(DISTINCT tanggal) FILTER (WHERE absensi = 'HADIR')::int AS hari,
+              count(*) FILTER (WHERE absensi LIKE 'MANGKIR%')::int AS mangkir,
+              count(*) FILTER (WHERE absensi LIKE 'IZIN%')::int AS izin,
+              count(*) FILTER (WHERE absensi LIKE 'SAKIT%')::int AS sakit,
+              (SELECT count(*) FROM n WHERE n.awal = b.bulan)::int AS baru,
+              (SELECT count(*) FROM n, akhir WHERE n.akhir = b.bulan AND b.bulan < akhir.m)::int AS berhenti,
+              sum(pokok + pokok2)::float AS pokok, sum(luas_ha)::float AS luas, sum(janjang)::float AS janjang, sum(kg)::float AS kg,
+              sum(lembur_jam)::float AS lembur
+       FROM b GROUP BY b.bulan ORDER BY b.bulan`,
+      p
+    ),
+    queryMany(
+      `SELECT to_char(tanggal, 'YYYY-MM') AS bulan, pekerjaan, count(*)::int AS hk, count(DISTINCT upper(nik))::int AS orang
+       FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' GROUP BY 1, 2 ORDER BY 1, 3 DESC`,
+      p
+    ),
+    queryMany(
+      `SELECT to_char(tanggal, 'YYYY-MM') AS bulan, jabatan, count(DISTINCT upper(nik))::int AS orang
+       FROM tk_bkm WHERE estate = @estate AND ${afd} GROUP BY 1, 2 ORDER BY 1, 3 DESC`,
+      p
+    ),
+    // The work per blok per month (pruning pokok of both bloks of a row, Ha perawatan, HK).
+    queryMany(
+      `SELECT bulan, afdeling, blok, sum(pokok)::float AS pokok, sum(luas)::float AS luas, sum(hk_pruning)::int AS hk_pruning, sum(hk_rawat)::int AS hk_rawat,
+              sum(janjang)::float AS janjang, sum(kg)::float AS kg, to_char(min(awal), 'YYYY-MM-DD') AS awal, to_char(max(akhir), 'YYYY-MM-DD') AS akhir
+       FROM (
+         SELECT to_char(tanggal, 'YYYY-MM') AS bulan, afdeling, upper(blok) AS blok, pokok, luas_ha AS luas, (pekerjaan = 'PRUNING')::int AS hk_pruning,
+                (luas_ha > 0)::int AS hk_rawat, janjang, kg, tanggal AS awal, tanggal AS akhir
+         FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' AND blok <> ''
+         UNION ALL
+         SELECT to_char(tanggal, 'YYYY-MM'), afdeling, upper(blok2), pokok2, 0, 0, 0, 0, 0, tanggal, tanggal
+         FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' AND blok2 <> '' AND pokok2 > 0
+       ) x GROUP BY 1, 2, 3 ORDER BY 1, 3`,
+      p
+    ),
+    queryMany(
+      `SELECT afdeling, kebun, divisi, blok, tahun_tanam, ha, pokok, sph, berat_ha, sedang_ha, ringan_ha FROM tk_blok
+       WHERE estate = @estate AND ${afd} ORDER BY afdeling, divisi, blok`,
+      p
+    ),
+    // Everyone of Data Karyawan or the BKM, with their days on the BKM.
+    queryMany(
+      `WITH b AS (
+         SELECT upper(nik) AS k, max(nik) AS nik, (array_agg(nama ORDER BY tanggal DESC))[1] AS nama, (array_agg(jabatan ORDER BY tanggal DESC))[1] AS jabatan,
+                (array_agg(divisi ORDER BY tanggal DESC))[1] AS divisi, (array_agg(afdeling ORDER BY tanggal DESC))[1] AS afdeling,
+                count(*) FILTER (WHERE absensi = 'HADIR')::int AS hk, count(*) FILTER (WHERE absensi LIKE 'MANGKIR%')::int AS mangkir,
+                to_char(min(tanggal), 'YYYY-MM-DD') AS pertama, to_char(max(tanggal), 'YYYY-MM-DD') AS terakhir
+         FROM tk_bkm WHERE estate = @estate AND ${afd} GROUP BY 1),
+       k AS (SELECT * FROM tk_pekerja WHERE estate = @estate AND ${afd})
+       SELECT COALESCE(k.nik, b.nik) AS nik, COALESCE(k.nama, b.nama) AS nama, COALESCE(NULLIF(b.jabatan, ''), k.jabatan, '') AS jabatan,
+              COALESCE(NULLIF(b.divisi, ''), k.lokasi, '') AS divisi, COALESCE(k.afdeling, b.afdeling, '') AS afdeling, COALESCE(k.gender, '') AS gender,
+              COALESCE(k.status, '') AS status, to_char(k.tmk, 'YYYY-MM-DD') AS tmk, to_char(k.tgl_keluar, 'YYYY-MM-DD') AS tgl_keluar,
+              (k.id IS NOT NULL) AS di_data, COALESCE(b.hk, 0) AS hk, COALESCE(b.mangkir, 0) AS mangkir, b.pertama, b.terakhir
+       FROM k FULL JOIN b ON upper(k.nik) = b.k
+       ORDER BY b.pertama NULLS LAST, 2`,
+      p
+    ),
+    queryMany("SELECT afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, oleh, created_at FROM tk_upload WHERE estate = @estate ORDER BY created_at DESC LIMIT 24", { estate }),
   ]);
-  res.json({ pekerja, areal, upload });
+  res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload });
 });
 
-// The rows of a Laporan Personalia (sheet Data TK, read in the browser): add / update each employee by NIK. Uploaded
-// for the newest periode (or newer), whoever isn't in it any more has left (tgl_keluar = the periode's first day) and
-// whoever is back is active again; an older laporan only adds people and their earliest periode.
-app.post("/api/tk/:estate/import", async (req, res) => {
+// A BKM file read in the browser: replaces the afdeling's BKM rows of the months in it. Its Data Karyawan / Data Blok
+// update the afdeling's lists when the file is the newest month (an older month's file only brings its BKM rows).
+app.post("/api/tk/:estate/bkm", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const periode = String(req.body?.periode ?? "");
-  if (!PERIODE_RE.test(periode)) return res.status(400).json({ error: "Periode laporan tidak valid" });
-  const raw = Array.isArray(req.body?.rows) ? req.body.rows : [];
-  if (!raw.length) return res.status(400).json({ error: "Tidak ada data karyawan di file ini" });
-  if (raw.length > 5000) return res.status(400).json({ error: "Terlalu banyak baris (maks. 5000)" });
-  const seen = new Set<string>();
-  const rows: { nik: string; nama: string; jabatan: string; kategori: string; perjanjian: string; afdeling: string; lokasi: string; gol: string; gender: string; pendidikan: string; asal: string; tmk: string | null }[] = [];
-  for (const r of raw) {
-    const nik = tkTeks(r?.nik, 40);
-    const nama = tkTeks(r?.nama);
-    if (!nik || !nama || seen.has(nik.toUpperCase())) continue;
-    seen.add(nik.toUpperCase());
-    const tmk = String(r?.tmk ?? "");
-    rows.push({
-      nik,
-      nama,
-      jabatan: tkTeks(r?.jabatan),
-      kategori: tkTeks(r?.kategori, 20),
-      perjanjian: tkTeks(r?.perjanjian, 20),
-      afdeling: tkTeks(r?.afdeling, 60),
-      lokasi: tkTeks(r?.lokasi, 60),
-      gol: tkTeks(r?.gol, 10),
-      gender: tkTeks(r?.gender, 1),
-      pendidikan: tkTeks(r?.pendidikan, 40),
-      asal: tkTeks(r?.asal, 10),
-      tmk: TGL_RE.test(tmk) ? tmk : null,
-    });
-  }
-  if (!rows.length) return res.status(400).json({ error: "Tidak ada baris dengan NIK dan nama" });
+  const afdeling = tkTeks(req.body?.afdeling, 60);
+  if (!afdeling) return res.status(400).json({ error: "Afdeling (kolom Estate di BKM) tidak terbaca" });
+  const raw = Array.isArray(req.body?.bkm) ? req.body.bkm : [];
+  if (!raw.length) return res.status(400).json({ error: "Tidak ada baris BKM" });
+  if (raw.length > 20000) return res.status(400).json({ error: "Terlalu banyak baris BKM (maks. 20.000)" });
+  const bkm = raw
+    .filter((r: any) => TGL_RE.test(String(r?.tanggal ?? "")) && tkTeks(r?.nik, 40))
+    .map((r: any) => ({
+      tanggal: String(r.tanggal),
+      nik: tkTeks(r.nik, 40),
+      nama: tkTeks(r.nama),
+      divisi: tkTeks(r.divisi, 60),
+      jabatan: tkTeks(r.jabatan, 80),
+      kode_hari: tkTeks(r.kode_hari, 30),
+      absensi: tkTeks(r.absensi, 40).toUpperCase(),
+      pekerjaan: tkTeks(r.pekerjaan, 60).toUpperCase(),
+      blok: tkTeks(r.blok, 20).toUpperCase(),
+      pokok: tkAngka(r.pokok),
+      blok2: tkTeks(r.blok2, 20).toUpperCase(),
+      pokok2: tkAngka(r.pokok2),
+      luas_ha: tkAngka(r.luas_ha),
+      janjang: tkAngka(r.janjang),
+      kg: tkAngka(r.kg),
+      lembur_jam: tkAngka(r.lembur_jam),
+      keterangan: tkTeks(r.keterangan, 200),
+    }));
+  if (!bkm.length) return res.status(400).json({ error: "Tidak ada baris BKM dengan tanggal dan NIK" });
+  const bulan = [...new Set(bkm.map((b: { tanggal: string }) => b.tanggal.slice(0, 7)))].sort() as string[];
+  const karyawan = (Array.isArray(req.body?.karyawan) ? req.body.karyawan : []).slice(0, 5000).filter((k: any) => tkTeks(k?.nik, 40) && tkTeks(k?.nama));
+  const blok = (Array.isArray(req.body?.blok) ? req.body.blok : []).slice(0, 5000).filter((b: any) => tkTeks(b?.blok, 20));
   const u = req.user!;
   const hasil = await withTransaction(async (client) => {
-    const last = await queryOne<{ p: string | null }>("SELECT max(periode_akhir) AS p FROM tk_pekerja WHERE estate = @estate", { estate }, client);
-    const terbaru = !last?.p || periode >= last.p;
-    const up = await queryMany<{ baru: boolean }>(
-      `INSERT INTO tk_pekerja (estate, nik, nama, jabatan, kategori, perjanjian, afdeling, lokasi, gol, gender, pendidikan, asal, tmk, periode_awal, periode_akhir)
-       SELECT @estate, x.nik, x.nama, x.jabatan, x.kategori, x.perjanjian, x.afdeling, x.lokasi, x.gol, x.gender, x.pendidikan, x.asal, x.tmk::date, @periode, @periode
-       FROM json_to_recordset(@rows::json) AS x(nik text, nama text, jabatan text, kategori text, perjanjian text, afdeling text, lokasi text, gol text,
-            gender text, pendidikan text, asal text, tmk text)
-       ON CONFLICT (estate, upper(nik)) DO UPDATE SET
-         nama = CASE WHEN @terbaru THEN EXCLUDED.nama ELSE tk_pekerja.nama END,
-         jabatan = CASE WHEN @terbaru THEN EXCLUDED.jabatan ELSE tk_pekerja.jabatan END,
-         kategori = CASE WHEN @terbaru THEN EXCLUDED.kategori ELSE tk_pekerja.kategori END,
-         perjanjian = CASE WHEN @terbaru THEN EXCLUDED.perjanjian ELSE tk_pekerja.perjanjian END,
-         afdeling = CASE WHEN @terbaru THEN EXCLUDED.afdeling ELSE tk_pekerja.afdeling END,
-         lokasi = CASE WHEN @terbaru THEN EXCLUDED.lokasi ELSE tk_pekerja.lokasi END,
-         gol = CASE WHEN @terbaru THEN EXCLUDED.gol ELSE tk_pekerja.gol END,
-         gender = CASE WHEN @terbaru THEN EXCLUDED.gender ELSE tk_pekerja.gender END,
-         pendidikan = CASE WHEN @terbaru THEN EXCLUDED.pendidikan ELSE tk_pekerja.pendidikan END,
-         asal = CASE WHEN @terbaru THEN EXCLUDED.asal ELSE tk_pekerja.asal END,
-         tmk = COALESCE(CASE WHEN @terbaru THEN EXCLUDED.tmk END, tk_pekerja.tmk, EXCLUDED.tmk),
-         tgl_keluar = CASE WHEN @terbaru THEN NULL ELSE tk_pekerja.tgl_keluar END,
-         keluar_ket = CASE WHEN @terbaru THEN '' ELSE tk_pekerja.keluar_ket END,
-         periode_awal = LEAST(tk_pekerja.periode_awal, EXCLUDED.periode_awal),
-         periode_akhir = GREATEST(tk_pekerja.periode_akhir, EXCLUDED.periode_akhir),
-         updated_at = now()
-       RETURNING (xmax = 0) AS baru`,
-      { estate, periode, terbaru, rows: JSON.stringify(rows) },
+    const last = await queryOne<{ m: string | null }>(
+      "SELECT to_char(max(tanggal), 'YYYY-MM') AS m FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling",
+      { estate, afdeling },
       client
     );
-    const keluar = terbaru
-      ? await queryMany(
-          `UPDATE tk_pekerja SET tgl_keluar = (@periode::text || '-01')::date, keluar_ket = @ket, updated_at = now()
-           WHERE estate = @estate AND tgl_keluar IS NULL AND upper(nik) <> ALL(@niks::text[]) RETURNING id`,
-          { estate, periode, ket: `Tidak ada lagi di laporan ${periode}`, niks: rows.map((r) => r.nik.toUpperCase()) },
-          client
-        )
-      : [];
-    const baru = up.filter((x) => x.baru).length;
+    const terbaru = !last?.m || bulan[bulan.length - 1] >= last.m;
+    const hapus = await queryMany(
+      "DELETE FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling AND to_char(tanggal, 'YYYY-MM') = ANY(@bulan::text[]) RETURNING id",
+      { estate, afdeling, bulan },
+      client
+    );
     await execute(
-      `INSERT INTO tk_upload (estate, periode, nama_file, n_pekerja, n_baru, n_keluar, user_id, oleh)
-       VALUES (@estate, @periode, @nama_file, @n, @baru, @keluar, @uid, @oleh)`,
-      { estate, periode, nama_file: tkTeks(req.body?.nama_file, 200), n: rows.length, baru, keluar: keluar.length, uid: u.id, oleh: u.nama },
+      `INSERT INTO tk_bkm (estate, afdeling, tanggal, nik, nama, divisi, jabatan, kode_hari, absensi, pekerjaan, blok, pokok, blok2, pokok2, luas_ha, janjang, kg, lembur_jam, keterangan)
+       SELECT @estate, @afdeling, x.tanggal::date, x.nik, x.nama, x.divisi, x.jabatan, x.kode_hari, x.absensi, x.pekerjaan, x.blok, x.pokok, x.blok2, x.pokok2,
+              x.luas_ha, x.janjang, x.kg, x.lembur_jam, x.keterangan
+       FROM json_to_recordset(@rows::json) AS x(tanggal text, nik text, nama text, divisi text, jabatan text, kode_hari text, absensi text, pekerjaan text,
+            blok text, pokok float8, blok2 text, pokok2 float8, luas_ha float8, janjang float8, kg float8, lembur_jam float8, keterangan text)`,
+      { estate, afdeling, rows: JSON.stringify(bkm) },
       client
     );
-    return { n: rows.length, baru, keluar: keluar.length, terbaru };
+    let nKaryawan = 0;
+    let nBlok = 0;
+    if (terbaru && karyawan.length) {
+      const rows = karyawan.map((k: any) => ({
+        nik: tkTeks(k.nik, 40),
+        nama: tkTeks(k.nama),
+        jabatan: tkTeks(k.jabatan, 80),
+        divisi: tkTeks(k.divisi, 60),
+        gender: tkTeks(k.gender, 1),
+        tmk: TGL_RE.test(String(k.tmk ?? "")) ? String(k.tmk) : null,
+        tgl_keluar: TGL_RE.test(String(k.tgl_keluar ?? "")) ? String(k.tgl_keluar) : null,
+        status: tkTeks(k.status, 20).toUpperCase(),
+      }));
+      await execute(
+        `INSERT INTO tk_pekerja (estate, afdeling, nik, nama, jabatan, lokasi, gender, tmk, tgl_keluar, status, periode_awal, periode_akhir)
+         SELECT @estate, @afdeling, x.nik, x.nama, x.jabatan, x.divisi, x.gender, x.tmk::date, x.tgl_keluar::date, x.status, @bulan, @bulan
+         FROM json_to_recordset(@rows::json) AS x(nik text, nama text, jabatan text, divisi text, gender text, tmk text, tgl_keluar text, status text)
+         ON CONFLICT (estate, upper(nik)) DO UPDATE SET afdeling = EXCLUDED.afdeling, nama = EXCLUDED.nama, jabatan = EXCLUDED.jabatan, lokasi = EXCLUDED.lokasi,
+           gender = EXCLUDED.gender, tmk = EXCLUDED.tmk, tgl_keluar = EXCLUDED.tgl_keluar, status = EXCLUDED.status,
+           periode_awal = LEAST(tk_pekerja.periode_awal, EXCLUDED.periode_awal), periode_akhir = GREATEST(tk_pekerja.periode_akhir, EXCLUDED.periode_akhir), updated_at = now()`,
+        { estate, afdeling, bulan: bulan[bulan.length - 1], rows: JSON.stringify(rows) },
+        client
+      );
+      nKaryawan = rows.length;
+    }
+    if (terbaru && blok.length) {
+      await execute("DELETE FROM tk_blok WHERE estate = @estate AND afdeling = @afdeling", { estate, afdeling }, client);
+      const rows = [
+        ...new Map(
+          blok.map((b: any) => [
+            tkTeks(b.blok, 20).toUpperCase(),
+            {
+              kebun: tkTeks(b.kebun, 30),
+              divisi: tkTeks(b.divisi, 30),
+              blok: tkTeks(b.blok, 20).toUpperCase(),
+              tahun_tanam: tkAngkaNull(b.tahun_tanam),
+              ha: tkAngkaNull(b.ha),
+              pokok: tkAngkaNull(b.pokok),
+              sph: tkAngkaNull(b.sph),
+              berat_ha: tkAngkaNull(b.berat_ha),
+              sedang_ha: tkAngkaNull(b.sedang_ha),
+              ringan_ha: tkAngkaNull(b.ringan_ha),
+            },
+          ])
+        ).values(),
+      ];
+      await execute(
+        `INSERT INTO tk_blok (estate, afdeling, kebun, divisi, blok, tahun_tanam, ha, pokok, sph, berat_ha, sedang_ha, ringan_ha)
+         SELECT @estate, @afdeling, x.kebun, x.divisi, x.blok, x.tahun_tanam::int, x.ha, x.pokok, x.sph, x.berat_ha, x.sedang_ha, x.ringan_ha
+         FROM json_to_recordset(@rows::json) AS x(kebun text, divisi text, blok text, tahun_tanam float8, ha float8, pokok float8, sph float8, berat_ha float8, sedang_ha float8, ringan_ha float8)`,
+        { estate, afdeling, rows: JSON.stringify(rows) },
+        client
+      );
+      nBlok = rows.length;
+    }
+    await execute(
+      `INSERT INTO tk_upload (estate, afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, user_id, oleh)
+       VALUES (@estate, @afdeling, @bulan, @nama_file, @n_bkm, @n_karyawan, @n_blok, @uid, @oleh)`,
+      { estate, afdeling, bulan: bulan.join(", "), nama_file: tkTeks(req.body?.nama_file, 200), n_bkm: bkm.length, n_karyawan: nKaryawan, n_blok: nBlok, uid: u.id, oleh: u.nama },
+      client
+    );
+    return { bulan, n_bkm: bkm.length, diganti: hapus.length, n_karyawan: nKaryawan, n_blok: nBlok, terbaru };
   });
   await logActivity(req, {
     module: "TK",
     estate,
-    aksi: "Upload Laporan Personalia",
-    objek: `Tenaga Kerja ${estate} - periode ${periode}`,
-    detail: `${hasil.n} karyawan; ${hasil.baru} baru; ${hasil.keluar} keluar${hasil.terbaru ? "" : " (laporan lama: hanya menambah)"}`,
+    aksi: "Upload BKM",
+    objek: `Tenaga Kerja ${estate} ${afdeling} - ${bulan.join(", ")}`,
+    detail: `${hasil.n_bkm} baris BKM${hasil.diganti ? ` (mengganti ${hasil.diganti} baris lama)` : ""}; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok${hasil.terbaru ? "" : " (bulan lama: hanya BKM)"}`,
   });
   res.json(hasil);
 });
 
-// A worker's leaving date typed on the page (empty = still working).
-app.put("/api/tk/:estate/pekerja/:id", async (req, res) => {
+// Deletes one month of an afdeling's BKM (a wrong file).
+app.delete("/api/tk/:estate/bkm", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const tgl = String(req.body?.tgl_keluar ?? "");
-  if (tgl && !TGL_RE.test(tgl)) return res.status(400).json({ error: "Tanggal keluar tidak valid" });
-  const ket = tgl ? tkTeks(req.body?.keluar_ket, 200) : "";
-  const r = await queryOne<{ nik: string; nama: string }>(
-    `UPDATE tk_pekerja SET tgl_keluar = @tgl::date, keluar_ket = @ket, updated_at = now() WHERE id = @id AND estate = @estate RETURNING nik, nama`,
-    { id: Number(req.params.id) || 0, estate, tgl: tgl || null, ket }
-  );
-  if (!r) return res.status(404).json({ error: "Karyawan tidak ditemukan" });
-  await logActivity(req, { module: "TK", estate, aksi: tgl ? "Karyawan keluar" : "Karyawan aktif lagi", objek: `${r.nik} - ${r.nama}`, detail: tgl ? `${tgl}${ket ? `; ${ket}` : ""}` : "" });
-  res.json({ success: true });
-});
-
-// The area at the end of a month (Ha, cumulative): luas izin / HGU, land clearing, tanam.
-app.put("/api/tk/:estate/areal", async (req, res) => {
-  const estate = tkEstate(req, res);
-  if (!estate) return;
-  const bulan = String(req.body?.bulan ?? "");
-  if (!PERIODE_RE.test(bulan)) return res.status(400).json({ error: "Pilih bulannya" });
-  const izin = tkNum(req.body?.izin_ha);
-  const lc = tkNum(req.body?.lc_ha);
-  const tanam = tkNum(req.body?.tanam_ha);
-  if ([izin, lc, tanam].some((x) => Number.isNaN(x))) return res.status(400).json({ error: "Luas harus angka 0 atau lebih" });
-  if (izin === null && lc === null && tanam === null) return res.status(400).json({ error: "Isi minimal satu luas" });
-  const ket = tkTeks(req.body?.keterangan, 300);
-  await execute(
-    `INSERT INTO tk_areal (estate, bulan, izin_ha, lc_ha, tanam_ha, keterangan, oleh) VALUES (@estate, @bulan, @izin, @lc, @tanam, @ket, @oleh)
-     ON CONFLICT (estate, bulan) DO UPDATE SET izin_ha = EXCLUDED.izin_ha, lc_ha = EXCLUDED.lc_ha, tanam_ha = EXCLUDED.tanam_ha,
-       keterangan = EXCLUDED.keterangan, oleh = EXCLUDED.oleh, updated_at = now()`,
-    { estate, bulan, izin, lc, tanam, ket, oleh: req.user!.nama }
-  );
-  await logActivity(req, {
-    module: "TK",
-    estate,
-    aksi: "Simpan areal",
-    objek: `Areal ${estate} - ${bulan}`,
-    detail: `izin/HGU ${izin ?? "-"} Ha; LC ${lc ?? "-"} Ha; tanam ${tanam ?? "-"} Ha${ket ? `; ${ket}` : ""}`,
-  });
-  res.json({ success: true });
-});
-
-app.delete("/api/tk/:estate/areal/:bulan", async (req, res) => {
-  const estate = tkEstate(req, res);
-  if (!estate) return;
-  const bulan = String(req.params.bulan);
-  const r = await queryOne("DELETE FROM tk_areal WHERE estate = @estate AND bulan = @bulan RETURNING id", { estate, bulan });
-  if (!r) return res.status(404).json({ error: "Data areal bulan itu tidak ada" });
-  await logActivity(req, { module: "TK", estate, aksi: "Hapus areal", objek: `Areal ${estate} - ${bulan}` });
-  res.json({ success: true });
+  const afdeling = tkTeks(req.query.afdeling, 60);
+  const bulan = String(req.query.bulan ?? "");
+  if (!afdeling || !PERIODE_RE.test(bulan)) return res.status(400).json({ error: "Pilih afdeling dan bulan" });
+  const r = await queryMany("DELETE FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling AND to_char(tanggal, 'YYYY-MM') = @bulan RETURNING id", { estate, afdeling, bulan });
+  if (!r.length) return res.status(404).json({ error: "Tidak ada BKM bulan itu" });
+  await logActivity(req, { module: "TK", estate, aksi: "Hapus BKM", objek: `Tenaga Kerja ${estate} ${afdeling} - ${bulan}`, detail: `${r.length} baris` });
+  res.json({ n: r.length });
 });
 
 app.get("/api/kendaraan/unit", async (req, res) => {

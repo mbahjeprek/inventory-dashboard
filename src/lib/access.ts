@@ -87,7 +87,7 @@ export const OTHER_PERMS: { group: string; items: { key: string; label: string }
     group: "Tenaga Kerja & Areal (KNS / WJA)",
     items: [
       { key: "tk.view", label: "Lihat Dashboard Tenaga Kerja & Areal (estate yang dicentang)" },
-      { key: "tk.edit", label: "Ubah Tenaga Kerja & Areal (upload Laporan Personalia, tandai karyawan keluar, isi areal)" },
+      { key: "tk.edit", label: "Ubah Tenaga Kerja & Areal (upload BKM per bulan, hapus BKM satu bulan)" },
     ],
   },
   {

@@ -1433,11 +1433,12 @@ CREATE TABLE IF NOT EXISTS koperasi_draft (
 );
 CREATE INDEX IF NOT EXISTS idx_koperasi_draft ON koperasi_draft(koperasi, jenis, updated_at DESC);
 
--- Tenaga Kerja & Areal KNS / WJA: a dashboard of the workers and the area since the estate began. tk_pekerja = one row per
--- employee from the monthly Laporan Personalia (sheet Data TK) uploaded on the page: who, jabatan, status, lokasi and
--- TMK (start date). An employee missing from a newer laporan has left: tgl_keluar = the first day of that laporan's
--- periode (keluar_periode), unless typed on the page. Headcount of a month = TMK on / before its end and not left by then.
--- No KTP / rekening / upah / alamat is kept. tk_areal = the area per month (Ha, cumulative at the month's end), typed.
+-- Tenaga Kerja & Areal KNS / WJA: a dashboard of the workers and the area since the estate began, from the BKM (Buku Kerja
+-- Mandor) Excel of each afdeling (e.g. WJA Lubakan), uploaded per month on the page. Only its sheets BKM, Data Karyawan
+-- and Data Blok are read; no upah / KTP is kept.
+-- tk_bkm = one row per worker per day: absensi, the work of the day (PRUNING / MANUAL SLASHING / MANDOR / DRIVER ...),
+-- blok, pokok pruned, Ha perawatan, janjang / kg panen. An upload replaces the afdeling's rows of the months in the file.
+-- tk_pekerja = Data Karyawan (by NIK); tk_blok = Data Blok (Ha, pokok, tahun tanam, kondisi) - both from the newest upload.
 CREATE TABLE IF NOT EXISTS tk_pekerja (
   id SERIAL PRIMARY KEY,
   estate TEXT NOT NULL,
@@ -1460,32 +1461,70 @@ CREATE TABLE IF NOT EXISTS tk_pekerja (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_pekerja_nik ON tk_pekerja(estate, upper(nik));
--- One row per uploaded laporan: which periode, how many rows, who and when.
+-- Data Karyawan's Status (ACTIVE / OUT).
+ALTER TABLE tk_pekerja ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT '';
+-- The first version (Laporan Personalia upload, areal typed by hand) is replaced by the BKM: its upload log and areal go.
+DROP TABLE IF EXISTS tk_areal;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'tk_upload' AND column_name = 'n_keluar') THEN
+    DROP TABLE tk_upload;
+  END IF;
+END $$;
+-- One row per uploaded BKM file.
 CREATE TABLE IF NOT EXISTS tk_upload (
   id SERIAL PRIMARY KEY,
   estate TEXT NOT NULL,
-  periode TEXT NOT NULL,
+  afdeling TEXT NOT NULL DEFAULT '',
+  bulan TEXT NOT NULL DEFAULT '',
   nama_file TEXT NOT NULL DEFAULT '',
-  n_pekerja INTEGER NOT NULL DEFAULT 0,
-  n_baru INTEGER NOT NULL DEFAULT 0,
-  n_keluar INTEGER NOT NULL DEFAULT 0,
+  n_bkm INTEGER NOT NULL DEFAULT 0,
+  n_karyawan INTEGER NOT NULL DEFAULT 0,
+  n_blok INTEGER NOT NULL DEFAULT 0,
   user_id INTEGER,
   oleh TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_tk_upload ON tk_upload(estate, created_at DESC);
-CREATE TABLE IF NOT EXISTS tk_areal (
+CREATE TABLE IF NOT EXISTS tk_bkm (
   id SERIAL PRIMARY KEY,
   estate TEXT NOT NULL,
-  bulan TEXT NOT NULL,
-  izin_ha DOUBLE PRECISION,
-  lc_ha DOUBLE PRECISION,
-  tanam_ha DOUBLE PRECISION,
-  keterangan TEXT NOT NULL DEFAULT '',
-  oleh TEXT NOT NULL DEFAULT '',
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  afdeling TEXT NOT NULL DEFAULT '',
+  tanggal DATE NOT NULL,
+  nik TEXT NOT NULL,
+  nama TEXT NOT NULL DEFAULT '',
+  divisi TEXT NOT NULL DEFAULT '',
+  jabatan TEXT NOT NULL DEFAULT '',
+  kode_hari TEXT NOT NULL DEFAULT '',
+  absensi TEXT NOT NULL DEFAULT '',
+  pekerjaan TEXT NOT NULL DEFAULT '',
+  blok TEXT NOT NULL DEFAULT '',
+  pokok DOUBLE PRECISION NOT NULL DEFAULT 0,
+  blok2 TEXT NOT NULL DEFAULT '',
+  pokok2 DOUBLE PRECISION NOT NULL DEFAULT 0,
+  luas_ha DOUBLE PRECISION NOT NULL DEFAULT 0,
+  janjang DOUBLE PRECISION NOT NULL DEFAULT 0,
+  kg DOUBLE PRECISION NOT NULL DEFAULT 0,
+  lembur_jam DOUBLE PRECISION NOT NULL DEFAULT 0,
+  keterangan TEXT NOT NULL DEFAULT ''
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_areal_bulan ON tk_areal(estate, bulan);
+CREATE INDEX IF NOT EXISTS idx_tk_bkm_tanggal ON tk_bkm(estate, afdeling, tanggal);
+CREATE INDEX IF NOT EXISTS idx_tk_bkm_nik ON tk_bkm(estate, upper(nik));
+CREATE TABLE IF NOT EXISTS tk_blok (
+  id SERIAL PRIMARY KEY,
+  estate TEXT NOT NULL,
+  afdeling TEXT NOT NULL DEFAULT '',
+  kebun TEXT NOT NULL DEFAULT '',
+  divisi TEXT NOT NULL DEFAULT '',
+  blok TEXT NOT NULL,
+  tahun_tanam INTEGER,
+  ha DOUBLE PRECISION,
+  pokok DOUBLE PRECISION,
+  sph DOUBLE PRECISION,
+  berat_ha DOUBLE PRECISION,
+  sedang_ha DOUBLE PRECISION,
+  ringan_ha DOUBLE PRECISION
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_blok ON tk_blok(estate, afdeling, upper(blok));
 
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use
