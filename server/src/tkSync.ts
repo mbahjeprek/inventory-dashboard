@@ -1,6 +1,6 @@
 import { parse as parseCsv } from "csv-parse/sync";
 import { queryMany, queryOne, execute, withTransaction } from "./db.js";
-import { parseBkmTables, type Cell } from "./tkBkm.js";
+import { BKM_KOSONG, BkmError, parseBkmTables, type Cell } from "./tkBkm.js";
 
 // Tenaga Kerja & Areal: saving a BKM (from an uploaded Excel file or a Google Sheet) and syncing a Google Sheet.
 // See schema.sql tk_bkm / tk_pekerja / tk_blok / tk_upload / tk_sumber.
@@ -214,17 +214,20 @@ export async function syncSumber(s: TkSumber, user: { id: number | null; nama: s
     if (parse.afdeling.toLowerCase() !== s.afdeling.toLowerCase())
       throw new TkError(400, `Google Sheet ini BKM ${parse.afdeling || "(Estate kosong)"}, bukan ${s.estate} ${s.afdeling}`);
     const hasil = await simpanBkm({ estate: s.estate, afdeling: s.afdeling, nama_file: title, bkm: parse.bkm, karyawan: parse.karyawan, blok: parse.blok, user, upload: false });
-    const ringkas = `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}${hasil.terbaru ? `; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok` : " (bulan lama: hanya BKM)"}`;
+    const ringkas =
+      `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}${hasil.terbaru ? `; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok` : " (bulan lama: hanya BKM)"}` +
+      (parse.lewati ? `; ${parse.lewati.toLocaleString("id-ID")} baris dilewati (NIK atau Tanggal BKM kosong / tidak terbaca)` : "");
     await execute(
       `UPDATE tk_sumber SET judul = @judul, bulan = @bulan, terakhir_sync = now(), sync_ok = true, hasil = @hasil, sync_oleh = @oleh WHERE id = @id`,
       { id: s.id, judul: title || s.judul, bulan: hasil.bulan.join(", "), hasil: ringkas, oleh: user.nama }
     );
     return { ...hasil, judul: title };
   } catch (e) {
-    // A sheet made for a month that hasn't been filled in yet: not an error worth logging.
-    const kosong = e instanceof Error && /Tidak ada baris BKM/.test(e.message);
-    const msg = e instanceof TkError ? e.message : kosong ? "BKM di Google Sheet ini masih kosong - tersinkron otomatis setelah diisi" : "Sinkron gagal: data di Google Sheet tidak bisa diproses";
-    if (!(e instanceof TkError) && !kosong) console.error("tk sync failed", e);
+    // What's wrong in the sheet itself is said as is (a month not filled in yet syncs by itself once it is).
+    const isi = e instanceof BkmError;
+    const msg =
+      e instanceof TkError ? e.message : isi ? e.message + (e.message.startsWith(BKM_KOSONG) ? " - tersinkron otomatis setelah diisi" : "") : "Sinkron gagal: data di Google Sheet tidak bisa diproses";
+    if (!(e instanceof TkError) && !isi) console.error("tk sync failed", e);
     await execute(`UPDATE tk_sumber SET terakhir_sync = now(), sync_ok = false, hasil = @hasil, sync_oleh = @oleh WHERE id = @id`, { id: s.id, hasil: msg, oleh: user.nama }).catch(() => {});
     throw e instanceof TkError ? e : new TkError(500, msg);
   }

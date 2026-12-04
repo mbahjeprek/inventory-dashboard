@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
-import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil } from "../lib/api";
+import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil, type TkSumber } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
 import { ExportButtons } from "../components/ExportButtons";
@@ -425,6 +425,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     return m < 1 ? "baru saja" : m < 60 ? `${m} menit lalu` : m < 60 * 24 ? `${Math.round(m / 60)} jam lalu` : new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
   };
   const sumberUtama = data?.sumber.at(-1);
+  // A linked sheet's state: synced, waiting for its BKM to be filled in (amber, not an error), or failed (red, with why).
+  const statusSumber = (s: TkSumber) => (s.sync_ok !== false ? "ok" : /^BKM masih kosong/.test(s.hasil ?? "") ? "kosong" : "gagal");
   const kehadiran = (b: { hk: number; mangkir: number; izin: number; sakit: number }) => (b.hk + b.mangkir + b.izin + b.sakit ? b.hk / (b.hk + b.mangkir + b.izin + b.sakit) : 0);
   const rataHadir = (b: { hk: number; hari: number }) => (b.hari ? b.hk / b.hari : 0);
   const persenPruning = akhirKum && areal.ha ? akhirKum.haPruning / areal.ha : 0;
@@ -529,11 +531,21 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               <button
                 onClick={() => refreshSumber(sumberUtama.id)}
                 disabled={sumberBusy !== null}
-                title={sumberUtama.hasil}
-                className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 disabled:opacity-60"
+                title={`${sumberUtama.judul || "Google Sheet"}: ${sumberUtama.hasil ?? ""}`}
+                className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 disabled:opacity-60 max-w-full"
               >
-                <span className={`w-2 h-2 rounded-full ${sumberUtama.sync_ok === false ? "bg-[#ffb4a8]" : "bg-[#8ff0b8]"} ${segar || sumberBusy !== null ? "animate-pulse" : ""}`} />
-                {segar || sumberBusy !== null ? "Memperbarui dari Google Sheet..." : `${sumberUtama.sync_ok === false ? "Sinkron gagal" : "Google Sheet"} · ${jamLalu(sumberUtama.terakhir_sync)}`}
+                <span
+                  className={`shrink-0 w-2 h-2 rounded-full ${{ ok: "bg-[#8ff0b8]", kosong: "bg-[#ffd166]", gagal: "bg-[#ffb4a8]" }[statusSumber(sumberUtama)]} ${segar || sumberBusy !== null ? "animate-pulse" : ""}`}
+                />
+                <span className="truncate max-w-[26rem]">
+                  {segar || sumberBusy !== null
+                    ? "Memperbarui dari Google Sheet..."
+                    : statusSumber(sumberUtama) === "ok"
+                      ? `Google Sheet · ${jamLalu(sumberUtama.terakhir_sync)}`
+                      : statusSumber(sumberUtama) === "kosong"
+                        ? `${sumberUtama.judul || "Sheet terbaru"}: BKM belum diisi · dicek ${jamLalu(sumberUtama.terakhir_sync)}`
+                        : `Sinkron gagal: ${sumberUtama.hasil}`}
+                </span>
                 <RefreshCw size={13} className={sumberBusy !== null ? "animate-spin" : ""} />
               </button>
             )}
@@ -954,17 +966,33 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-md mb-3">
                 {data.sumber.map((s) => (
                   <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
-                    <span className={`w-2 h-2 rounded-full ${s.sync_ok === false ? "bg-[var(--accent-red)]" : "bg-[var(--accent-green)]"}`} />
+                    <span className={`w-2 h-2 rounded-full ${{ ok: "bg-[var(--accent-green)]", kosong: "bg-[#eda100]", gagal: "bg-[var(--accent-red)]" }[statusSumber(s)]}`} />
                     <div className="flex-1 min-w-60">
                       <a href={s.url} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent-blue)] hover:underline">
                         {s.judul || "Google Sheet"}
                       </a>
                       {s.bulan && <span className="text-[var(--text-secondary)]"> · {s.bulan.split(", ").map(bulanLabel).join(", ")}</span>}
-                      <div className={`text-xs ${s.sync_ok === false ? "text-[var(--accent-red)]" : "text-[var(--text-muted)]"}`}>
-                        {s.terakhir_sync
-                          ? `${s.sync_ok === false ? "Gagal" : "Diperbarui"} ${new Date(s.terakhir_sync).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${s.sync_oleh ? ` (${s.sync_oleh})` : ""} - ${s.hasil}`
-                          : "Belum pernah diperbarui"}
-                      </div>
+                      {s.terakhir_sync ? (
+                        <div className="text-xs mt-0.5">
+                          <span className="text-[var(--text-muted)]">
+                            {{ ok: "Diperbarui", kosong: "Dicek", gagal: "Gagal" }[statusSumber(s)]}{" "}
+                            {new Date(s.terakhir_sync).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            {s.sync_oleh ? ` (${s.sync_oleh})` : ""}
+                          </span>
+                          <div
+                            className={
+                              statusSumber(s) === "ok"
+                                ? "text-[var(--text-secondary)]"
+                                : `mt-1 px-2 py-1 rounded-md font-medium ${statusSumber(s) === "kosong" ? "bg-[#fdf1e2] text-[#8a4a06]" : "bg-[#fdecea] text-[#b42318]"}`
+                            }
+                          >
+                            {statusSumber(s) === "gagal" ? "Alasan: " : ""}
+                            {s.hasil}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-[var(--text-muted)]">Belum pernah diperbarui</div>
+                      )}
                     </div>
                     <button className={btnPutih} disabled={sumberBusy !== null} onClick={() => refreshSumber(s.id)}>
                       <RefreshCw size={14} className={sumberBusy === s.id ? "animate-spin" : ""} /> {sumberBusy === s.id ? "Memperbarui..." : "Refresh"}

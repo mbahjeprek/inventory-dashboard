@@ -26,6 +26,9 @@ export type TkKaryawanRow = { nik: string; nama: string; jabatan: string; divisi
 export type TkBlokRow = { kebun: string; divisi: string; blok: string; tahun_tanam: number | null; ha: number | null; pokok: number | null; sph: number | null; berat_ha: number | null; sedang_ha: number | null; ringan_ha: number | null };
 export type TkBkmParse = { afdeling: string; bulan: string[]; bkm: TkBkmRow[]; karyawan: TkKaryawanRow[]; blok: TkBlokRow[]; lewati: number };
 
+// What's wrong with the file's contents, in words for the person who fills it in (shown as is).
+export class BkmError extends Error {}
+
 export type Cell = string | number | boolean | null | undefined;
 const teks = (v: Cell) => (v === null || v === undefined || typeof v === "boolean" ? "" : String(v)).replace(/\s+/g, " ").trim();
 // A number, also as text: "2,575" (thousands, as a Google Sheet CSV writes it), "18.28", or "0,22" (Indonesian decimal).
@@ -75,6 +78,38 @@ function pekerjaanDari(r: { absensi: string; pokok: number; blokPruning: string;
   return r.jabatan.toUpperCase() || "LAINNYA";
 }
 
+// Why no BKM row came through (none has both a NIK and a readable Tanggal BKM), from what the rows do hold.
+export const BKM_KOSONG = "BKM masih kosong";
+function kenapaKosong(rows: Cell[][], c: { nik: number; tanggal: number; nama: number }, tgl: (v: Cell) => string | null): string {
+  const v = (r: Cell[], i: number) => (i >= 0 ? teks(r[i]) : "");
+  let tanpaNik = 0;
+  let tglKosong = 0;
+  let tglSalah = 0;
+  let contoh = "";
+  for (const r of rows) {
+    const nik = v(r, c.nik);
+    const nama = v(r, c.nama);
+    const rawTgl = v(r, c.tanggal);
+    if (!nik && !nama && !rawTgl) continue;
+    // A date the template fills in by formula with no worker on the row is not data.
+    if (!nik && !nama) continue;
+    if (!nik) tanpaNik++;
+    else if (!rawTgl) tglKosong++;
+    else if (!tgl(r[c.tanggal])) {
+      tglSalah++;
+      contoh ||= rawTgl;
+    }
+  }
+  const n = (x: number) => x.toLocaleString("id-ID");
+  if (!tanpaNik && !tglKosong && !tglSalah) return `${BKM_KOSONG}: belum ada baris karyawan (Nama / NIK) yang diisi di tab BKM`;
+  const alasan = [
+    tanpaNik && `${n(tanpaNik)} baris ada nama karyawan tapi NIK kosong`,
+    tglKosong && `${n(tglKosong)} baris ada NIK tapi Tanggal BKM kosong`,
+    tglSalah && `${n(tglSalah)} baris Tanggal BKM tidak terbaca sebagai tanggal (contoh: "${contoh.slice(0, 30)}")`,
+  ].filter(Boolean);
+  return `Belum ada baris BKM yang lengkap (NIK + Tanggal BKM): ${alasan.join("; ")}`;
+}
+
 // The three sheets' rows (header rows included): BKM, Data Karyawan, Data Blok. mdy: slash dates are m/d/yyyy (CSV).
 export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cell[][] }, mdy = false): TkBkmParse {
   const tgl = (v: Cell) => tanggal(v, mdy);
@@ -82,7 +117,12 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
   // ---- BKM ----
   const bkmRows = t.bkm;
   const hi = bkmRows.findIndex((r) => r.some((c) => kunci(c) === "tanggal bkm"));
-  if (hi < 0) throw new Error('Kolom "Tanggal BKM" tidak ditemukan di sheet BKM');
+  if (hi < 0)
+    throw new BkmError(
+      bkmRows.some((r) => r.some((c) => teks(c)))
+        ? 'Baris judul kolom BKM tidak ditemukan: tidak ada kolom "Tanggal BKM" (judul kolom diubah / dihapus?)'
+        : "Tab BKM kosong sama sekali"
+    );
   const head = bkmRows[hi].map(kunci);
   const col = (...names: string[]) => {
     for (const n of names) {
@@ -121,7 +161,7 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
     lembur: col("Overtime-Jam Kerja"),
     ket: col("Keterangan"),
   };
-  if (c.nik < 0 || c.tanggal < 0) throw new Error("Kolom NIK / Tanggal BKM tidak ditemukan di sheet BKM");
+  if (c.nik < 0) throw new BkmError('Kolom "NIK" tidak ditemukan di baris judul BKM (judul kolom diubah / dihapus?)');
   // The jenis perawatan header is sometimes typed over (e.g. "MANUAL SLASHING"): it is the column after Tahun Tanam I.
   if (c.rJenis < 0 && col("Perawatan-Tahun Tanam I") >= 0) c.rJenis = col("Perawatan-Tahun Tanam I") + 1;
   if (c.rJenis2 < 0 && col("Perawatan-Tahun Tanam II") >= 0) c.rJenis2 = col("Perawatan-Tahun Tanam II") + 1;
@@ -171,7 +211,7 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
       keterangan: teks(v(r, c.ket)).slice(0, 200),
     });
   }
-  if (!bkm.length) throw new Error("Tidak ada baris BKM (NIK dan Tanggal BKM) di file ini");
+  if (!bkm.length) throw new BkmError(kenapaKosong(bkmRows.slice(hi + 1), c, tgl));
   const afdeling = [...afdelingHitung.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   const bulan = [...new Set(bkm.map((b) => b.tanggal.slice(0, 7)))].sort();
   const samaAfd = (s: Cell) => kunci(s) === kunci(afdeling);
