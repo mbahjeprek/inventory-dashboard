@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Activity, BarChart3, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
 import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil, type TkSumber } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
@@ -173,7 +173,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const terakhir = perBulan[iPilih];
   const sebelum = iPilih > 0 ? perBulan[iPilih - 1] : undefined;
   // The tab shown under the cards.
-  const [tab, setTab] = useState<"ringkasan" | "kehadiran" | "pekerjaan" | "areal" | "karyawan" | "sumber">("ringkasan");
+  const [tab, setTab] = useState<"ringkasan" | "harian" | "kehadiran" | "pekerjaan" | "areal" | "karyawan" | "sumber">("ringkasan");
   const awal = perHari.find((h) => h.hadir > 0)?.tanggal ?? perHari[0]?.tanggal;
 
   // ---- Area: Data Blok and what was worked on it, cumulative per month ----
@@ -245,6 +245,37 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   // ---- Daily chart of one month ----
   const bulanH = terakhir?.bulan ?? "";
   const hariIni = perHari.filter((h) => h.tanggal.startsWith(bulanH));
+  // Kerja harian: the picked month, or every day since the start.
+  const [rentangHarian, setRentangHarian] = useState<"bulan" | "semua">("bulan");
+  const harian = useMemo(() => {
+    const hari = rentangHarian === "bulan" ? perHari.filter((h) => h.tanggal.startsWith(bulanH)) : perHari;
+    const per = new Map<string, Record<string, number>>();
+    for (const r of data?.perHariKerja ?? []) {
+      const m = per.get(r.tanggal) ?? {};
+      const g = kelompokOf(r.pekerjaan);
+      m[g] = (m[g] ?? 0) + r.orang;
+      per.set(r.tanggal, m);
+    }
+    return hari.map((h) => ({
+      tanggal: h.tanggal,
+      ...Object.fromEntries(KELOMPOK.map((k) => [k.key, per.get(h.tanggal)?.[k.key] ?? 0])),
+      pokok: h.pokok,
+      haPruning: Math.round((h.ha_pruning ?? 0) * 100) / 100,
+      luas: Math.round(h.luas * 100) / 100,
+      janjang: h.janjang,
+    })) as ({ tanggal: string; pokok: number; haPruning: number; luas: number; janjang: number } & Record<string, number | string>)[];
+  }, [perHari, data, rentangHarian, bulanH]);
+  // Job groups that worked at all in the range (each keeps its own colour).
+  const kelompokHarian = KELOMPOK.filter((k) => harian.some((h) => Number(h[k.key]) > 0));
+  const METRIK = [
+    { key: "pokok", label: "Jumlah pokok pruning", satuan: "pokok", color: KELOMPOK[0].color, dec: 0 },
+    { key: "haPruning", label: "Luas pruning", satuan: "Ha", color: KELOMPOK[0].color, dec: 2 },
+    { key: "luas", label: "Luas slashing / perawatan", satuan: "Ha", color: KELOMPOK[1].color, dec: 2 },
+    { key: "janjang", label: "Panen", satuan: "janjang", color: KELOMPOK[2].color, dec: 0 },
+  ] as const;
+  const metrikAda = METRIK.filter((m) => m.key !== "janjang" || harian.some((h) => h.janjang > 0));
+  const tglSumbu = (t: string) => (rentangHarian === "bulan" ? String(Number(t.slice(8, 10))) : `${Number(t.slice(8, 10))}/${Number(t.slice(5, 7))}`);
+  const judulRentang = rentangHarian === "bulan" ? (bulanH ? bulanLabel(bulanH) : "") : "sejak awal";
   const puncak = hariIni.reduce((m, h) => (h.hadir > (m?.hadir ?? -1) ? h : m), undefined as (typeof hariIni)[number] | undefined);
 
   // ---- Upload BKM (several files at once, saved oldest month first) ----
@@ -342,7 +373,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const siapkanGrafik = async () => {
     setCetak(true);
     try {
-      const kunci = ["pekerja", "areal", "kerja", "pokok", ...(hariIni.length ? ["hari"] : [])];
+      const kunci = ["pekerja", "areal", "kerja", "pokok", ...(hariIni.length ? ["hari"] : []), ...(harian.length ? ["harianOrang", ...metrikAda.map((m) => `m_${m.key}`)] : [])];
       const siap = () => kunci.every((k) => cetakRef.current[k]?.querySelector("svg.recharts-surface"));
       for (let i = 0; i < 60 && !siap(); i++) await new Promise((r) => setTimeout(r, 50));
       await new Promise((r) => setTimeout(r, 120));
@@ -360,6 +391,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
         ]),
         kerja: chartOf(g.kerja, KELOMPOK.map((k) => ({ label: k.key, color: k.color }))),
         pokok: chartOf(g.pokok, [{ label: "Pokok pruning", color: C.pruning }]),
+        harianOrang: chartOf(g.harianOrang, kelompokHarian.map((k) => ({ label: k.key, color: k.color }))),
+        metrik: metrikAda.map((m) => ({ m, chart: chartOf(g[`m_${m.key}`], [{ label: `${m.label} (${m.satuan})`, color: m.color }]) })),
         areal: chartOf(g.areal, [
           { label: "Areal sudah pruning (Ha)", color: C.pruning },
           { label: "Slashing kumulatif (Ha)", color: C.slashing },
@@ -371,6 +404,13 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   };
   const judulCetak = `Tenaga Kerja & Areal ${estate}${judulAfd}`;
   const subCetak = () => [awal ? `Dari BKM sejak ${tglLabel(awal)} sampai ${tglLabel(perHari.at(-1)?.tanggal)}` : ""].filter(Boolean);
+  const harianSections = (g: Awaited<ReturnType<typeof siapkanGrafik>>): ReportSection[] =>
+    harian.length
+      ? [
+          { heading: `Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`, chart: g.harianOrang, columns: [], rows: [] },
+          ...g.metrik.map(({ m, chart }) => ({ heading: `${m.label} per hari (${m.satuan}) · ${judulRentang}`, chart, note: totalMetrik(m).teks, columns: [], rows: [] })),
+        ]
+      : [];
   const hariSection = (chart: ReportSection["chart"]): ReportSection => ({
     heading: `Kehadiran harian ${bulanH ? bulanLabel(bulanH) : ""}`,
     chart,
@@ -398,6 +438,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
         sections: [
           { heading: "Pekerja per bulan", chart: g.pekerja, note: "Orang yang ada di BKM dan rata-rata hadir per hari kerja", columns: [], rows: [] },
           ...(g.hari ? [hariSection(g.hari)] : []),
+          ...harianSections(g),
           { heading: "HK per pekerjaan", chart: g.kerja, note: "Hari kerja hadir per bulan, menurut pekerjaan di BKM", columns: [], rows: [] },
           { heading: "Pokok pruning per bulan", chart: g.pokok, note: `Total pokok di Data Blok ${n0(areal.pokok)}`, columns: [], rows: [] },
           { heading: "Areal dikerjakan (kumulatif)", chart: g.areal, note: `Ha, dari ${n2(areal.ha)} Ha`, columns: [], rows: [] },
@@ -456,6 +497,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           columns: [{ label: "Jabatan" }, ...bulanCols],
           rows: matriksJabatan.map(([nama, m]) => [nama, ...perBulan.map((b) => m.get(b.bulan) ?? "")]),
         },
+        ...harianSections(g),
         { heading: "Pokok pruning per bulan", chart: g.pokok, columns: [], rows: [] },
         {
           heading: `Areal: ${n2(areal.ha)} Ha, ${blok.length} blok, ${n0(areal.pokok)} pokok`,
@@ -515,6 +557,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
 
   const TABS = [
     { key: "ringkasan", label: "Ringkasan", icon: LayoutDashboard },
+    { key: "harian", label: "Kerja Harian", icon: Activity },
     { key: "kehadiran", label: "Kehadiran", icon: UserCheck },
     { key: "pekerjaan", label: "Pekerjaan", icon: Briefcase },
     { key: "areal", label: "Areal & Blok", icon: LandPlot },
@@ -590,6 +633,81 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     </div>
   );
 
+  const grafikHarianOrang = (p = false) => (
+    <div ref={p ? slotCetak("harianOrang") : undefined} className="h-80" style={p ? { width: CETAK_W } : undefined}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={harian} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
+          <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
+          <Tooltip
+            content={({ active, payload }) => {
+              const h = active && (payload?.[0]?.payload as (typeof harian)[number]);
+              if (!h) return null;
+              return (
+                <Tip
+                  lines={[
+                    <b key="t">{tglLabel(h.tanggal)}</b>,
+                    ...kelompokHarian.map((k) => (
+                      <div key={k.key} className="flex items-center gap-1.5">
+                        <span className="inline-block w-2 h-2 rounded-full" style={{ background: k.color }} />
+                        {k.key}: <b>{Number(h[k.key])}</b> orang
+                      </div>
+                    )),
+                  ]}
+                />
+              );
+            }}
+          />
+          <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+          {kelompokHarian.map((k) => (
+            <Line
+              key={k.key}
+              isAnimationActive={!p}
+              type="monotone"
+              dataKey={k.key}
+              name={k.key}
+              stroke={k.color}
+              strokeWidth={2}
+              dot={harian.length <= 31 ? { r: 3, fill: k.color, stroke: "#fff", strokeWidth: 1.5 } : false}
+              activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+  const grafikMetrik = (m: (typeof METRIK)[number], p = false) => (
+    <div ref={p ? slotCetak(`m_${m.key}`) : undefined} className="h-52" style={p ? { width: CETAK_W } : undefined}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
+          <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: m.dec })} />
+          <Tooltip
+            formatter={(v) => [`${Number(v).toLocaleString("id-ID", { maximumFractionDigits: m.dec })} ${m.satuan}`, m.label]}
+            labelFormatter={(l) => tglLabel(String(l))}
+          />
+          <Line
+            isAnimationActive={!p}
+            type="monotone"
+            dataKey={m.key}
+            name={m.label}
+            stroke={m.color}
+            strokeWidth={2}
+            dot={harian.length <= 31 ? { r: 3, fill: m.color, stroke: "#fff", strokeWidth: 1.5 } : false}
+            activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+  const totalMetrik = (m: (typeof METRIK)[number]) => {
+    const tot = harian.reduce((a, h) => a + Number(h[m.key] ?? 0), 0);
+    const hariKerja = harian.filter((h) => Number(h[m.key]) > 0).length;
+    const f = (x: number) => x.toLocaleString("id-ID", { maximumFractionDigits: m.dec });
+    return { tot, teks: `Total ${f(tot)} ${m.satuan}${hariKerja ? ` · rata-rata ${f(tot / hariKerja)} / hari kerja (${hariKerja} hari)` : ""}` };
+  };
   const grafikHari = (p = false) => (
     <div ref={p ? slotCetak("hari") : hariRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
               <ResponsiveContainer width="100%" height="100%">
@@ -666,6 +784,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
         <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: CETAK_W, pointerEvents: "none" }}>
           {grafikPekerja(true)}
           {hariIni.length > 0 && grafikHari(true)}
+          {harian.length > 0 && grafikHarianOrang(true)}
+          {harian.length > 0 && metrikAda.map((m) => <div key={m.key}>{grafikMetrik(m, true)}</div>)}
           {grafikKerja(true)}
           {grafikPokok(true)}
           {grafikAreal(true)}
@@ -892,6 +1012,45 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             {grafikAreal()}
           </Panel>
         </div>
+      )}
+
+      {/* ---- Kerja harian ---- */}
+      {tab === "harian" && ada && (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-[var(--text-secondary)]">Tampilkan</span>
+            {(
+              [
+                ["bulan", bulanH ? bulanLabel(bulanH) : "Bulan dipilih"],
+                ["semua", "Semua tanggal sejak awal"],
+              ] as const
+            ).map(([k, l]) => (
+              <button
+                key={k}
+                onClick={() => setRentangHarian(k)}
+                className={`text-sm px-3 py-1 rounded-full border transition-colors ${
+                  rentangHarian === k ? "bg-[#1f6b45] border-[#1f6b45] text-white font-semibold" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+            {rentangHarian === "bulan" && <span className="text-xs text-[var(--text-muted)]">ganti bulan di atas</span>}
+          </div>
+          <Panel title={`Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, dikelompokkan menurut pekerjaannya hari itu">
+            {grafikHarianOrang()}
+          </Panel>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {metrikAda.map((m) => (
+              <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
+                {grafikMetrik(m)}
+              </Panel>
+            ))}
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            Luas pruning per hari = pokok yang di-pruning dibagi pokok bloknya di Data Blok, dikali luas blok. Baris BKM tanpa blok (atau blok yang tidak ada di Data Blok) tidak menambah luas pruning.
+          </p>
+        </>
       )}
 
       {/* ---- Kehadiran ---- */}

@@ -621,7 +621,7 @@ export type PupukSummary = {
 };
 
 // Tenaga Kerja & Areal KNS / WJA (server: /api/tk/:estate), from the BKM uploaded per afdeling.
-export type TkHari = { tanggal: string; orang: number; hadir: number; mangkir: number; izin: number; sakit: number; lain: number; hk_pruning: number; hk_rawat: number; pokok: number; luas: number; janjang: number; kg: number };
+export type TkHari = { tanggal: string; orang: number; hadir: number; mangkir: number; izin: number; sakit: number; lain: number; hk_pruning: number; hk_rawat: number; pokok: number; luas: number; janjang: number; kg: number; ha_pruning: number };
 export type TkBulan = {
   bulan: string;
   orang: number;
@@ -664,6 +664,7 @@ export type TkSimpanHasil = { bulan: string[]; n_bkm: number; diganti: number; n
 export type TkData = {
   afdelings: string[];
   perHari: TkHari[];
+  perHariKerja: { tanggal: string; pekerjaan: string; orang: number }[];
   perBulan: TkBulan[];
   perBulanKerja: { bulan: string; pekerjaan: string; hk: number; orang: number }[];
   perBulanJabatan: { bulan: string; jabatan: string; orang: number }[];

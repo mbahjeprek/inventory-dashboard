@@ -10873,7 +10873,7 @@ app.get("/api/tk/:estate", async (req, res) => {
   if (!afdeling) return res.status(400).json({ error: `Pilih estate ${estate}: ${TK_KEBUN[estate].join(" / ")}` });
   const p = { estate, afdeling };
   const afd = "afdeling = @afdeling";
-  const [afdelings, perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber] = await Promise.all([
+  const [afdelings, perHari0, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber, perHariKerja, haPruningHari] = await Promise.all([
     queryMany<{ afdeling: string }>(
       "SELECT DISTINCT afdeling FROM (SELECT afdeling FROM tk_bkm WHERE estate = @estate UNION SELECT afdeling FROM tk_blok WHERE estate = @estate) x WHERE afdeling <> '' ORDER BY 1",
       { estate }
@@ -10963,8 +10963,28 @@ app.get("/api/tk/:estate", async (req, res) => {
        WHERE estate = @estate AND afdeling = @afdeling ORDER BY created_at`,
       p
     ),
+    // People present per day per pekerjaan (the dashboard groups them: pruning, slashing, panen ...).
+    queryMany(
+      `SELECT to_char(tanggal, 'YYYY-MM-DD') AS tanggal, pekerjaan, count(DISTINCT upper(nik))::int AS orang
+       FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' GROUP BY 1, 2 ORDER BY 1`,
+      p
+    ),
+    // Ha pruned per day: each row's pokok as a share of its blok's pokok in Data Blok, times the blok's Ha (both bloks
+    // of a row). A blok missing from Data Blok (or a row without blok) adds nothing.
+    queryMany<{ tanggal: string; ha_pruning: number }>(
+      `SELECT to_char(x.tanggal, 'YYYY-MM-DD') AS tanggal, sum(x.pokok / k.pokok * k.ha)::float AS ha_pruning
+       FROM (
+         SELECT tanggal, upper(blok) AS blok, pokok FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' AND pokok > 0 AND blok <> ''
+         UNION ALL
+         SELECT tanggal, upper(blok2), pokok2 FROM tk_bkm WHERE estate = @estate AND ${afd} AND absensi = 'HADIR' AND pokok2 > 0 AND blok2 <> ''
+       ) x JOIN tk_blok k ON k.estate = @estate AND k.afdeling = @afdeling AND upper(k.blok) = x.blok AND k.pokok > 0 AND k.ha > 0
+       GROUP BY 1`,
+      p
+    ),
   ]);
-  res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber });
+  const haHari = new Map(haPruningHari.map((h) => [h.tanggal, h.ha_pruning]));
+  const perHari = (perHari0 as { tanggal: string }[]).map((h) => ({ ...h, ha_pruning: haHari.get(h.tanggal) ?? 0 }));
+  res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perHariKerja, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber });
 });
 
 // A BKM file read in the browser (see simpanBkm in tkSync.ts).
