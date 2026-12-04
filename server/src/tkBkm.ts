@@ -24,7 +24,7 @@ export type TkBkmRow = {
 };
 export type TkKaryawanRow = { nik: string; nama: string; jabatan: string; divisi: string; gender: string; tmk: string | null; tgl_keluar: string | null; status: string };
 export type TkBlokRow = { kebun: string; divisi: string; blok: string; tahun_tanam: number | null; ha: number | null; pokok: number | null; sph: number | null; berat_ha: number | null; sedang_ha: number | null; ringan_ha: number | null };
-export type TkBkmParse = { afdeling: string; bulan: string[]; bkm: TkBkmRow[]; karyawan: TkKaryawanRow[]; blok: TkBlokRow[]; lewati: number };
+export type TkBkmParse = { afdeling: string; bulan: string[]; bkm: TkBkmRow[]; karyawan: TkKaryawanRow[]; blok: TkBlokRow[]; lewati: number; afdelingKosong?: boolean };
 
 // What's wrong with the file's contents, in words for the person who fills it in (shown as is).
 export class BkmError extends Error {}
@@ -111,7 +111,8 @@ function kenapaKosong(rows: Cell[][], c: { nik: number; tanggal: number; nama: n
 }
 
 // The three sheets' rows (header rows included): BKM, Data Karyawan, Data Blok. mdy: slash dates are m/d/yyyy (CSV).
-export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cell[][] }, mdy = false): TkBkmParse {
+// afdelingBawaan: the estate to take when the BKM's Estate column is empty (a linked sheet knows its estate).
+export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cell[][] }, mdy = false, afdelingBawaan = ""): TkBkmParse {
   const tgl = (v: Cell) => tanggal(v, mdy);
 
   // ---- BKM ----
@@ -166,20 +167,39 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
   if (c.rJenis < 0 && col("Perawatan-Tahun Tanam I") >= 0) c.rJenis = col("Perawatan-Tahun Tanam I") + 1;
   if (c.rJenis2 < 0 && col("Perawatan-Tahun Tanam II") >= 0) c.rJenis2 = col("Perawatan-Tahun Tanam II") + 1;
   const v = (r: Cell[], i: number) => (i >= 0 ? r[i] : null);
+  // Some months' BKM have the NIK / Estate / Div / Status Pekerjaan columns left empty (lookup columns not filled
+  // in), while the name still ends with the NIK ("Andreas Bili-TAG0031"): the NIK is taken from the name, and the
+  // rest from Data Karyawan.
+  const dariKaryawan = new Map<string, { estate: string; jabatan: string; divisi: string }>();
+  {
+    const kRows = t.karyawan;
+    const ki = kRows.findIndex((r) => r.some((x) => kunci(x) === "nama karyawan") && r.some((x) => /^nik/.test(kunci(x))));
+    if (ki >= 0) {
+      const kh = kRows[ki].map(kunci);
+      const kc = (re: RegExp) => kh.findIndex((h) => re.test(h));
+      const [iNik, iEst, iJab, iDiv] = [kc(/^nik npp$|^nik$/), kc(/^estate$/), kc(/^jabatan$/), kc(/^divisi$/)];
+      for (const r of kRows.slice(ki + 1)) {
+        const nik = teks(v(r, iNik)).toUpperCase();
+        if (nik && !dariKaryawan.has(nik)) dariKaryawan.set(nik, { estate: teks(v(r, iEst)), jabatan: teks(v(r, iJab)), divisi: teks(v(r, iDiv)) });
+      }
+    }
+  }
+  const nikDariNama = (nama: string) => nama.match(/-\s*([A-Za-z]{2,}\d{2,})\s*$/)?.[1].toUpperCase() ?? "";
   const afdelingHitung = new Map<string, number>();
   const bkm: TkBkmRow[] = [];
   let lewati = 0;
   for (const r of bkmRows.slice(hi + 1)) {
-    const nik = teks(v(r, c.nik));
+    const nik = teks(v(r, c.nik)) || nikDariNama(teks(v(r, c.nama)));
     const tgl0 = tgl(v(r, c.tanggal));
     if (!nik || !tgl0) {
       if (nik || tgl0) lewati++;
       continue;
     }
-    const est = teks(v(r, c.estate));
+    const kar = dariKaryawan.get(nik.toUpperCase());
+    const est = teks(v(r, c.estate)) || kar?.estate || "";
     if (est) afdelingHitung.set(est, (afdelingHitung.get(est) ?? 0) + 1);
     const absensi = teks(v(r, c.absensi)).toUpperCase();
-    const jabatan = teks(v(r, c.jabatan));
+    const jabatan = teks(v(r, c.jabatan)) || kar?.jabatan || "";
     const pokok2 = angka(v(r, c.pPokok2));
     const pokokTotal = angka(v(r, c.pPokok));
     const pokok1 = angka(v(r, c.pPokok1)) || Math.max(0, pokokTotal - pokok2);
@@ -195,7 +215,7 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
       nik,
       // "Kamsyah-WJA0022" -> "Kamsyah"
       nama: teks(v(r, c.nama)).replace(new RegExp(`\\s*-\\s*${nik.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), ""),
-      divisi: teks(v(r, c.div)),
+      divisi: teks(v(r, c.div)) || kar?.divisi || "",
       jabatan,
       kode_hari: teks(v(r, c.kodeHari)).toUpperCase(),
       absensi,
@@ -212,7 +232,8 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
     });
   }
   if (!bkm.length) throw new BkmError(kenapaKosong(bkmRows.slice(hi + 1), c, tgl));
-  const afdeling = [...afdelingHitung.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  const afdelingKosong = !afdelingHitung.size;
+  const afdeling = [...afdelingHitung.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? afdelingBawaan;
   const bulan = [...new Set(bkm.map((b) => b.tanggal.slice(0, 7)))].sort();
   const samaAfd = (s: Cell) => kunci(s) === kunci(afdeling);
 
@@ -296,5 +317,5 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
       });
     }
   }
-  return { afdeling, bulan, bkm, karyawan, blok, lewati };
+  return { afdeling, bulan, bkm, karyawan, blok, lewati, afdelingKosong };
 }

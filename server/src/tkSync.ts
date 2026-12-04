@@ -80,6 +80,28 @@ export async function simpanBkm(p: {
       { estate, afdeling, bulan },
       client
     );
+    // A BKM whose Status Pekerjaan / Div columns came out empty (its Data Karyawan lookup broken): taken from the
+    // estate's employee list, and the day's job with it when no work column was filled.
+    if (bkm.some((b) => !b.jabatan || !b.divisi)) {
+      const kar = new Map(
+        (
+          await queryMany<{ nik: string; jabatan: string | null; lokasi: string | null }>(
+            "SELECT upper(nik) nik, jabatan, lokasi FROM tk_pekerja WHERE estate = @estate AND afdeling = @afdeling",
+            { estate, afdeling },
+            client
+          )
+        ).map((k) => [k.nik, k])
+      );
+      for (const b of bkm) {
+        const k = kar.get(b.nik.toUpperCase());
+        if (!k) continue;
+        if (!b.divisi) b.divisi = tkTeks(k.lokasi, 60);
+        if (!b.jabatan && k.jabatan) {
+          b.jabatan = tkTeks(k.jabatan, 80);
+          if (b.pekerjaan === "LAINNYA") b.pekerjaan = /^mandor/i.test(b.jabatan) ? "MANDOR" : b.jabatan.toUpperCase().slice(0, 60);
+        }
+      }
+    }
     await execute(
       `INSERT INTO tk_bkm (estate, afdeling, tanggal, nik, nama, divisi, jabatan, kode_hari, absensi, pekerjaan, blok, pokok, blok2, pokok2, luas_ha, janjang, kg, lembur_jam, keterangan)
        SELECT @estate, @afdeling, x.tanggal::date, x.nik, x.nama, x.divisi, x.jabatan, x.kode_hari, x.absensi, x.pekerjaan, x.blok, x.pokok, x.blok2, x.pokok2,
@@ -191,7 +213,7 @@ export async function tabsOf(sheetId: string): Promise<{ title: string; tabs: { 
   return { title, tabs };
 }
 
-export async function bacaSheet(sheetId: string) {
+export async function bacaSheet(sheetId: string, afdeling = "") {
   const { title, tabs } = await tabsOf(sheetId);
   const cari = (re: RegExp) => tabs.find((t) => re.test(t.name));
   const tBkm = cari(/^BKM\b/i);
@@ -202,7 +224,7 @@ export async function bacaSheet(sheetId: string) {
     t ? (parseCsv(await ambil(`https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${t.gid}`), { relax_column_count: true, relax_quotes: true }) as string[][]) : [];
   const [bkm, karyawan, blok] = await Promise.all([csv(tBkm), csv(tKar), csv(tBlok)]);
   // A Google Sheet CSV writes slash dates m/d/yyyy.
-  return { title, tabs: [tBkm, tKar, tBlok].filter(Boolean).map((t) => t!.name), parse: parseBkmTables({ bkm, karyawan, blok }, true) };
+  return { title, tabs: [tBkm, tKar, tBlok].filter(Boolean).map((t) => t!.name), parse: parseBkmTables({ bkm, karyawan, blok }, true, afdeling) };
 }
 
 export type TkSumber = { id: number; estate: string; afdeling: string; sheet_id: string; url: string; judul: string };
@@ -210,13 +232,14 @@ export type TkSumber = { id: number; estate: string; afdeling: string; sheet_id:
 // Reads a source's sheet and saves it; the outcome (or the error) is kept on the source. Throws a TkError on failure.
 export async function syncSumber(s: TkSumber, user: { id: number | null; nama: string }): Promise<SimpanHasil & { judul: string }> {
   try {
-    const { title, parse } = await bacaSheet(s.sheet_id);
+    const { title, parse } = await bacaSheet(s.sheet_id, s.afdeling);
     if (parse.afdeling.toLowerCase() !== s.afdeling.toLowerCase())
       throw new TkError(400, `Google Sheet ini BKM ${parse.afdeling || "(Estate kosong)"}, bukan ${s.estate} ${s.afdeling}`);
     const hasil = await simpanBkm({ estate: s.estate, afdeling: s.afdeling, nama_file: title, bkm: parse.bkm, karyawan: parse.karyawan, blok: parse.blok, user, upload: false });
     const ringkas =
       `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}${hasil.terbaru ? `; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok` : " (bulan lama: hanya BKM)"}` +
-      (parse.lewati ? `; ${parse.lewati.toLocaleString("id-ID")} baris dilewati (NIK atau Tanggal BKM kosong / tidak terbaca)` : "");
+      (parse.lewati ? `; ${parse.lewati.toLocaleString("id-ID")} baris dilewati (NIK atau Tanggal BKM kosong / tidak terbaca)` : "") +
+      (parse.afdelingKosong ? `; kolom Estate di BKM kosong (Data Karyawan rusak?) - dianggap ${s.afdeling}, jabatan dari data karyawan` : "");
     await execute(
       `UPDATE tk_sumber SET judul = @judul, bulan = @bulan, terakhir_sync = now(), sync_ok = true, hasil = @hasil, sync_oleh = @oleh WHERE id = @id`,
       { id: s.id, judul: title || s.judul, bulan: hasil.bulan.join(", "), hasil: ringkas, oleh: user.nama }
