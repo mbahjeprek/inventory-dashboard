@@ -145,3 +145,33 @@ body {
 :where(.table-scroll thead th) {
   background-color: inherit;
 }
+
+/* "Cetak Tampilan" (src/lib/cetakTampilan.ts): the marked part of the page printed as it looks on screen. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+  html.cetak-tampilan [data-cetak-sembunyi] {
+    display: none !important;
+  }
+  html.cetak-tampilan,
+  html.cetak-tampilan body,
+  html.cetak-tampilan main {
+    background: #fff !important;
+  }
+  html.cetak-tampilan main {
+    padding: 0 !important;
+  }
+  html.cetak-tampilan * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  html.cetak-tampilan [data-cetak] section,
+  html.cetak-tampilan [data-cetak] .cetak-utuh {
+    break-inside: avoid;
+  }
+  html.cetak-tampilan [data-cetak] .sticky {
+    position: static !important;
+  }
+}

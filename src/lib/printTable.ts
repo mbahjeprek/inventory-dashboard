@@ -41,7 +41,9 @@ const displayCell = (v: Cell) =>
 // The chart drawn inside `el` (a recharts <svg>) as a standalone SVG, with an optional legend line
 // above it (the dashboard legends are HTML next to the chart, not part of the svg).
 export function chartOf(el: Element | null | undefined, legend: { label: string; color: string }[] = []): ChartImage | undefined {
-  const svg = el?.querySelector("svg.recharts-surface");
+  // The chart itself: a recharts <Legend> draws each of its icons as a small svg.recharts-surface too (and a legend on
+  // top comes first), so the ones inside the legend are skipped.
+  const svg = [...(el?.querySelectorAll("svg.recharts-surface") ?? [])].find((s) => !s.closest(".recharts-legend-wrapper"));
   const box = svg?.getBoundingClientRect();
   if (!svg || !box?.width || !box.height) return undefined;
   const width = Math.round(box.width);

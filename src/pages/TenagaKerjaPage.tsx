@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, BarChart3, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
+import { Activity, BarChart3, Monitor, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
 import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil, type TkSumber } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
@@ -9,6 +9,7 @@ import { ActivityLogButton } from "../components/ActivityLogButton";
 import { Panel, Tip } from "../components/KoperasiDashboard";
 import { chartOf, printTable, type ReportSection, type SectionReport } from "../lib/printTable";
 import { readBkm, type TkBkmParse } from "../lib/tkBkmExcel";
+import { cetakTampilan } from "../lib/cetakTampilan";
 import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, n0, n2, pct, TICK, tglLabel } from "../lib/tkGrafik";
 
 // Tenaga Kerja & Areal of one estate of PT WJA / KNS (WJA Lubakan, WJA Tagul, KNS Malapiak, KNS Tagang - never mixed) since
@@ -387,8 +388,20 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const harianSections = (g: Awaited<ReturnType<typeof siapkanGrafik>>): ReportSection[] =>
     harian.length
       ? [
-          { heading: `Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`, chart: g.harianOrang, columns: [], rows: [] },
-          ...g.metrik.map(({ m, chart }) => ({ heading: `${m.label} per hari (${m.satuan}) · ${judulRentang}`, chart, note: totalMetrik(m).teks, columns: [], rows: [] })),
+          {
+            heading: `Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`,
+            chart: g.harianOrang,
+            note: "Cara baca: satu garis = satu jenis pekerjaan. Tinggi garis = jumlah orang yang mengerjakan pekerjaan itu pada tanggal tersebut.",
+            columns: [],
+            rows: [],
+          },
+          ...g.metrik.map(({ m, chart }) => ({
+            heading: `${m.label} per hari (${m.satuan}) · ${judulRentang}`,
+            chart,
+            note: `Cara baca: satu batang = hasil satu hari; hari tanpa batang = tidak ada pekerjaan ini (mis. Minggu / libur). ${totalMetrik(m).teks}.`,
+            columns: [],
+            rows: [],
+          })),
         ]
       : [];
   const hariSection = (chart: ReportSection["chart"]): ReportSection => ({
@@ -401,6 +414,17 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
 
   // The charts alone, one under another, with the picked month's headline figures on top - for a PDF.
   const [grafikBusy, setGrafikBusy] = useState(false);
+  // The page as it looks (the open tab), on paper.
+  const halaman = useRef<HTMLDivElement>(null);
+  const [layarBusy, setLayarBusy] = useState(false);
+  const cetakLayar = async () => {
+    setLayarBusy(true);
+    try {
+      await cetakTampilan(halaman.current);
+    } finally {
+      setLayarBusy(false);
+    }
+  };
   const cetakGrafik = async () => {
     setGrafikBusy(true);
     try {
@@ -644,7 +668,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             <Line
               key={k.key}
               isAnimationActive={!p}
-              type="monotone"
+              type="linear"
               dataKey={k.key}
               name={k.key}
               stroke={k.color}
@@ -660,25 +684,17 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const grafikMetrik = (m: (typeof METRIK)[number], p = false) => (
     <div ref={p ? slotCetak(`m_${m.key}`) : undefined} className="h-52" style={p ? { width: CETAK_W } : undefined}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
+        <BarChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
           <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: m.dec })} />
           <Tooltip
+            cursor={{ fill: "rgba(31,107,69,0.06)" }}
             formatter={(v) => [`${Number(v).toLocaleString("id-ID", { maximumFractionDigits: m.dec })} ${m.satuan}`, m.label]}
             labelFormatter={(l) => tglLabel(String(l))}
           />
-          <Line
-            isAnimationActive={!p}
-            type="monotone"
-            dataKey={m.key}
-            name={m.label}
-            stroke={m.color}
-            strokeWidth={2}
-            dot={harian.length <= 31 ? { r: 3, fill: m.color, stroke: "#fff", strokeWidth: 1.5 } : false}
-            activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
-          />
-        </LineChart>
+          <Bar isAnimationActive={!p} dataKey={m.key} name={m.label} fill={m.color} radius={[3, 3, 0, 0]} maxBarSize={22} />
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
@@ -759,7 +775,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   );
 
   return (
-    <div className="space-y-4">
+    <div ref={halaman} className="space-y-4">
       {cetak && (
         <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: CETAK_W, pointerEvents: "none" }}>
           {grafikPekerja(true)}
@@ -787,7 +803,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             {sumberUtama && (
               <button
                 onClick={() => refreshSumber(sumberUtama.id)}
@@ -821,6 +837,16 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                   <FileUp size={15} /> Upload BKM
                 </button>
               </>
+            )}
+            {ada && (
+              <button
+                onClick={cetakLayar}
+                disabled={layarBusy}
+                title="Cetak halaman ini persis seperti tampilannya di layar (tab yang sedang dibuka) - pilih 'Simpan sebagai PDF' di jendela cetak"
+                className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-white/15 text-white border border-white/40 font-semibold hover:bg-white/25 disabled:opacity-60"
+              >
+                <Monitor size={15} /> {layarBusy ? "Menyiapkan..." : "Cetak Tampilan"}
+              </button>
             )}
             {ada && (
               <button

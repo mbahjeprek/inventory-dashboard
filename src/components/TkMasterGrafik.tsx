@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, CalendarCheck, LandPlot, Scissors, Sprout, Users } from "lucide-react";
+import { BarChart3, CalendarCheck, LandPlot, Monitor, Scissors, Sprout, Users } from "lucide-react";
 import { api, type TkData } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { pageAllowed, TK_KEBUN } from "../lib/access";
 import { Panel, Tip } from "./KoperasiDashboard";
 import { StatCard } from "./StatCard";
+import { cetakTampilan } from "../lib/cetakTampilan";
 import { chartOf, printTable, type ChartImage, type ReportSection } from "../lib/printTable";
 import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, n0, n2, pct, TICK, tglLabel, WARNA_KEBUN } from "../lib/tkGrafik";
 
@@ -155,37 +156,86 @@ export function TkMasterGrafik() {
   const cetak = () => {
     const g = (k: string, l: Legenda) => chartOf(ref.current[k], l);
     const bagian = (heading: string, chart: ChartImage | undefined, note?: string): ReportSection => ({ heading, chart, note, columns: [], rows: [] });
+    const periodeKata = bulan ? `bulan ${bulanLabel(bulan)}` : `${judulRentang}`;
+    const r2 = (x: number) => n2(Math.round(x * 100) / 100);
     printTable({
       title: "Grafik Tenaga Kerja & Areal",
-      subtitle: [
-        `Estate: ${judulKebun}`,
-        `Periode: ${judulRentang}`,
-        `${blnAkhir ? `${bulanLabel(blnAkhir.bulan)}: ${blnAkhir.orang} orang di BKM, rata-rata hadir ${n2(blnAkhir.rata)} / hari · ` : ""}HK hadir ${n0(hkRentang)} · pokok pruning ${n0(totalMetrik(METRIK[0]).tot)} · luas pruning ${n2(Math.round(totalMetrik(METRIK[1]).tot * 100) / 100)} Ha · slashing ${n2(Math.round(totalMetrik(METRIK[2]).tot * 100) / 100)} Ha`,
-        `Areal ${n2(Math.round(arealHa * 100) / 100)} Ha · sudah pruning ${n2(kumAkhir?.haPruning ?? 0)} Ha (${pct(kumAkhir?.haPruning ?? 0, arealHa)}) sampai ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`,
-      ],
+      subtitle: [`Estate: ${judulKebun}`, `Periode: ${judulRentang}`],
       landscape: true,
       sections: [
-        ...(banyakKebun ? [bagian(`Pekerja hadir per hari per estate · ${judulRentang}`, g("kebun", dipilih.map((k) => ({ label: k.key, color: k.warna }))))] : []),
-        bagian(`Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`, g("orang", kelompokAda.map((k) => ({ label: k.key, color: k.color })))),
-        ...metrikAda.map((m) => bagian(`${m.label} per hari (${m.satuan}) · ${judulRentang}`, g(`m_${m.key}`, [{ label: `${m.label} (${m.satuan})`, color: m.color }]), totalMetrik(m).teks)),
+        {
+          heading: "Ringkasan angka",
+          columns: [{ label: "Keterangan" }, { label: "Angka", align: "right" }, { label: "Penjelasan" }],
+          rows: [
+            ["Pekerja di BKM", `${n0(blnAkhir?.orang ?? 0)} orang`, `Jumlah orang yang tercatat di BKM pada ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`],
+            ["Rata-rata hadir per hari", `${n2(blnAkhir?.rata ?? 0)} orang`, `Rata-rata orang yang hadir bekerja per hari kerja, ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`],
+            ["HK hadir", `${n0(hkRentang)} HK`, `Total hari kerja hadir (1 orang hadir 1 hari = 1 HK), ${periodeKata}`],
+            ["Pokok pruning", `${n0(totalMetrik(METRIK[0]).tot)} pokok`, `Total pokok yang di-pruning, ${periodeKata}`],
+            ["Luas pruning", `${r2(totalMetrik(METRIK[1]).tot)} Ha`, `Luas yang di-pruning, ${periodeKata}`],
+            ["Luas slashing / perawatan", `${r2(totalMetrik(METRIK[2]).tot)} Ha`, `Luas yang di-slashing / dirawat, ${periodeKata}`],
+            ["Total areal", `${r2(arealHa)} Ha`, "Luas semua blok di Data Blok"],
+            [
+              "Areal sudah pruning",
+              `${n2(kumAkhir?.haPruning ?? 0)} Ha (${pct(kumAkhir?.haPruning ?? 0, arealHa)})`,
+              `Bagian areal yang sudah pernah di-pruning, dari awal sampai ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`,
+            ],
+          ],
+        },
+        ...(banyakKebun
+          ? [
+              bagian(
+                `Pekerja hadir per hari per estate · ${judulRentang}`,
+                g("kebun", dipilih.map((k) => ({ label: k.key, color: k.warna }))),
+                "Cara baca: satu garis = satu estate. Makin tinggi garis, makin banyak orang yang hadir bekerja pada tanggal itu."
+              ),
+            ]
+          : []),
         bagian(
-          "Pekerja per bulan",
+          `Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`,
+          g("orang", kelompokAda.map((k) => ({ label: k.key, color: k.color }))),
+          "Cara baca: satu garis = satu jenis pekerjaan. Tinggi garis = jumlah orang yang mengerjakan pekerjaan itu pada tanggal tersebut."
+        ),
+        ...metrikAda.map((m) =>
+          bagian(
+            `${m.label} per hari (${m.satuan}) · ${judulRentang}`,
+            g(`m_${m.key}`, [{ label: `${m.label} (${m.satuan})`, color: m.color }]),
+            `Cara baca: satu batang = hasil satu hari. Hari tanpa batang = tidak ada pekerjaan ini (mis. Minggu / libur). ${totalMetrik(m).teks}.`
+          )
+        ),
+        bagian(
+          `Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`,
           g("bulan", [
             { label: "Orang di BKM", color: C.orang },
             { label: "Rata-rata hadir / hari", color: C.rata },
-          ])
+          ]),
+          "Cara baca: batang = jumlah orang di BKM bulan itu; garis = rata-rata orang yang hadir per hari kerja."
         ),
-        bagian("HK per pekerjaan per bulan", g("kerja", KELOMPOK.map((k) => ({ label: k.key, color: k.color })))),
         bagian(
-          "Areal dikerjakan (kumulatif)",
+          `HK per pekerjaan per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`,
+          g("kerja", KELOMPOK.map((k) => ({ label: k.key, color: k.color }))),
+          "Cara baca: tinggi batang = total HK bulan itu; warna di dalam batang = pembagian menurut jenis pekerjaan."
+        ),
+        bagian(
+          `Areal dikerjakan (kumulatif)${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`,
           g("areal", [
             { label: "Areal sudah pruning (Ha)", color: C.pruning },
             { label: "Slashing kumulatif (Ha)", color: C.slashing },
           ]),
-          `Dari ${n2(Math.round(arealHa * 100) / 100)} Ha`
+          `Cara baca: angka terus bertambah dari bulan ke bulan (dijumlah sejak awal). Total areal ${r2(arealHa)} Ha.`
         ),
       ],
     });
+  };
+
+  const halaman = useRef<HTMLDivElement>(null);
+  const [cetakBusy, setCetakBusy] = useState(false);
+  const cetakLayar = async () => {
+    setCetakBusy(true);
+    try {
+      await cetakTampilan(halaman.current);
+    } finally {
+      setCetakBusy(false);
+    }
   };
 
   const pill = (aktif: boolean) =>
@@ -196,7 +246,14 @@ export function TkMasterGrafik() {
   if (!sets.length) return <div className="text-sm text-[var(--text-muted)]">Belum ada data BKM untuk estate yang bisa dibuka akun ini.</div>;
 
   return (
-    <div className="space-y-4">
+    <div ref={halaman} className="space-y-4">
+      {/* On paper only: what this is */}
+      <div className="hidden print:block">
+        <div className="text-lg font-bold text-[#1f3d12]">Grafik Tenaga Kerja &amp; Areal</div>
+        <div className="text-xs text-[#5b6b7c]">
+          Estate: {judulKebun} · Periode: {judulRentang} · Dicetak {new Date().toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+        </div>
+      </div>
       {/* Pickers + PDF */}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -213,8 +270,16 @@ export function TkMasterGrafik() {
             </button>
           ))}
           <button
+            onClick={cetakLayar}
+            disabled={cetakBusy}
+            className="ml-auto print:hidden inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-md border border-[#1f6b45] text-[#1f6b45] font-semibold bg-white hover:bg-[#eef7f1] disabled:opacity-60"
+            title="Cetak halaman ini persis seperti tampilannya di layar - pilih 'Simpan sebagai PDF' di jendela cetak"
+          >
+            <Monitor size={15} /> {cetakBusy ? "Menyiapkan..." : "Cetak Tampilan"}
+          </button>
+          <button
             onClick={cetak}
-            className="ml-auto inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-md bg-[#f5c542] text-[#1f3d12] font-semibold hover:bg-[#f8d25c] shadow"
+            className="print:hidden inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-md bg-[#f5c542] text-[#1f3d12] font-semibold hover:bg-[#f8d25c] shadow"
             title="Semua grafik di halaman ini - pilih 'Simpan sebagai PDF' di jendela cetak"
           >
             <BarChart3 size={15} /> Cetak PDF
@@ -261,7 +326,7 @@ export function TkMasterGrafik() {
                 <Tooltip formatter={(v, name) => [`${Number(v)} orang`, String(name)]} labelFormatter={(l) => tglLabel(String(l))} />
                 {legend}
                 {dipilih.map((k) => (
-                  <Line key={k.key} isAnimationActive={false} type="monotone" dataKey={`e:${k.key}`} name={k.key} stroke={k.warna} strokeWidth={2} dot={dot(k.warna, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={`e:${k.key}`} name={k.key} stroke={k.warna} strokeWidth={2} dot={dot(k.warna, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -296,7 +361,7 @@ export function TkMasterGrafik() {
               />
               {legend}
               {kelompokAda.map((g) => (
-                <Line key={g.key} isAnimationActive={false} type="monotone" dataKey={g.key} name={g.key} stroke={g.color} strokeWidth={2} dot={dot(g.color, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                <Line key={g.key} isAnimationActive={false} type="linear" dataKey={g.key} name={g.key} stroke={g.color} strokeWidth={2} dot={dot(g.color, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
               ))}
             </LineChart>
           </ResponsiveContainer>
@@ -307,13 +372,17 @@ export function TkMasterGrafik() {
           <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
             <div ref={slot(`m_${m.key}`)} className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
+                <BarChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
                   <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: m.dec })} />
-                  <Tooltip formatter={(v) => [`${Number(v).toLocaleString("id-ID", { maximumFractionDigits: m.dec })} ${m.satuan}`, m.label]} labelFormatter={(l) => tglLabel(String(l))} />
-                  <Line isAnimationActive={false} type="monotone" dataKey={m.key} name={m.label} stroke={m.color} strokeWidth={2} dot={dot(m.color, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
-                </LineChart>
+                  <Tooltip
+                    cursor={{ fill: "rgba(31,107,69,0.06)" }}
+                    formatter={(v) => [`${Number(v).toLocaleString("id-ID", { maximumFractionDigits: m.dec })} ${m.satuan}`, m.label]}
+                    labelFormatter={(l) => tglLabel(String(l))}
+                  />
+                  <Bar isAnimationActive={false} dataKey={m.key} name={m.label} fill={m.color} radius={[3, 3, 0, 0]} maxBarSize={22} />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </Panel>
