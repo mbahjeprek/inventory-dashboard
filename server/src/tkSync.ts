@@ -221,8 +221,10 @@ export async function syncSumber(s: TkSumber, user: { id: number | null; nama: s
     );
     return { ...hasil, judul: title };
   } catch (e) {
-    const msg = e instanceof TkError ? e.message : "Sinkron gagal: data di Google Sheet tidak bisa diproses";
-    if (!(e instanceof TkError)) console.error("tk sync failed", e);
+    // A sheet made for a month that hasn't been filled in yet: not an error worth logging.
+    const kosong = e instanceof Error && /Tidak ada baris BKM/.test(e.message);
+    const msg = e instanceof TkError ? e.message : kosong ? "BKM di Google Sheet ini masih kosong - tersinkron otomatis setelah diisi" : "Sinkron gagal: data di Google Sheet tidak bisa diproses";
+    if (!(e instanceof TkError) && !kosong) console.error("tk sync failed", e);
     await execute(`UPDATE tk_sumber SET terakhir_sync = now(), sync_ok = false, hasil = @hasil, sync_oleh = @oleh WHERE id = @id`, { id: s.id, hasil: msg, oleh: user.nama }).catch(() => {});
     throw e instanceof TkError ? e : new TkError(500, msg);
   }
