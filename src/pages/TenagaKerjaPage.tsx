@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CalendarClock, FileUp, LandPlot, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
+import { Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
 import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
-import { StatCard } from "../components/StatCard";
 import { ExportButtons } from "../components/ExportButtons";
 import { ActivityLogButton } from "../components/ActivityLogButton";
 import { Panel, Tip } from "../components/KoperasiDashboard";
@@ -23,22 +22,22 @@ const tglLabel = (s: string | null | undefined) => (s ? `${Number(s.slice(8, 10)
 const n0 = (n: number | null | undefined) => (n === null || n === undefined ? "-" : Math.round(n).toLocaleString("id-ID"));
 const n2 = (n: number | null | undefined) => (n === null || n === undefined ? "-" : n.toLocaleString("id-ID", { maximumFractionDigits: 2 }));
 const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%` : "-");
-const lamaBulan = (dari: string, sampai: string) => (Number(sampai.slice(0, 4)) - Number(dari.slice(0, 4))) * 12 + Number(sampai.slice(5, 7)) - Number(dari.slice(5, 7)) + 1;
 const errText = (e: unknown, def: string) => (e instanceof ApiError && e.message ? e.message : e instanceof Error && e.message ? e.message : def);
 
 // The work of a day grouped for the charts.
 const KELOMPOK = [
-  { key: "Pruning", color: "#2f9e5b", match: (p: string) => p === "PRUNING" },
-  { key: "Perawatan / slashing", color: "#86b84a", match: (p: string) => /SLASH|PERAWATAN|SEMPROT|SPRAY|PUPUK|BRUSH|DONGKEL|PIRINGAN/.test(p) },
-  { key: "Panen", color: "#d98a1c", match: (p: string) => p === "PANEN" },
-  { key: "Mandor", color: "#16448a", match: (p: string) => p === "MANDOR" },
-  { key: "Umum & lainnya", color: "#8a9bb0", match: () => true },
+  { key: "Pruning", color: "#2a78d6", match: (p: string) => p === "PRUNING" },
+  { key: "Perawatan / slashing", color: "#eb6834", match: (p: string) => /SLASH|PERAWATAN|SEMPROT|SPRAY|PUPUK|BRUSH|DONGKEL|PIRINGAN/.test(p) },
+  { key: "Panen", color: "#1baf7a", match: (p: string) => p === "PANEN" },
+  { key: "Mandor", color: "#eda100", match: (p: string) => p === "MANDOR" },
+  { key: "Umum & lainnya", color: "#e87ba4", match: () => true },
 ];
 const kelompokOf = (p: string) => KELOMPOK.find((k) => k.match(p))!.key;
 
-const C = { orang: "#2a78d6", hadir: "#16448a", rata: "#d98a1c", mangkir: "#d64545", izin: "#e8b34a", sakit: "#9b6bd6", pokok: "#2f9e5b", luas: "#86b84a", persen: "#16448a" };
-const GRID = "#e8edf3";
-const TICK = { fontSize: 11, fill: "#5b6b7c" };
+// Validated with the dataviz palette checks (light): attendance blue / red / yellow / violet, job groups slots 1-5.
+const C = { orang: "#2a78d6", rata: "#eb6834", hadir: "#2a78d6", mangkir: "#e34948", izin: "#eda100", sakit: "#6250d6", pruning: "#1baf7a", slashing: "#2a78d6" };
+const GRID = "#eef1f5";
+const TICK = { fontSize: 11, fill: "#6b7684" };
 const input = "text-sm rounded-md border border-[var(--border)] px-2.5 py-1.5 bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border";
 const btnBiru = `${btn} bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50`;
@@ -171,7 +170,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const iPilih = iCari >= 0 ? iCari : perBulan.length - 1;
   const terakhir = perBulan[iPilih];
   const sebelum = iPilih > 0 ? perBulan[iPilih - 1] : undefined;
-  const sampaiBulan = perBulan.slice(0, iPilih + 1);
+  // The tab shown under the cards.
+  const [tab, setTab] = useState<"ringkasan" | "kehadiran" | "pekerjaan" | "areal" | "karyawan" | "sumber">("ringkasan");
   const awal = perHari.find((h) => h.hadir > 0)?.tanggal ?? perHari[0]?.tanggal;
 
   // ---- Area: Data Blok and what was worked on it, cumulative per month ----
@@ -323,7 +323,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     return list.filter((b) => !hanyaDikerjakan || dikerjakan.has(blokKey(b.afdeling, b.blok)));
   }, [blok, perBlok, blokMap, hanyaDikerjakan]);
 
-  const lastUpload = data?.upload[0];
+  const pokokRef = useRef<HTMLDivElement>(null);
   const bulanRef = useRef<HTMLDivElement>(null);
   const hariRef = useRef<HTMLDivElement>(null);
   const kerjaRef = useRef<HTMLDivElement>(null);
@@ -375,9 +375,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
         {
           heading: `Areal: ${n2(areal.ha)} Ha, ${blok.length} blok, ${n0(areal.pokok)} pokok`,
           chart: chartOf(arealRef.current, [
-            { label: "Pokok pruning", color: C.pokok },
-            { label: "Ha slashing", color: C.luas },
-            { label: "Areal sudah pruning (Ha)", color: C.persen },
+            { label: "Areal sudah pruning (Ha)", color: C.pruning },
+            { label: "Slashing kumulatif (Ha)", color: C.slashing },
           ]),
           columns: [{ label: "Bulan" }, { label: "Pokok pruning", align: right }, { label: "Ha slashing", align: right }, { label: "Pokok pruning kumulatif", align: right }, { label: "Areal sudah pruning (Ha)", align: right }, { label: "% areal", align: right }],
           rows: kumulatif.map((k) => [bulanLabel(k.bulan), k.pokok, Math.round(k.luas * 100) / 100, k.pokokKum, Math.round(k.haPruning * 100) / 100, areal.ha ? Math.round((k.haPruning / areal.ha) * 1000) / 10 : ""]),
@@ -420,89 +419,159 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     };
   };
 
+  const jamLalu = (iso: string | null) => {
+    if (!iso) return "belum pernah";
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 1 ? "baru saja" : m < 60 ? `${m} menit lalu` : m < 60 * 24 ? `${Math.round(m / 60)} jam lalu` : new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  };
+  const sumberUtama = data?.sumber.at(-1);
+  const kehadiran = (b: { hk: number; mangkir: number; izin: number; sakit: number }) => (b.hk + b.mangkir + b.izin + b.sakit ? b.hk / (b.hk + b.mangkir + b.izin + b.sakit) : 0);
+  const rataHadir = (b: { hk: number; hari: number }) => (b.hari ? b.hk / b.hari : 0);
+  const persenPruning = akhirKum && areal.ha ? akhirKum.haPruning / areal.ha : 0;
+
+  const TABS = [
+    { key: "ringkasan", label: "Ringkasan", icon: LayoutDashboard },
+    { key: "kehadiran", label: "Kehadiran", icon: UserCheck },
+    { key: "pekerjaan", label: "Pekerjaan", icon: Briefcase },
+    { key: "areal", label: "Areal & Blok", icon: LandPlot },
+    { key: "karyawan", label: "Karyawan", icon: Users },
+    { key: "sumber", label: "Sumber data", icon: Database },
+  ] as const;
+
+  // Charts: one axis each, thin marks with a 2px surface gap between stacked fills, a legend for 2+ series.
+  const chartPekerja = (
+    <div ref={bulanRef} className="h-72">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={perBulan.map((b) => ({ ...b, rata: Math.round(rataHadir(b) * 10) / 10 }))} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+          <YAxis allowDecimals={false} tick={TICK} width={40} axisLine={false} tickLine={false} />
+          <Tooltip
+            cursor={{ fill: "rgba(31,107,69,0.06)" }}
+            content={({ active, payload }) => {
+              const b = active && (payload?.[0]?.payload as (typeof perBulan)[number] & { rata: number });
+              if (!b) return null;
+              return (
+                <Tip
+                  lines={[
+                    <b key="b">{bulanLabel(b.bulan)}</b>,
+                    <div key="o">Orang di BKM {b.orang} · hadir min. 1x {b.orang_hadir}</div>,
+                    <div key="r">
+                      Rata-rata hadir {n2(b.rata)} / hari ({n0(b.hk)} HK, {b.hari} hari)
+                    </div>,
+                    <div key="n">
+                      Baru {b.baru} · berhenti {b.berhenti}
+                    </div>,
+                  ]}
+                />
+              );
+            }}
+          />
+          <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+          <Bar dataKey="orang" name="Orang di BKM" fill={C.orang} radius={[4, 4, 0, 0]} maxBarSize={44} />
+          <Line dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+  const chartAreal = (
+    <div ref={arealRef} className="h-72">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={kumulatif.map((k) => ({ ...k, haPruning: Math.round(k.haPruning * 100) / 100, luasKum: Math.round(k.luasKum * 100) / 100 }))} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+          <YAxis tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
+          <Tooltip
+            content={({ active, payload }) => {
+              const k = active && (payload?.[0]?.payload as (typeof kumulatif)[number]);
+              if (!k) return null;
+              return (
+                <Tip
+                  lines={[
+                    <b key="b">s/d {bulanLabel(k.bulan)}</b>,
+                    <div key="a">
+                      Areal sudah pruning {n2(k.haPruning)} Ha ({pct(k.haPruning, areal.ha)})
+                    </div>,
+                    <div key="l">Slashing kumulatif {n2(k.luasKum)} Ha</div>,
+                  ]}
+                />
+              );
+            }}
+          />
+          <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+          <Line dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+          <Line dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">
-            Tenaga Kerja & Areal {estate}
-            {judulAfd}
-          </h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Jumlah pekerja dan areal sejak awal berkegiatan, dari BKM harian
-            {lastUpload && (
+      {/* ---- Header band ---- */}
+      <div className="rounded-xl overflow-hidden shadow-sm" style={{ background: "linear-gradient(120deg, #17573a 0%, #1f6b45 55%, #2b8457 100%)" }}>
+        <div className="px-5 pt-4 pb-3 text-white flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.14em] text-white/70 font-semibold">Tenaga Kerja &amp; Areal · PT {estate}</div>
+            <h1 className="text-2xl font-bold leading-tight mt-0.5">Estate {kebun}</h1>
+            <p className="text-sm text-white/80 mt-0.5">
+              {awal ? (
+                <>
+                  Sejak {tglLabel(awal)} · data BKM sampai {tglLabel(perHari.at(-1)?.tanggal)}
+                </>
+              ) : (
+                "Belum ada data BKM"
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {sumberUtama && (
+              <button
+                onClick={() => refreshSumber(sumberUtama.id)}
+                disabled={sumberBusy !== null}
+                title={sumberUtama.hasil}
+                className="inline-flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 disabled:opacity-60"
+              >
+                <span className={`w-2 h-2 rounded-full ${sumberUtama.sync_ok === false ? "bg-[#ffb4a8]" : "bg-[#8ff0b8]"} ${segar || sumberBusy !== null ? "animate-pulse" : ""}`} />
+                {segar || sumberBusy !== null ? "Memperbarui dari Google Sheet..." : `${sumberUtama.sync_ok === false ? "Sinkron gagal" : "Google Sheet"} · ${jamLalu(sumberUtama.terakhir_sync)}`}
+                <RefreshCw size={13} className={sumberBusy !== null ? "animate-spin" : ""} />
+              </button>
+            )}
+            {bolehUbah && (
               <>
-                {" "}
-                · upload terakhir {lastUpload.bulan.split(", ").map(bulanLabel).join(", ")} ({lastUpload.oleh || "-"},{" "}
-                {new Date(lastUpload.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })})
+                <input ref={fileRef} type="file" accept=".xlsx,.xlsm" multiple className="hidden" onChange={(e) => pilihFile(e.target.files)} />
+                <button
+                  className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-white text-[#17573a] font-medium hover:bg-white/90 disabled:opacity-60"
+                  disabled={!!membaca || busy}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <FileUp size={15} /> Upload BKM
+                </button>
               </>
             )}
-          </p>
+            {ada && <ExportButtons total={perBulan.length} buildReport={buildReport} fileName={`tenaga-kerja-areal-${estate.toLowerCase()}-${kebun.toLowerCase()}`} />}
+            <ActivityLogButton module="TK" estate={estate} />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {bolehUbah && (
-            <>
-              <input ref={fileRef} type="file" accept=".xlsx,.xlsm" multiple className="hidden" onChange={(e) => pilihFile(e.target.files)} />
-              <button className={btnBiru} disabled={!!membaca || busy} onClick={() => fileRef.current?.click()}>
-                <FileUp size={15} /> Upload BKM
+        {ada && terakhir && (
+          <div className="px-5 pb-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-white/70 mr-1">Bulan</span>
+            {perBulan.map((b) => (
+              <button
+                key={b.bulan}
+                onClick={() => setBulanPilih(b.bulan)}
+                className={`text-sm px-3 py-1 rounded-full transition-colors ${
+                  b.bulan === terakhir.bulan ? "bg-[#f5c542] text-[#1f3d12] font-semibold shadow" : "bg-white/10 text-white/85 hover:bg-white/20"
+                }`}
+              >
+                {bulanPendek(b.bulan)}
               </button>
-            </>
-          )}
-          {ada && <ExportButtons total={perBulan.length} buildReport={buildReport} fileName={`tenaga-kerja-areal-${estate.toLowerCase()}-${kebun.toLowerCase()}`} />}
-          <ActivityLogButton module="TK" estate={estate} />
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && <p className="text-sm text-[var(--accent-red)]">{error}</p>}
-
-      {data && (bolehUbah || data.sumber.length > 0) && (
-        <Panel
-          title="Google Sheet BKM"
-          note={`Data dari Google Sheet diperbarui sendiri saat halaman dibuka (paling cepat tiap 30 menit), atau tekan Refresh. Sheet harus dibagikan "Siapa saja yang memiliki link - Viewer".${segar ? " Memeriksa Google Sheet..." : ""}`}
-        >
-          {data.sumber.length > 0 && (
-            <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-md mb-3">
-              {data.sumber.map((s) => (
-                <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
-                  <div className="flex-1 min-w-60">
-                    <a href={s.url} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent-blue)] hover:underline">
-                      {s.judul || "Google Sheet"}
-                    </a>
-                    {s.bulan && <span className="text-[var(--text-secondary)]"> · {s.bulan.split(", ").map(bulanLabel).join(", ")}</span>}
-                    <div className={`text-xs ${s.sync_ok === false ? "text-[var(--accent-red)]" : "text-[var(--text-muted)]"}`}>
-                      {s.terakhir_sync
-                        ? `${s.sync_ok === false ? "Gagal" : "Diperbarui"} ${new Date(s.terakhir_sync).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${s.sync_oleh ? ` (${s.sync_oleh})` : ""} - ${s.hasil}`
-                        : "Belum pernah diperbarui"}
-                    </div>
-                  </div>
-                  <button className={btnPutih} disabled={sumberBusy !== null} onClick={() => refreshSumber(s.id)}>
-                    {sumberBusy === s.id ? "Memperbarui..." : "Refresh"}
-                  </button>
-                  {bolehUbah && (
-                    <button className="text-xs text-[var(--accent-red)] hover:underline" onClick={() => lepasSumber(s.id, s.judul || s.url)}>
-                      Lepas
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          {bolehUbah && (
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                value={linkBaru}
-                onChange={(e) => setLinkBaru(e.target.value)}
-                placeholder={`Link Google Sheet BKM ${estate} ${kebun} (https://docs.google.com/spreadsheets/d/...)`}
-                className={`${input} flex-1 min-w-72`}
-              />
-              <button className={btnBiru} disabled={!linkBaru.trim() || sumberBusy !== null} onClick={hubungkan}>
-                {sumberBusy === "baru" ? "Membaca sheet..." : "Hubungkan"}
-              </button>
-            </div>
-          )}
-          {sumberErr && <p className="text-sm text-[var(--accent-red)] mt-2">{sumberErr}</p>}
-        </Panel>
-      )}
       {membaca && <p className="text-sm text-[var(--text-secondary)]">{membaca} (file BKM besar, bisa sampai 1 menit)</p>}
       {pesan && <p className="text-sm text-[var(--accent-green)]">{pesan}</p>}
       {upErr && <p className="text-sm text-[var(--accent-red)]">{upErr}</p>}
@@ -541,250 +610,158 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       )}
 
       {data && !ada && !blok.length && (
-        <div className="bg-[var(--bg-card)] border border-dashed border-[var(--border)] rounded-lg p-6 text-center">
-          <Users className="mx-auto text-[var(--text-muted)]" size={28} />
+        <div className="bg-[var(--bg-card)] border border-dashed border-[var(--border)] rounded-xl p-8 text-center">
+          <Users className="mx-auto text-[var(--text-muted)]" size={32} />
           <p className="mt-2 text-sm font-medium text-[var(--text-primary)]">Belum ada data BKM {estate} {kebun}</p>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
-            {bolehUbah ? `Upload file BKM ${estate} ${kebun} per bulan (mis. BKM ${estate}-${kebun.toUpperCase()} NOVEMBER 2026.xlsx) dengan tombol di atas; beberapa file bisa sekaligus.` : "Data diisi oleh akun yang punya hak Ubah Tenaga Kerja & Areal."}
+            {bolehUbah ? `Hubungkan Google Sheet BKM di tab Sumber data, atau upload file BKM ${estate} ${kebun} per bulan.` : "Data diisi oleh akun yang punya hak Ubah Tenaga Kerja & Areal."}
           </p>
         </div>
       )}
 
       {ada && terakhir && (
+        <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+          <Kpi
+            label="Pekerja"
+            sub={bulanLabel(terakhir.bulan)}
+            icon={Users}
+            value={n0(terakhir.orang)}
+            satuan="orang"
+            tone="biru"
+            delta={sebelum ? { now: terakhir.orang, prev: sebelum.orang } : undefined}
+            items={[[terakhir.orang_hadir, "hadir min. 1x"], [terakhir.baru, "baru"], ...(sebelum ? [[sebelum.berhenti, "berhenti"] as [number, string]] : [])]}
+          />
+          <Kpi
+            label="Rata-rata hadir"
+            sub="per hari kerja"
+            icon={UserCheck}
+            value={n2(Math.round(rataHadir(terakhir) * 10) / 10)}
+            satuan="orang"
+            tone="hijau"
+            delta={sebelum ? { now: rataHadir(terakhir), prev: rataHadir(sebelum) } : undefined}
+            items={[[n0(terakhir.hk), "HK"], [terakhir.hari, "hari kerja"]]}
+          />
+          <Kpi
+            label="Kehadiran"
+            sub="HK hadir / (hadir + absen)"
+            icon={CalendarCheck}
+            value={pct(terakhir.hk, terakhir.hk + terakhir.mangkir + terakhir.izin + terakhir.sakit)}
+            tone="teal"
+            delta={sebelum ? { now: kehadiran(terakhir), prev: kehadiran(sebelum), poin: true } : undefined}
+            items={[[terakhir.mangkir, "mangkir"], [terakhir.izin, "izin"], [terakhir.sakit, "sakit"]]}
+          />
+          <Kpi
+            label="Areal"
+            sub="Data Blok"
+            icon={LandPlot}
+            tone="amber"
+            value={blok.length ? n2(areal.ha) : "-"}
+            satuan="Ha"
+            items={[[blok.length, "blok"], [n0(areal.pokok), "pokok"], ...areal.perKebun.map(([k, h]) => [`${n2(h)} Ha`, k] as [string, string])]}
+          />
+          <Kpi
+            label="Areal sudah pruning"
+            sub={`s/d ${bulanLabel(terakhir.bulan)}`}
+            icon={Scissors}
+            value={n2(Math.round((akhirKum?.haPruning ?? 0) * 10) / 10)}
+            satuan="Ha"
+            tone="emerald"
+            progress={persenPruning}
+            items={[[pct(akhirKum?.haPruning ?? 0, areal.ha), "areal"], [blokPruningSampai, "blok"], [n0(akhirKum?.pokokKum), "pokok"]]}
+          />
+          <Kpi
+            label="Slashing"
+            sub={`kumulatif s/d ${bulanLabel(terakhir.bulan)}`}
+            icon={Sprout}
+            value={n2(Math.round((akhirKum?.luasKum ?? 0) * 10) / 10)}
+            satuan="Ha"
+            tone="oranye"
+            items={[[`${n2(Math.round(terakhir.luas * 100) / 100)} Ha`, "bulan ini"], [tglLabel(awal), "mulai"], [orangSampai, "orang pernah bekerja"]]}
+          />
+        </div>
+      )}
+
+      {data && (ada || blok.length > 0 || bolehUbah) && (
+        <div className="sticky top-0 z-20 -mx-1 px-1 py-1 bg-[var(--bg-main,#f3f5f8)]/90 backdrop-blur">
+          <div className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--bg-card)] border border-[var(--border)] p-1 shadow-sm">
+            {TABS.filter((t) => t.key !== "sumber" || bolehUbah || (data?.sumber.length ?? 0) > 0).map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-lg text-sm transition-colors ${
+                  tab === t.key ? "bg-[var(--bg-sidebar)] text-white font-semibold shadow-sm" : "text-[var(--text-secondary)] hover:bg-[#eef3f0] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <t.icon size={15} /> {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ---- Ringkasan ---- */}
+      {tab === "ringkasan" && ada && (
+        <div className="grid gap-3 xl:grid-cols-2">
+          <Panel title="Pekerja per bulan" note="Orang yang ada di BKM dan rata-rata hadir per hari kerja">
+            {chartPekerja}
+          </Panel>
+          <Panel title="Areal dikerjakan (kumulatif)" note={`Areal yang sudah pernah di-pruning dan total slashing sejak awal, dari ${n2(areal.ha)} Ha`}>
+            {chartAreal}
+          </Panel>
+        </div>
+      )}
+
+      {/* ---- Kehadiran ---- */}
+      {tab === "kehadiran" && ada && (
         <>
-          <div className="flex flex-wrap items-center gap-2 bg-[var(--bg-card)] border border-[var(--border)] rounded-lg px-3 py-2">
-            <span className="text-sm font-medium text-[var(--text-primary)]">Tampilkan bulan</span>
-            <div className="inline-flex flex-wrap rounded-md border border-[var(--border)] overflow-hidden text-sm bg-white">
-              {perBulan.map((b) => (
-                <button
-                  key={b.bulan}
-                  onClick={() => setBulanPilih(b.bulan)}
-                  className={`px-3 py-1.5 ${b.bulan === terakhir.bulan ? "bg-[var(--accent-blue)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
-                >
-                  {bulanPendek(b.bulan)}
-                </button>
-              ))}
+          <Panel title={`Kehadiran harian ${bulanH ? bulanLabel(bulanH) : ""}`} note={puncak ? `Tertinggi ${puncak.hadir} orang hadir (${tglLabel(puncak.tanggal)}) · ganti bulan di atas` : undefined}>
+            <div ref={hariRef} className="h-72">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={hariIni} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="tanggal" tickFormatter={(t: string) => String(Number(t.slice(8, 10)))} tick={TICK} interval={0} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    cursor={{ fill: "rgba(31,107,69,0.06)" }}
+                    content={({ active, payload }) => {
+                      const h = active && (payload?.[0]?.payload as (typeof hariIni)[number]);
+                      if (!h) return null;
+                      return (
+                        <Tip
+                          lines={[
+                            <b key="t">{tglLabel(h.tanggal)}</b>,
+                            <div key="h">
+                              Hadir {h.hadir} dari {h.orang} di BKM
+                            </div>,
+                            <div key="a">
+                              Mangkir {h.mangkir} · izin {h.izin} · sakit {h.sakit}
+                              {h.lain ? ` · lain ${h.lain}` : ""}
+                            </div>,
+                            <div key="k">
+                              Pruning {h.hk_pruning} HK ({n0(h.pokok)} pokok) · slashing {h.hk_rawat} HK ({n2(h.luas)} Ha)
+                            </div>,
+                          ]}
+                        />
+                      );
+                    }}
+                  />
+                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+                  <Bar dataKey="hadir" name="Hadir" stackId="a" fill={C.hadir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar dataKey="mangkir" name="Mangkir" stackId="a" fill={C.mangkir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar dataKey="izin" name="Izin" stackId="a" fill={C.izin} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar dataKey="sakit" name="Sakit" stackId="a" fill={C.sakit} stroke="#fff" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <span className="text-xs text-[var(--text-muted)]">
-              Kartu dan kehadiran harian mengikuti bulan ini (areal &amp; HK dihitung sejak awal sampai akhir bulan ini); grafik dan rekap per bulan tetap menampilkan semua bulan.
-            </span>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            <StatCard
-              label={`Pekerja ${bulanLabel(terakhir.bulan)}`}
-              value={terakhir.orang}
-              icon={Users}
-              footer={
-                <span className="text-xs text-[var(--text-secondary)]">
-                  Orang di BKM · hadir min. 1x {terakhir.orang_hadir} · baru {terakhir.baru}
-                  {sebelum ? ` · tidak ada lagi sejak ${bulanLabel(sebelum.bulan)} ${sebelum.berhenti}` : ""}
-                </span>
-              }
-            />
-            <StatCard
-              label={`Rata-rata hadir / hari ${bulanLabel(terakhir.bulan)}`}
-              value={terakhir.hari ? n2(Math.round((terakhir.hk / terakhir.hari) * 10) / 10) : "-"}
-              icon={UserCheck}
-              tone="green"
-              footer={
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {terakhir.hk} HK dalam {terakhir.hari} hari · kehadiran {pct(terakhir.hk, terakhir.hk + terakhir.mangkir + terakhir.izin + terakhir.sakit)} · mangkir {terakhir.mangkir}
-                </span>
-              }
-            />
-            <StatCard
-              label="Mulai berkegiatan (BKM pertama)"
-              value={tglLabel(awal)}
-              icon={CalendarClock}
-              tone="amber"
-              footer={
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {lamaBulan(perBulan[0].bulan, terakhir.bulan)} bulan sampai {bulanLabel(terakhir.bulan)} · {orangSampai} orang pernah bekerja · {n0(sampaiBulan.reduce((s, b) => s + b.hk, 0))} HK
-                </span>
-              }
-            />
-            <StatCard
-              label="Areal (Data Blok)"
-              value={blok.length ? `${n2(areal.ha)} Ha` : "Belum ada"}
-              icon={LandPlot}
-              footer={
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {blok.length} blok · {n0(areal.pokok)} pokok
-                  {areal.perKebun.map(([k, h]) => ` · ${k} ${n2(h)} Ha`).join("")}
-                </span>
-              }
-            />
-            <StatCard
-              label={`Areal sudah pruning s/d ${bulanLabel(terakhir.bulan)}`}
-              value={akhirKum ? `${n2(Math.round(akhirKum.haPruning * 100) / 100)} Ha` : "-"}
-              icon={Scissors}
-              tone="green"
-              footer={
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {pct(akhirKum?.haPruning ?? 0, areal.ha)} areal · {n0(akhirKum?.pokokKum)} pokok ({pct(akhirKum?.pokokKum ?? 0, areal.pokok)}) · {blokPruningSampai} blok · {bulanLabel(terakhir.bulan)} {n0(terakhir.pokok)} pokok
-                </span>
-              }
-            />
-            <StatCard
-              label={`Slashing / perawatan s/d ${bulanLabel(terakhir.bulan)}`}
-              value={`${n2(Math.round((akhirKum?.luasKum ?? 0) * 100) / 100)} Ha`}
-              icon={Sprout}
-              tone="green"
-              footer={<span className="text-xs text-[var(--text-secondary)]">Kumulatif sejak awal · bulan {bulanLabel(terakhir.bulan)} sendiri {n2(Math.round(terakhir.luas * 100) / 100)} Ha</span>}
-            />
-          </div>
-
-          <div className="grid gap-3 xl:grid-cols-2">
-            <Panel title="Pekerja per bulan" note="Orang yang ada di BKM, yang hadir minimal sekali, dan rata-rata hadir per hari kerja">
-              <div ref={bulanRef} className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={perBulan.map((b) => ({ ...b, rata: b.hari ? Math.round((b.hk / b.hari) * 10) / 10 : 0 }))} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={GRID} vertical={false} />
-                    <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} />
-                    <YAxis allowDecimals={false} tick={TICK} width={36} />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        const b = active && (payload?.[0]?.payload as (typeof perBulan)[number] & { rata: number });
-                        if (!b) return null;
-                        return (
-                          <Tip
-                            lines={[
-                              <b key="b">{bulanLabel(b.bulan)}</b>,
-                              <div key="o">Orang di BKM {b.orang} · hadir min. 1x {b.orang_hadir}</div>,
-                              <div key="r">
-                                Rata-rata hadir {n2(b.rata)} / hari ({b.hk} HK, {b.hari} hari)
-                              </div>,
-                              <div key="n">
-                                Baru {b.baru} · berhenti {b.berhenti}
-                              </div>,
-                            ]}
-                          />
-                        );
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="orang" name="Orang di BKM" fill={C.orang} radius={[3, 3, 0, 0]} />
-                    <Bar dataKey="orang_hadir" name="Hadir min. 1x" fill={C.hadir} radius={[3, 3, 0, 0]} />
-                    <Line dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} dot={{ r: 3 }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-
-            <Panel title={`Kehadiran harian ${bulanH ? bulanLabel(bulanH) : ""}`} note={puncak ? `Tertinggi ${puncak.hadir} orang hadir (${tglLabel(puncak.tanggal)})` : undefined}>
-              <div className="flex flex-wrap gap-1 mb-2">
-                {perBulan.map((b) => (
-                  <button
-                    key={b.bulan}
-                    onClick={() => setBulanPilih(b.bulan)}
-                    className={`text-xs px-2 py-0.5 rounded border ${b.bulan === bulanH ? "bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white" : "bg-white border-[var(--border)] text-[var(--text-secondary)]"}`}
-                  >
-                    {bulanPendek(b.bulan)}
-                  </button>
-                ))}
-              </div>
-              <div ref={hariRef} className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={hariIni} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={GRID} vertical={false} />
-                    <XAxis dataKey="tanggal" tickFormatter={(t: string) => String(Number(t.slice(8, 10)))} tick={TICK} interval={0} />
-                    <YAxis allowDecimals={false} tick={TICK} width={32} />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        const h = active && (payload?.[0]?.payload as (typeof hariIni)[number]);
-                        if (!h) return null;
-                        return (
-                          <Tip
-                            lines={[
-                              <b key="t">{tglLabel(h.tanggal)}</b>,
-                              <div key="h">
-                                Hadir {h.hadir} dari {h.orang} di BKM
-                              </div>,
-                              <div key="a">
-                                Mangkir {h.mangkir} · izin {h.izin} · sakit {h.sakit}
-                                {h.lain ? ` · lain ${h.lain}` : ""}
-                              </div>,
-                              <div key="k">
-                                Pruning {h.hk_pruning} HK ({n0(h.pokok)} pokok) · slashing {h.hk_rawat} HK ({n2(h.luas)} Ha)
-                              </div>,
-                            ]}
-                          />
-                        );
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="hadir" name="Hadir" stackId="a" fill={C.hadir} />
-                    <Bar dataKey="mangkir" name="Mangkir" stackId="a" fill={C.mangkir} />
-                    <Bar dataKey="izin" name="Izin" stackId="a" fill={C.izin} />
-                    <Bar dataKey="sakit" name="Sakit" stackId="a" fill={C.sakit} radius={[2, 2, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-
-            <Panel title="HK per pekerjaan" note="Hari kerja hadir per bulan, menurut pekerjaan di BKM">
-              <div ref={kerjaRef} className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={kerjaBulan} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={GRID} vertical={false} />
-                    <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} />
-                    <YAxis allowDecimals={false} tick={TICK} width={40} />
-                    <Tooltip formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    {KELOMPOK.map((k, i) => (
-                      <Bar key={k.key} dataKey={k.key} stackId="k" fill={k.color} radius={i === KELOMPOK.length - 1 ? [3, 3, 0, 0] : undefined} />
-                    ))}
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-
-            <Panel title="Areal dikerjakan" note={`Pokok pruning dan Ha slashing per bulan; garis = areal yang sudah pernah di-pruning (Ha, dari ${n2(areal.ha)} Ha)`}>
-              <div ref={arealRef} className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={kumulatif} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid stroke={GRID} vertical={false} />
-                    <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} />
-                    <YAxis yAxisId="p" tick={TICK} width={48} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
-                    <YAxis yAxisId="h" orientation="right" tick={TICK} width={44} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
-                    <Tooltip
-                      content={({ active, payload }) => {
-                        const k = active && (payload?.[0]?.payload as (typeof kumulatif)[number]);
-                        if (!k) return null;
-                        return (
-                          <Tip
-                            lines={[
-                              <b key="b">{bulanLabel(k.bulan)}</b>,
-                              <div key="p">Pruning {n0(k.pokok)} pokok (kumulatif {n0(k.pokokKum)})</div>,
-                              <div key="l">
-                                Slashing {n2(k.luas)} Ha (kumulatif {n2(k.luasKum)} Ha)
-                              </div>,
-                              <div key="a">
-                                Areal sudah pruning {n2(k.haPruning)} Ha ({pct(k.haPruning, areal.ha)})
-                              </div>,
-                            ]}
-                          />
-                        );
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar yAxisId="p" dataKey="pokok" name="Pokok pruning" fill={C.pokok} radius={[3, 3, 0, 0]} />
-                    <Line yAxisId="h" dataKey="luas" name="Ha slashing" stroke={C.luas} strokeWidth={2} dot={{ r: 3 }} />
-                    <Line yAxisId="h" dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.persen} strokeWidth={2} dot={{ r: 3 }} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            </Panel>
-          </div>
-
+          </Panel>
           <Panel title="Rekap per bulan">
             <Tabel
               head={["Bulan", "Orang di BKM", "Hadir min. 1x", "Baru", "Berhenti", "Hari kerja", "HK hadir", "Rata hadir/hari", "Kehadiran", "Mangkir", "Izin", "Sakit", "Pokok pruning", "Ha slashing", "Lembur (jam)", ...(bolehUbah ? [""] : [])]}
               kanan={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]}
             >
               {[...perBulan].reverse().map((b) => (
-                <tr key={b.bulan} className="border-t border-[var(--border)]">
-                  <td className={`${td} whitespace-nowrap`}>{bulanLabel(b.bulan)}</td>
+                <tr key={b.bulan} className={`border-t border-[var(--border)] ${b.bulan === terakhir?.bulan ? "bg-[#fff8e1]" : ""}`}>
+                  <td className={`${td} whitespace-nowrap font-medium`}>{bulanLabel(b.bulan)}</td>
                   <td className={`${tdR} font-semibold`}>{b.orang}</td>
                   <td className={tdR}>{b.orang_hadir}</td>
                   <td className={`${tdR} text-[var(--accent-green)]`}>{b.baru || "-"}</td>
@@ -813,73 +790,132 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               Baru = NIK yang pertama kali ada di BKM bulan itu; berhenti = NIK yang tidak ada lagi di BKM bulan berikutnya. Kehadiran = HK hadir dibanding hadir + mangkir + izin + sakit.
             </p>
           </Panel>
-
-          <div className="grid gap-3 xl:grid-cols-2">
-            <Panel title="HK per pekerjaan per bulan">
-              <Tabel head={["Pekerjaan", ...perBulan.map((b) => bulanPendek(b.bulan))]} kanan={perBulan.map((_, i) => i + 1)}>
-                {matriksKerja.map(([nama, m]) => (
-                  <tr key={nama} className="border-t border-[var(--border)]">
-                    <td className={td}>{nama}</td>
-                    {perBulan.map((b) => (
-                      <td key={b.bulan} className={tdR}>
-                        {m.get(b.bulan) ?? "-"}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </Tabel>
-            </Panel>
-            <Panel title="Orang per jabatan per bulan">
-              <Tabel head={["Jabatan", ...perBulan.map((b) => bulanPendek(b.bulan))]} kanan={perBulan.map((_, i) => i + 1)}>
-                {matriksJabatan.map(([nama, m]) => (
-                  <tr key={nama} className="border-t border-[var(--border)]">
-                    <td className={td}>{nama}</td>
-                    {perBulan.map((b) => (
-                      <td key={b.bulan} className={tdR}>
-                        {m.get(b.bulan) ?? "-"}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </Tabel>
-            </Panel>
-          </div>
+          <Panel title="Orang per jabatan per bulan">
+            <Tabel head={["Jabatan", ...perBulan.map((b) => bulanPendek(b.bulan))]} kanan={perBulan.map((_, i) => i + 1)}>
+              {matriksJabatan.map(([nama, m]) => (
+                <tr key={nama} className="border-t border-[var(--border)]">
+                  <td className={td}>{nama}</td>
+                  {perBulan.map((b) => (
+                    <td key={b.bulan} className={tdR}>
+                      {m.get(b.bulan) ?? "-"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </Tabel>
+          </Panel>
         </>
       )}
 
-      {(blok.length > 0 || perBlok.size > 0) && (
-        <Panel title="Areal per blok" note={`${blok.length} blok di Data Blok · ${perBlok.size} blok pernah dikerjakan`}>
-          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] mb-2">
-            <input type="checkbox" checked={hanyaDikerjakan} onChange={(e) => setHanyaDikerjakan(e.target.checked)} /> Hanya blok yang pernah dikerjakan
-          </label>
-          <Tabel
-            head={["Divisi", "Blok", "Kebun", "TT", "Ha", "Pokok", "SPH", "Pokok pruning", "% pruning", "Ha slashing", "HK", "Terakhir dikerjakan"]}
-            kanan={[4, 5, 6, 7, 8, 9, 10]}
-          >
-            {blokList.map((b) => (
-              <tr key={blokKey(b.afdeling, b.blok)} className="border-t border-[var(--border)]">
-                <td className={td}>{b.divisi || "-"}</td>
-                <td className={`${td} font-medium`}>
-                  {b.blok}
-                  {!blokMap.has(blokKey(b.afdeling, b.blok)) && <span className="block text-[11px] font-normal text-[var(--accent-amber)]">tidak ada di Data Blok</span>}
-                </td>
-                <td className={td}>{b.kebun || "-"}</td>
-                <td className={td}>{b.tahun_tanam ?? "-"}</td>
-                <td className={tdR}>{n2(b.ha)}</td>
-                <td className={tdR}>{n0(b.pokok)}</td>
-                <td className={tdR}>{n0(b.sph)}</td>
-                <td className={tdR}>{b.kerja?.pokok ? n0(b.kerja.pokok) : "-"}</td>
-                <td className={tdR}>{b.kerja?.pokok && b.pokok ? pct(b.kerja.pokok, b.pokok) : "-"}</td>
-                <td className={tdR}>{b.kerja?.luas ? n2(Math.round(b.kerja.luas * 100) / 100) : "-"}</td>
-                <td className={tdR}>{b.kerja ? b.kerja.hk_pruning + b.kerja.hk_rawat || "-" : "-"}</td>
-                <td className={`${td} whitespace-nowrap`}>{b.kerja ? tglLabel(b.kerja.akhir) : "-"}</td>
-              </tr>
-            ))}
-          </Tabel>
-        </Panel>
+      {/* ---- Pekerjaan ---- */}
+      {tab === "pekerjaan" && ada && (
+        <>
+          <Panel title="HK per pekerjaan" note="Hari kerja hadir per bulan, menurut pekerjaan di BKM">
+            <div ref={kerjaRef} className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={kerjaBulan} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
+                  <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
+                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+                  {KELOMPOK.map((k, i) => (
+                    <Bar key={k.key} dataKey={k.key} stackId="k" fill={k.color} stroke="#fff" strokeWidth={1} maxBarSize={56} radius={i === KELOMPOK.length - 1 ? [4, 4, 0, 0] : undefined} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </Panel>
+          <Panel title="HK per pekerjaan per bulan">
+            <Tabel head={["Pekerjaan", ...perBulan.map((b) => bulanPendek(b.bulan))]} kanan={perBulan.map((_, i) => i + 1)}>
+              {matriksKerja.map(([nama, m]) => (
+                <tr key={nama} className="border-t border-[var(--border)]">
+                  <td className={td}>
+                    <span className="inline-block w-2 h-2 rounded-full mr-2 align-middle" style={{ background: KELOMPOK.find((k) => k.key === kelompokOf(nama))!.color }} />
+                    {nama}
+                  </td>
+                  {perBulan.map((b) => (
+                    <td key={b.bulan} className={tdR}>
+                      {m.get(b.bulan) ?? "-"}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </Tabel>
+          </Panel>
+        </>
       )}
 
-      {(data?.karyawan.length ?? 0) > 0 && (
+      {/* ---- Areal & Blok ---- */}
+      {tab === "areal" && (
+        <>
+          {ada && (
+            <div className="grid gap-3 xl:grid-cols-2">
+              <Panel title="Pokok pruning per bulan" note={`Jumlah pokok yang di-pruning; total pokok di Data Blok ${n0(areal.pokok)}`}>
+                <div ref={pokokRef} className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={kumulatif} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                      <CartesianGrid stroke={GRID} vertical={false} />
+                      <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                      <YAxis tick={TICK} width={52} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
+                      <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} pokok`} labelFormatter={(l) => bulanLabel(String(l))} />
+                      <Bar dataKey="pokok" name="Pokok pruning" fill={C.pruning} radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </Panel>
+              <Panel title="Areal dikerjakan (kumulatif)" note={`Ha, dari ${n2(areal.ha)} Ha`}>
+                {chartAreal}
+              </Panel>
+            </div>
+          )}
+          {(blok.length > 0 || perBlok.size > 0) && (
+            <Panel title="Areal per blok" note={`${blok.length} blok di Data Blok · ${perBlok.size} blok pernah dikerjakan · progres pruning = pokok di-pruning / pokok blok`}>
+              <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] mb-2">
+                <input type="checkbox" checked={hanyaDikerjakan} onChange={(e) => setHanyaDikerjakan(e.target.checked)} /> Hanya blok yang pernah dikerjakan
+              </label>
+              <Tabel head={["Divisi", "Blok", "Kebun", "TT", "Ha", "Pokok", "SPH", "Pokok pruning", "Progres pruning", "Ha slashing", "HK", "Terakhir dikerjakan"]} kanan={[4, 5, 6, 7, 9, 10]}>
+                {blokList.map((b) => {
+                  const p = b.kerja?.pokok && b.pokok ? Math.min(1, b.kerja.pokok / b.pokok) : 0;
+                  return (
+                    <tr key={blokKey(b.afdeling, b.blok)} className="border-t border-[var(--border)]">
+                      <td className={td}>{b.divisi || "-"}</td>
+                      <td className={`${td} font-medium`}>
+                        {b.blok}
+                        {!blokMap.has(blokKey(b.afdeling, b.blok)) && <span className="block text-[11px] font-normal text-[var(--accent-amber)]">tidak ada di Data Blok</span>}
+                      </td>
+                      <td className={td}>{b.kebun || "-"}</td>
+                      <td className={td}>{b.tahun_tanam ?? "-"}</td>
+                      <td className={tdR}>{n2(b.ha)}</td>
+                      <td className={tdR}>{n0(b.pokok)}</td>
+                      <td className={tdR}>{n0(b.sph)}</td>
+                      <td className={tdR}>{b.kerja?.pokok ? n0(b.kerja.pokok) : "-"}</td>
+                      <td className={`${td} min-w-36`}>
+                        {b.kerja?.pokok && b.pokok ? (
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-1.5 rounded-full bg-[#e8edf3] overflow-hidden">
+                              <div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: C.pruning }} />
+                            </div>
+                            <span className="text-xs tabular-nums text-[var(--text-secondary)] w-12 text-right">{pct(b.kerja.pokok, b.pokok)}</span>
+                          </div>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">-</span>
+                        )}
+                      </td>
+                      <td className={tdR}>{b.kerja?.luas ? n2(Math.round(b.kerja.luas * 100) / 100) : "-"}</td>
+                      <td className={tdR}>{b.kerja ? b.kerja.hk_pruning + b.kerja.hk_rawat || "-" : "-"}</td>
+                      <td className={`${td} whitespace-nowrap`}>{b.kerja ? tglLabel(b.kerja.akhir) : "-"}</td>
+                    </tr>
+                  );
+                })}
+              </Tabel>
+            </Panel>
+          )}
+        </>
+      )}
+
+      {/* ---- Karyawan ---- */}
+      {tab === "karyawan" && (data?.karyawan.length ?? 0) > 0 && (
         <Panel title="Karyawan" note={`${karyawan.length} dari ${data!.karyawan.length} orang (Data Karyawan dan yang ada di BKM)`}>
           <div className="relative mb-3 w-fit">
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -906,6 +942,162 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           </Tabel>
         </Panel>
       )}
+
+      {/* ---- Sumber data ---- */}
+      {tab === "sumber" && data && (
+        <>
+          <Panel
+            title="Google Sheet BKM"
+            note={`Diperbarui sendiri saat halaman dibuka (paling cepat tiap 30 menit), atau tekan Refresh. Sheet harus dibagikan "Siapa saja yang memiliki link - Viewer".${segar ? " Memeriksa Google Sheet..." : ""}`}
+          >
+            {data.sumber.length > 0 && (
+              <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-md mb-3">
+                {data.sumber.map((s) => (
+                  <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                    <span className={`w-2 h-2 rounded-full ${s.sync_ok === false ? "bg-[var(--accent-red)]" : "bg-[var(--accent-green)]"}`} />
+                    <div className="flex-1 min-w-60">
+                      <a href={s.url} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent-blue)] hover:underline">
+                        {s.judul || "Google Sheet"}
+                      </a>
+                      {s.bulan && <span className="text-[var(--text-secondary)]"> · {s.bulan.split(", ").map(bulanLabel).join(", ")}</span>}
+                      <div className={`text-xs ${s.sync_ok === false ? "text-[var(--accent-red)]" : "text-[var(--text-muted)]"}`}>
+                        {s.terakhir_sync
+                          ? `${s.sync_ok === false ? "Gagal" : "Diperbarui"} ${new Date(s.terakhir_sync).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${s.sync_oleh ? ` (${s.sync_oleh})` : ""} - ${s.hasil}`
+                          : "Belum pernah diperbarui"}
+                      </div>
+                    </div>
+                    <button className={btnPutih} disabled={sumberBusy !== null} onClick={() => refreshSumber(s.id)}>
+                      <RefreshCw size={14} className={sumberBusy === s.id ? "animate-spin" : ""} /> {sumberBusy === s.id ? "Memperbarui..." : "Refresh"}
+                    </button>
+                    {bolehUbah && (
+                      <button className="text-xs text-[var(--accent-red)] hover:underline" onClick={() => lepasSumber(s.id, s.judul || s.url)}>
+                        Lepas
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {bolehUbah && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={linkBaru}
+                  onChange={(e) => setLinkBaru(e.target.value)}
+                  placeholder={`Link Google Sheet BKM ${estate} ${kebun} (https://docs.google.com/spreadsheets/d/...)`}
+                  className={`${input} flex-1 min-w-72`}
+                />
+                <button className={btnBiru} disabled={!linkBaru.trim() || sumberBusy !== null} onClick={hubungkan}>
+                  {sumberBusy === "baru" ? "Membaca sheet..." : "Hubungkan"}
+                </button>
+              </div>
+            )}
+            {sumberErr && <p className="text-sm text-[var(--accent-red)] mt-2">{sumberErr}</p>}
+          </Panel>
+          {data.upload.length > 0 && (
+            <Panel title="Riwayat upload file BKM">
+              <Tabel head={["Waktu", "Bulan", "File", "Baris BKM", "Karyawan", "Blok", "Oleh"]} kanan={[3, 4, 5]}>
+                {data.upload.map((u, i) => (
+                  <tr key={i} className="border-t border-[var(--border)]">
+                    <td className={`${td} whitespace-nowrap`}>{new Date(u.created_at).toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className={td}>{u.bulan.split(", ").map(bulanLabel).join(", ")}</td>
+                    <td className={td}>{u.nama_file}</td>
+                    <td className={tdR}>{n0(u.n_bkm)}</td>
+                    <td className={tdR}>{u.n_karyawan || "-"}</td>
+                    <td className={tdR}>{u.n_blok || "-"}</td>
+                    <td className={td}>{u.oleh || "-"}</td>
+                  </tr>
+                ))}
+              </Tabel>
+            </Panel>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// A headline figure in its own strong colour: label, big value, the change from the month before (▲ / ▼, percentage
+// points for a rate), an optional progress bar (share of the area), and the details as chips with the number in bold.
+const KPI_TONE = {
+  biru: { main: "#1e5bb5", soft: "#e8f0fc" },
+  hijau: { main: "#15803d", soft: "#e7f6ec" },
+  teal: { main: "#0f766e", soft: "#e3f4f2" },
+  amber: { main: "#b45309", soft: "#fdf1e2" },
+  emerald: { main: "#047857", soft: "#e2f5ee" },
+  oranye: { main: "#c2410c", soft: "#fdece4" },
+};
+function Kpi({
+  label,
+  sub,
+  icon: Icon,
+  tone,
+  value,
+  satuan,
+  delta,
+  progress,
+  items = [],
+}: {
+  label: string;
+  sub?: string;
+  icon: typeof Users;
+  tone: keyof typeof KPI_TONE;
+  value: string;
+  satuan?: string;
+  delta?: { now: number; prev: number; poin?: boolean };
+  progress?: number;
+  items?: [string | number, string][];
+}) {
+  const t = KPI_TONE[tone];
+  let chip: ReactNode = null;
+  if (delta && delta.prev > 0) {
+    const d = delta.poin ? (delta.now - delta.prev) * 100 : ((delta.now - delta.prev) / delta.prev) * 100;
+    const naik = d >= 0;
+    chip = (
+      <span className={`inline-flex items-center gap-0.5 text-xs font-bold px-2 py-0.5 rounded-full text-white ${naik ? "bg-[#16a34a]" : "bg-[#dc2626]"}`} title="dibanding bulan sebelumnya">
+        {naik ? "▲" : "▼"} {Math.abs(d).toLocaleString("id-ID", { maximumFractionDigits: 1 })}
+        {delta.poin ? " poin" : "%"}
+      </span>
+    );
+  }
+  return (
+    <div className="bg-[var(--bg-card)] rounded-xl shadow-sm overflow-hidden border border-[var(--border)]" style={{ borderLeft: `5px solid ${t.main}` }}>
+      <div className="px-4 pt-3 pb-2 flex items-center gap-3" style={{ background: t.soft }}>
+        <span className="shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-white shadow-sm" style={{ background: t.main }}>
+          <Icon size={20} />
+        </span>
+        <div className="min-w-0">
+          <div className="text-xs font-bold uppercase tracking-wider" style={{ color: t.main }}>
+            {label}
+          </div>
+          {sub && <div className="text-[11px] text-[var(--text-secondary)] truncate">{sub}</div>}
+        </div>
+      </div>
+      <div className="px-4 pt-2 pb-3">
+        <div className="flex items-baseline gap-1.5 flex-wrap">
+          <span className="text-[32px] leading-tight font-extrabold tabular-nums" style={{ color: t.main }}>
+            {value}
+          </span>
+          {satuan && <span className="text-sm font-semibold text-[var(--text-secondary)]">{satuan}</span>}
+          {chip}
+        </div>
+        {progress !== undefined && (
+          <div className="mt-1.5 h-2 rounded-full overflow-hidden" style={{ background: t.soft }}>
+            <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, progress * 100))}%`, background: t.main }} />
+          </div>
+        )}
+        {items.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {items.map(([v, l], i) => (
+              <span key={i} className="inline-flex items-baseline gap-1 text-xs px-2 py-1 rounded-md" style={{ background: t.soft }}>
+                <b className="tabular-nums text-[13px]" style={{ color: t.main }}>
+                  {v}
+                </b>
+                <span className="text-[var(--text-primary)]">{l}</span>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
