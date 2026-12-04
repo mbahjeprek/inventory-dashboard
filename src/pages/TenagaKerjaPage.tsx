@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarClock, FileUp, LandPlot, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
-import { api, ApiError, type TkBlok, type TkData } from "../lib/api";
+import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
 import { StatCard } from "../components/StatCard";
@@ -98,6 +98,67 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       .catch((e) => setError(errText(e, "Data gagal dimuat, coba muat ulang")));
   }, [estate, afdeling, reload]);
   const muatUlang = () => setReload((n) => n + 1);
+
+  // ---- Linked Google Sheets: refreshed by themselves when the page is opened (the server skips a sheet synced in the
+  // last 30 minutes), then the figures are loaded again if one brought something. ----
+  const [segar, setSegar] = useState(false);
+  useEffect(() => {
+    let batal = false;
+    setSegar(true);
+    api
+      .tkRefresh(estate, afdeling)
+      .then((r) => {
+        if (!batal && r.dicek > 0) setReload((n) => n + 1);
+      })
+      .catch(() => {})
+      .finally(() => !batal && setSegar(false));
+    return () => {
+      batal = true;
+    };
+  }, [estate, afdeling]);
+  const [linkBaru, setLinkBaru] = useState("");
+  const [sumberBusy, setSumberBusy] = useState<number | "baru" | null>(null);
+  const [sumberErr, setSumberErr] = useState("");
+  const ringkasHasil = (r: TkSimpanHasil) =>
+    `${r.judul ? `${r.judul}: ` : ""}${r.n_bkm} baris BKM ${r.bulan.map(bulanLabel).join(", ")}${r.diganti ? ` (mengganti ${r.diganti})` : ""}${r.terbaru ? `, ${r.n_karyawan} karyawan, ${r.n_blok} blok` : ""}`;
+  const hubungkan = async () => {
+    setSumberBusy("baru");
+    setSumberErr("");
+    setPesan("");
+    try {
+      const r = await api.tkSumberTambah(estate, afdeling, linkBaru);
+      setLinkBaru("");
+      setPesan(`Google Sheet terhubung - ${ringkasHasil(r)}.`);
+      muatUlang();
+    } catch (e) {
+      setSumberErr(errText(e, "Gagal menghubungkan"));
+    } finally {
+      setSumberBusy(null);
+    }
+  };
+  const refreshSumber = async (id: number) => {
+    setSumberBusy(id);
+    setSumberErr("");
+    setPesan("");
+    try {
+      const r = await api.tkSumberSync(estate, id);
+      setPesan(`Diperbarui dari Google Sheet - ${ringkasHasil(r)}.`);
+    } catch (e) {
+      setSumberErr(errText(e, "Refresh gagal"));
+    } finally {
+      setSumberBusy(null);
+      muatUlang();
+    }
+  };
+  const lepasSumber = async (id: number, nama: string) => {
+    if (!confirm(`Lepas Google Sheet "${nama}"? Data yang sudah masuk tetap ada; sheet ini tidak di-refresh lagi.`)) return;
+    try {
+      await api.tkSumberHapus(estate, id);
+      muatUlang();
+    } catch (e) {
+      setSumberErr(errText(e, "Gagal melepas"));
+    }
+  };
 
   const perBulan = useMemo(() => data?.perBulan ?? [], [data]);
   const perHari = useMemo(() => data?.perHari ?? [], [data]);
@@ -384,6 +445,55 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       </div>
 
       {error && <p className="text-sm text-[var(--accent-red)]">{error}</p>}
+
+      {data && (bolehUbah || data.sumber.length > 0) && (
+        <Panel
+          title="Google Sheet BKM"
+          note={`Data dari Google Sheet diperbarui sendiri saat halaman dibuka (paling cepat tiap 30 menit), atau tekan Refresh. Sheet harus dibagikan "Siapa saja yang memiliki link - Viewer".${segar ? " Memeriksa Google Sheet..." : ""}`}
+        >
+          {data.sumber.length > 0 && (
+            <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-md mb-3">
+              {data.sumber.map((s) => (
+                <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                  <div className="flex-1 min-w-60">
+                    <a href={s.url} target="_blank" rel="noreferrer" className="font-medium text-[var(--accent-blue)] hover:underline">
+                      {s.judul || "Google Sheet"}
+                    </a>
+                    {s.bulan && <span className="text-[var(--text-secondary)]"> · {s.bulan.split(", ").map(bulanLabel).join(", ")}</span>}
+                    <div className={`text-xs ${s.sync_ok === false ? "text-[var(--accent-red)]" : "text-[var(--text-muted)]"}`}>
+                      {s.terakhir_sync
+                        ? `${s.sync_ok === false ? "Gagal" : "Diperbarui"} ${new Date(s.terakhir_sync).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}${s.sync_oleh ? ` (${s.sync_oleh})` : ""} - ${s.hasil}`
+                        : "Belum pernah diperbarui"}
+                    </div>
+                  </div>
+                  <button className={btnPutih} disabled={sumberBusy !== null} onClick={() => refreshSumber(s.id)}>
+                    {sumberBusy === s.id ? "Memperbarui..." : "Refresh"}
+                  </button>
+                  {bolehUbah && (
+                    <button className="text-xs text-[var(--accent-red)] hover:underline" onClick={() => lepasSumber(s.id, s.judul || s.url)}>
+                      Lepas
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {bolehUbah && (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={linkBaru}
+                onChange={(e) => setLinkBaru(e.target.value)}
+                placeholder={`Link Google Sheet BKM ${estate} ${kebun} (https://docs.google.com/spreadsheets/d/...)`}
+                className={`${input} flex-1 min-w-72`}
+              />
+              <button className={btnBiru} disabled={!linkBaru.trim() || sumberBusy !== null} onClick={hubungkan}>
+                {sumberBusy === "baru" ? "Membaca sheet..." : "Hubungkan"}
+              </button>
+            </div>
+          )}
+          {sumberErr && <p className="text-sm text-[var(--accent-red)] mt-2">{sumberErr}</p>}
+        </Panel>
+      )}
       {membaca && <p className="text-sm text-[var(--text-secondary)]">{membaca} (file BKM besar, bisa sampai 1 menit)</p>}
       {pesan && <p className="text-sm text-[var(--accent-green)]">{pesan}</p>}
       {upErr && <p className="text-sm text-[var(--accent-red)]">{upErr}</p>}

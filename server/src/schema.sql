@@ -1525,6 +1525,25 @@ CREATE TABLE IF NOT EXISTS tk_blok (
   ringan_ha DOUBLE PRECISION
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_blok ON tk_blok(estate, afdeling, upper(blok));
+-- The Google Sheet of an estate's BKM (shared "anyone with the link"), read again by the Refresh button or by itself when
+-- the page is opened and terakhir_sync is old (see tkSync.ts): what it last brought (bulan, hasil) or its error (sync_ok).
+CREATE TABLE IF NOT EXISTS tk_sumber (
+  id SERIAL PRIMARY KEY,
+  estate TEXT NOT NULL,
+  afdeling TEXT NOT NULL,
+  sheet_id TEXT NOT NULL,
+  url TEXT NOT NULL DEFAULT '',
+  judul TEXT NOT NULL DEFAULT '',
+  bulan TEXT NOT NULL DEFAULT '',
+  terakhir_sync TIMESTAMPTZ,
+  sync_ok BOOLEAN,
+  hasil TEXT NOT NULL DEFAULT '',
+  sync_oleh TEXT NOT NULL DEFAULT '',
+  dibuat_oleh TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_sumber ON tk_sumber(estate, sheet_id);
 
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use

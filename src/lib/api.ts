@@ -658,6 +658,9 @@ export type TkKaryawan = {
   terakhir: string | null;
 };
 export type TkUpload = { afdeling: string; bulan: string; nama_file: string; n_bkm: number; n_karyawan: number; n_blok: number; oleh: string; created_at: string };
+// A linked Google Sheet of the estate's BKM, refreshed by a button or by itself.
+export type TkSumber = { id: number; url: string; judul: string; bulan: string; terakhir_sync: string | null; sync_ok: boolean | null; hasil: string; sync_oleh: string; dibuat_oleh: string; created_at: string };
+export type TkSimpanHasil = { bulan: string[]; n_bkm: number; diganti: number; n_karyawan: number; n_blok: number; terbaru: boolean; judul?: string };
 export type TkData = {
   afdelings: string[];
   perHari: TkHari[];
@@ -668,6 +671,7 @@ export type TkData = {
   blok: TkBlok[];
   karyawan: TkKaryawan[];
   upload: TkUpload[];
+  sumber: TkSumber[];
 };
 
 export type ActivityLog = {
@@ -2071,6 +2075,10 @@ export const api = {
   tk: (estate: string, afdeling: string) => req<TkData>(`/api/tk/${estate}?afdeling=${encodeURIComponent(afdeling)}`),
   tkBkm: (estate: string, body: { afdeling: string; nama_file: string; bkm: unknown[]; karyawan: unknown[]; blok: unknown[] }) =>
     req<{ bulan: string[]; n_bkm: number; diganti: number; n_karyawan: number; n_blok: number; terbaru: boolean }>(`/api/tk/${estate}/bkm`, { method: "POST", body: JSON.stringify(body) }),
+  tkSumberTambah: (estate: string, afdeling: string, url: string) => req<TkSimpanHasil>(`/api/tk/${estate}/sumber`, { method: "POST", body: JSON.stringify({ afdeling, url }) }),
+  tkSumberSync: (estate: string, id: number) => req<TkSimpanHasil>(`/api/tk/${estate}/sumber/${id}/sync`, { method: "POST" }),
+  tkSumberHapus: (estate: string, id: number) => req<{ success: true }>(`/api/tk/${estate}/sumber/${id}`, { method: "DELETE" }),
+  tkRefresh: (estate: string, afdeling: string) => req<{ dicek: number; berhasil: number }>(`/api/tk/${estate}/refresh?afdeling=${encodeURIComponent(afdeling)}`, { method: "POST" }),
   tkBkmHapus: (estate: string, afdeling: string, bulan: string) =>
     req<{ n: number }>(`/api/tk/${estate}/bkm?afdeling=${encodeURIComponent(afdeling)}&bulan=${bulan}`, { method: "DELETE" }),
   kdTambahUnit: (body: KdUnitInput) => req<{ success: boolean; id: number }>("/api/kendaraan/unit", { method: "POST", body: JSON.stringify(body) }),

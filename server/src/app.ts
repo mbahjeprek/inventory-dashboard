@@ -6,6 +6,7 @@ import type { PoolClient } from "pg";
 import { queryMany, queryOne, execute, withTransaction, txTime } from "./db.js";
 import { canonProvider, labelKey, splitDiagnosis } from "./klinikLaporan.js";
 import { namaKey, namaMirip, sameTahun } from "./pasien.js";
+import { TK_KEBUN, tkKebun, PERIODE_RE, tkTeks, TkError, simpanBkm, sheetIdOf, syncSumber, type TkSumber } from "./tkSync.js";
 import { COOKIE_NAME, hashPassword, verifyPassword, signSession, verifySession, ESTATES, ALL_PERMS, MODULE_PERMS, parseList, type SessionUser } from "./auth.js";
 
 export const app = express();
@@ -312,6 +313,7 @@ function requiredPerms(req: express.Request): Need {
   // Pruning PT.AKSS: Lihat (riwayat, rekap); Input = new entries (form or Excel upload); Edit = change / delete entries and a blok's target.
   if (is(/^\/pruning(\/|$)/)) return m === "GET" ? ["pruning.view", "pruning.input", "pruning.edit"] : m === "POST" && is(/^\/pruning(\/import)?$/) ? ["pruning.input"] : ["pruning.edit"];
   // Tenaga Kerja & Areal KNS / WJA: Lihat; a BKM uploaded / a month deleted with Ubah (the route checks the estate).
+  if (is(/^\/tk\/[^/]+\/(refresh|sumber\/\d+\/sync)$/)) return ["tk.view", "tk.edit"];
   if (is(/^\/tk\/[^/]+(\/|$)/)) return m === "GET" ? ["tk.view", "tk.edit"] : ["tk.edit"];
   if (is(/^\/kendaraan(\/|$)/)) {
     if (m === "GET") return ["kendaraan.view"];
@@ -10842,16 +10844,10 @@ const kdDate = (v: unknown) => (v === null || v === undefined || v === "" ? null
 const kdLogEstate = (alokasi: unknown) => (["NILAM", "ZAMRUD", "FIRUS"].includes(String(alokasi)) ? String(alokasi) : "NILAM");
 const KD_COLS = "id, pt, kode, id_unit, status, grup, jenis, nama, kepemilikan, tgl_perolehan, pemilik, alokasi, info, kondisi, tgl_rusak, tgl_selesai, keterangan, aktif, updated_at";
 
-// ---- Tenaga Kerja & Areal KNS / WJA (see schema.sql tk_bkm / tk_pekerja / tk_blok / tk_upload) ----
-// Seen with Lihat Tenaga Kerja & Areal; a BKM uploaded / a month deleted with its Ubah; in the account's estates.
-// The figures are summed here (the BKM grows by a few thousand rows a month); the page draws them.
+// ---- Tenaga Kerja & Areal KNS / WJA (see schema.sql tk_bkm / tk_pekerja / tk_blok / tk_upload / tk_sumber; tkSync.ts) ----
+// Seen with Lihat Tenaga Kerja & Areal; a BKM uploaded / a month deleted / a Google Sheet linked with its Ubah; a linked
+// sheet refreshed with Lihat too; in the account's estates. The figures are summed here; the page draws them.
 const TK_ESTATES = ["KNS", "WJA"];
-// The estates of each PT, as the BKM's Estate column writes them (afdeling in tk_*); each has its own page and is never
-// mixed with the other. Mirrors TK_KEBUN in src/lib/access.ts.
-const TK_KEBUN: Record<string, string[]> = { WJA: ["Lubakan", "Tagul"], KNS: ["Malapiak", "Tagang"] };
-const tkKebun = (estate: string, v: unknown) => TK_KEBUN[estate]?.find((k) => k.toLowerCase() === String(v ?? "").trim().toLowerCase()) ?? "";
-const PERIODE_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const TGL_RE = /^\d{4}-\d{2}-\d{2}$/;
 function tkEstate(req: express.Request, res: express.Response): string | null {
   const e = String(req.params.estate ?? "").toUpperCase();
   if (!TK_ESTATES.includes(e)) {
@@ -10864,9 +10860,10 @@ function tkEstate(req: express.Request, res: express.Response): string | null {
   }
   return e;
 }
-const tkTeks = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-const tkAngka = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v) * 10000) / 10000 : 0);
-const tkAngkaNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+const tkGagal = (res: express.Response, e: unknown) => {
+  if (e instanceof TkError) return res.status(e.status).json({ error: e.message });
+  throw e;
+};
 
 // ?afdeling= the estate of the PT (Lubakan, Tagul / Malapiak, Tagang): only its rows.
 app.get("/api/tk/:estate", async (req, res) => {
@@ -10876,7 +10873,7 @@ app.get("/api/tk/:estate", async (req, res) => {
   if (!afdeling) return res.status(400).json({ error: `Pilih estate ${estate}: ${TK_KEBUN[estate].join(" / ")}` });
   const p = { estate, afdeling };
   const afd = "afdeling = @afdeling";
-  const [afdelings, perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload] = await Promise.all([
+  const [afdelings, perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber] = await Promise.all([
     queryMany<{ afdeling: string }>(
       "SELECT DISTINCT afdeling FROM (SELECT afdeling FROM tk_bkm WHERE estate = @estate UNION SELECT afdeling FROM tk_blok WHERE estate = @estate) x WHERE afdeling <> '' ORDER BY 1",
       { estate }
@@ -10961,135 +10958,33 @@ app.get("/api/tk/:estate", async (req, res) => {
       p
     ),
     queryMany("SELECT afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, oleh, created_at FROM tk_upload WHERE estate = @estate AND afdeling = @afdeling ORDER BY created_at DESC LIMIT 24", p),
+    queryMany(
+      `SELECT id, url, judul, bulan, terakhir_sync, sync_ok, hasil, sync_oleh, dibuat_oleh, created_at FROM tk_sumber
+       WHERE estate = @estate AND afdeling = @afdeling ORDER BY created_at`,
+      p
+    ),
   ]);
-  res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload });
+  res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload, sumber });
 });
 
-// A BKM file read in the browser: replaces the afdeling's BKM rows of the months in it. Its Data Karyawan / Data Blok
-// update the afdeling's lists when the file is the newest month (an older month's file only brings its BKM rows).
+// A BKM file read in the browser (see simpanBkm in tkSync.ts).
 app.post("/api/tk/:estate/bkm", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
   const afdeling = tkKebun(estate, req.body?.afdeling);
   if (!afdeling) return res.status(400).json({ error: `Estate di BKM harus salah satu dari ${estate} ${TK_KEBUN[estate].join(" / ")}` });
-  const raw = Array.isArray(req.body?.bkm) ? req.body.bkm : [];
-  if (!raw.length) return res.status(400).json({ error: "Tidak ada baris BKM" });
-  if (raw.length > 20000) return res.status(400).json({ error: "Terlalu banyak baris BKM (maks. 20.000)" });
-  const bkm = raw
-    .filter((r: any) => TGL_RE.test(String(r?.tanggal ?? "")) && tkTeks(r?.nik, 40))
-    .map((r: any) => ({
-      tanggal: String(r.tanggal),
-      nik: tkTeks(r.nik, 40),
-      nama: tkTeks(r.nama),
-      divisi: tkTeks(r.divisi, 60),
-      jabatan: tkTeks(r.jabatan, 80),
-      kode_hari: tkTeks(r.kode_hari, 30),
-      absensi: tkTeks(r.absensi, 40).toUpperCase(),
-      pekerjaan: tkTeks(r.pekerjaan, 60).toUpperCase(),
-      blok: tkTeks(r.blok, 20).toUpperCase(),
-      pokok: tkAngka(r.pokok),
-      blok2: tkTeks(r.blok2, 20).toUpperCase(),
-      pokok2: tkAngka(r.pokok2),
-      luas_ha: tkAngka(r.luas_ha),
-      janjang: tkAngka(r.janjang),
-      kg: tkAngka(r.kg),
-      lembur_jam: tkAngka(r.lembur_jam),
-      keterangan: tkTeks(r.keterangan, 200),
-    }));
-  if (!bkm.length) return res.status(400).json({ error: "Tidak ada baris BKM dengan tanggal dan NIK" });
-  const bulan = [...new Set(bkm.map((b: { tanggal: string }) => b.tanggal.slice(0, 7)))].sort() as string[];
-  const karyawan = (Array.isArray(req.body?.karyawan) ? req.body.karyawan : []).slice(0, 5000).filter((k: any) => tkTeks(k?.nik, 40) && tkTeks(k?.nama));
-  const blok = (Array.isArray(req.body?.blok) ? req.body.blok : []).slice(0, 5000).filter((b: any) => tkTeks(b?.blok, 20));
   const u = req.user!;
-  const hasil = await withTransaction(async (client) => {
-    const last = await queryOne<{ m: string | null }>(
-      "SELECT to_char(max(tanggal), 'YYYY-MM') AS m FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling",
-      { estate, afdeling },
-      client
-    );
-    const terbaru = !last?.m || bulan[bulan.length - 1] >= last.m;
-    const hapus = await queryMany(
-      "DELETE FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling AND to_char(tanggal, 'YYYY-MM') = ANY(@bulan::text[]) RETURNING id",
-      { estate, afdeling, bulan },
-      client
-    );
-    await execute(
-      `INSERT INTO tk_bkm (estate, afdeling, tanggal, nik, nama, divisi, jabatan, kode_hari, absensi, pekerjaan, blok, pokok, blok2, pokok2, luas_ha, janjang, kg, lembur_jam, keterangan)
-       SELECT @estate, @afdeling, x.tanggal::date, x.nik, x.nama, x.divisi, x.jabatan, x.kode_hari, x.absensi, x.pekerjaan, x.blok, x.pokok, x.blok2, x.pokok2,
-              x.luas_ha, x.janjang, x.kg, x.lembur_jam, x.keterangan
-       FROM json_to_recordset(@rows::json) AS x(tanggal text, nik text, nama text, divisi text, jabatan text, kode_hari text, absensi text, pekerjaan text,
-            blok text, pokok float8, blok2 text, pokok2 float8, luas_ha float8, janjang float8, kg float8, lembur_jam float8, keterangan text)`,
-      { estate, afdeling, rows: JSON.stringify(bkm) },
-      client
-    );
-    let nKaryawan = 0;
-    let nBlok = 0;
-    if (terbaru && karyawan.length) {
-      const rows = karyawan.map((k: any) => ({
-        nik: tkTeks(k.nik, 40),
-        nama: tkTeks(k.nama),
-        jabatan: tkTeks(k.jabatan, 80),
-        divisi: tkTeks(k.divisi, 60),
-        gender: tkTeks(k.gender, 1),
-        tmk: TGL_RE.test(String(k.tmk ?? "")) ? String(k.tmk) : null,
-        tgl_keluar: TGL_RE.test(String(k.tgl_keluar ?? "")) ? String(k.tgl_keluar) : null,
-        status: tkTeks(k.status, 20).toUpperCase(),
-      }));
-      await execute(
-        `INSERT INTO tk_pekerja (estate, afdeling, nik, nama, jabatan, lokasi, gender, tmk, tgl_keluar, status, periode_awal, periode_akhir)
-         SELECT @estate, @afdeling, x.nik, x.nama, x.jabatan, x.divisi, x.gender, x.tmk::date, x.tgl_keluar::date, x.status, @bulan, @bulan
-         FROM json_to_recordset(@rows::json) AS x(nik text, nama text, jabatan text, divisi text, gender text, tmk text, tgl_keluar text, status text)
-         ON CONFLICT (estate, upper(nik)) DO UPDATE SET afdeling = EXCLUDED.afdeling, nama = EXCLUDED.nama, jabatan = EXCLUDED.jabatan, lokasi = EXCLUDED.lokasi,
-           gender = EXCLUDED.gender, tmk = EXCLUDED.tmk, tgl_keluar = EXCLUDED.tgl_keluar, status = EXCLUDED.status,
-           periode_awal = LEAST(tk_pekerja.periode_awal, EXCLUDED.periode_awal), periode_akhir = GREATEST(tk_pekerja.periode_akhir, EXCLUDED.periode_akhir), updated_at = now()`,
-        { estate, afdeling, bulan: bulan[bulan.length - 1], rows: JSON.stringify(rows) },
-        client
-      );
-      nKaryawan = rows.length;
-    }
-    if (terbaru && blok.length) {
-      await execute("DELETE FROM tk_blok WHERE estate = @estate AND afdeling = @afdeling", { estate, afdeling }, client);
-      const rows = [
-        ...new Map(
-          blok.map((b: any) => [
-            tkTeks(b.blok, 20).toUpperCase(),
-            {
-              kebun: tkTeks(b.kebun, 30),
-              divisi: tkTeks(b.divisi, 30),
-              blok: tkTeks(b.blok, 20).toUpperCase(),
-              tahun_tanam: tkAngkaNull(b.tahun_tanam),
-              ha: tkAngkaNull(b.ha),
-              pokok: tkAngkaNull(b.pokok),
-              sph: tkAngkaNull(b.sph),
-              berat_ha: tkAngkaNull(b.berat_ha),
-              sedang_ha: tkAngkaNull(b.sedang_ha),
-              ringan_ha: tkAngkaNull(b.ringan_ha),
-            },
-          ])
-        ).values(),
-      ];
-      await execute(
-        `INSERT INTO tk_blok (estate, afdeling, kebun, divisi, blok, tahun_tanam, ha, pokok, sph, berat_ha, sedang_ha, ringan_ha)
-         SELECT @estate, @afdeling, x.kebun, x.divisi, x.blok, x.tahun_tanam::int, x.ha, x.pokok, x.sph, x.berat_ha, x.sedang_ha, x.ringan_ha
-         FROM json_to_recordset(@rows::json) AS x(kebun text, divisi text, blok text, tahun_tanam float8, ha float8, pokok float8, sph float8, berat_ha float8, sedang_ha float8, ringan_ha float8)`,
-        { estate, afdeling, rows: JSON.stringify(rows) },
-        client
-      );
-      nBlok = rows.length;
-    }
-    await execute(
-      `INSERT INTO tk_upload (estate, afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, user_id, oleh)
-       VALUES (@estate, @afdeling, @bulan, @nama_file, @n_bkm, @n_karyawan, @n_blok, @uid, @oleh)`,
-      { estate, afdeling, bulan: bulan.join(", "), nama_file: tkTeks(req.body?.nama_file, 200), n_bkm: bkm.length, n_karyawan: nKaryawan, n_blok: nBlok, uid: u.id, oleh: u.nama },
-      client
-    );
-    return { bulan, n_bkm: bkm.length, diganti: hapus.length, n_karyawan: nKaryawan, n_blok: nBlok, terbaru };
-  });
+  let hasil;
+  try {
+    hasil = await simpanBkm({ estate, afdeling, nama_file: tkTeks(req.body?.nama_file, 200), bkm: req.body?.bkm, karyawan: req.body?.karyawan, blok: req.body?.blok, user: { id: u.id, nama: u.nama }, upload: true });
+  } catch (e) {
+    return tkGagal(res, e);
+  }
   await logActivity(req, {
     module: "TK",
     estate,
     aksi: "Upload BKM",
-    objek: `Tenaga Kerja ${estate} ${afdeling} - ${bulan.join(", ")}`,
+    objek: `Tenaga Kerja ${estate} ${afdeling} - ${hasil.bulan.join(", ")}`,
     detail: `${hasil.n_bkm} baris BKM${hasil.diganti ? ` (mengganti ${hasil.diganti} baris lama)` : ""}; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok${hasil.terbaru ? "" : " (bulan lama: hanya BKM)"}`,
   });
   res.json(hasil);
@@ -11106,6 +11001,105 @@ app.delete("/api/tk/:estate/bkm", async (req, res) => {
   if (!r.length) return res.status(404).json({ error: "Tidak ada BKM bulan itu" });
   await logActivity(req, { module: "TK", estate, aksi: "Hapus BKM", objek: `Tenaga Kerja ${estate} ${afdeling} - ${bulan}`, detail: `${r.length} baris` });
   res.json({ n: r.length });
+});
+
+// ---- Google Sheet of a BKM (tk_sumber): linked once, then refreshed - by a button, or by itself when the page is opened
+// and the last sync is older than TK_SYNC_MENIT. Each refresh replaces the months in the sheet (as an upload does). ----
+const TK_SYNC_MENIT = 30;
+const tkSumberOf = (estate: string, id: unknown) =>
+  queryOne<TkSumber>("SELECT id, estate, afdeling, sheet_id, url, judul FROM tk_sumber WHERE id = @id AND estate = @estate", { id: Number(id) || 0, estate });
+
+app.post("/api/tk/:estate/sumber", async (req, res) => {
+  const estate = tkEstate(req, res);
+  if (!estate) return;
+  const afdeling = tkKebun(estate, req.body?.afdeling);
+  if (!afdeling) return res.status(400).json({ error: `Pilih estate ${estate}: ${TK_KEBUN[estate].join(" / ")}` });
+  const url = tkTeks(req.body?.url, 500);
+  const sheetId = sheetIdOf(url);
+  if (!sheetId) return res.status(400).json({ error: "Tempel link Google Sheet (https://docs.google.com/spreadsheets/d/...)" });
+  const u = req.user!;
+  const s = await queryOne<TkSumber>(
+    `INSERT INTO tk_sumber (estate, afdeling, sheet_id, url, dibuat_oleh, user_id) VALUES (@estate, @afdeling, @sheetId, @url, @oleh, @uid)
+     ON CONFLICT (estate, sheet_id) DO NOTHING RETURNING id, estate, afdeling, sheet_id, url, judul`,
+    { estate, afdeling, sheetId, url, oleh: u.nama, uid: u.id }
+  );
+  if (!s) return res.status(400).json({ error: "Google Sheet ini sudah terhubung" });
+  let hasil;
+  try {
+    hasil = await syncSumber(s, { id: u.id, nama: u.nama });
+  } catch (e) {
+    // Not readable / not this estate's BKM: the link isn't kept.
+    await execute("DELETE FROM tk_sumber WHERE id = @id", { id: s.id });
+    return tkGagal(res, e);
+  }
+  await logActivity(req, {
+    module: "TK",
+    estate,
+    aksi: "Hubungkan Google Sheet",
+    objek: `Tenaga Kerja ${estate} ${afdeling} - ${hasil.judul || sheetId}`,
+    detail: `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok`,
+  });
+  res.json(hasil);
+});
+
+// Refresh one linked sheet now.
+app.post("/api/tk/:estate/sumber/:id/sync", async (req, res) => {
+  const estate = tkEstate(req, res);
+  if (!estate) return;
+  const s = await tkSumberOf(estate, req.params.id);
+  if (!s) return res.status(404).json({ error: "Google Sheet tidak ditemukan" });
+  const u = req.user!;
+  let hasil;
+  try {
+    hasil = await syncSumber(s, { id: u.id, nama: u.nama });
+  } catch (e) {
+    return tkGagal(res, e);
+  }
+  await logActivity(req, {
+    module: "TK",
+    estate,
+    aksi: "Refresh Google Sheet",
+    objek: `Tenaga Kerja ${estate} ${s.afdeling} - ${hasil.judul || s.sheet_id}`,
+    detail: `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}${hasil.diganti ? ` (mengganti ${hasil.diganti})` : ""}`,
+  });
+  res.json(hasil);
+});
+
+// Opened page: refresh the estate's sheets not synced in the last TK_SYNC_MENIT minutes (claimed first, so two viewers
+// don't both run it). Not logged (it runs by itself); the outcome stays on the source.
+app.post("/api/tk/:estate/refresh", async (req, res) => {
+  const estate = tkEstate(req, res);
+  if (!estate) return;
+  const afdeling = tkKebun(estate, req.query.afdeling);
+  if (!afdeling) return res.status(400).json({ error: "Pilih estate" });
+  const due = await queryMany<TkSumber>(
+    `UPDATE tk_sumber SET terakhir_sync = now() WHERE estate = @estate AND afdeling = @afdeling
+       AND (terakhir_sync IS NULL OR terakhir_sync < now() - make_interval(mins => @menit))
+     RETURNING id, estate, afdeling, sheet_id, url, judul`,
+    { estate, afdeling, menit: TK_SYNC_MENIT }
+  );
+  const u = req.user!;
+  let n = 0;
+  for (const s of due) {
+    try {
+      await syncSumber(s, { id: u.id, nama: `${u.nama} (otomatis)` });
+      n++;
+    } catch {
+      // kept on the source (sync_ok false, hasil = the error)
+    }
+  }
+  res.json({ dicek: due.length, berhasil: n });
+});
+
+// Unlink a sheet (its data stays).
+app.delete("/api/tk/:estate/sumber/:id", async (req, res) => {
+  const estate = tkEstate(req, res);
+  if (!estate) return;
+  const s = await tkSumberOf(estate, req.params.id);
+  if (!s) return res.status(404).json({ error: "Google Sheet tidak ditemukan" });
+  await execute("DELETE FROM tk_sumber WHERE id = @id", { id: s.id });
+  await logActivity(req, { module: "TK", estate, aksi: "Lepas Google Sheet", objek: `Tenaga Kerja ${estate} ${s.afdeling} - ${s.judul || s.sheet_id}`, detail: s.url });
+  res.json({ success: true });
 });
 
 app.get("/api/kendaraan/unit", async (req, res) => {
