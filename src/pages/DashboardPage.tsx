@@ -5,11 +5,12 @@ import { Package, Fuel, Sprout, Stethoscope, Droplet, AlertTriangle, XCircle, Ca
 import { api, type ActivityLog, type BbmSummary, type KlinikSummary, type LaporanKlinikSummary, type OliSummary, type PupukSummary } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useEstateFilter } from "../hooks/useEstateFilter";
-import { canModule, MODULES, userEstates, type Module } from "../lib/access";
+import { canModule, MODULES, pageAllowed, TK_KEBUN, userEstates, type Module } from "../lib/access";
 import { TopKeluarPanel } from "../components/TopKeluarPanel";
 import { PerbandinganPanel } from "../components/PerbandinganPanel";
 import { ExportButtons } from "../components/ExportButtons";
 import { StatusUpdatePanel } from "../components/StatusUpdate";
+import { TkMasterGrafik } from "../components/TkMasterGrafik";
 import type { ReportPart, ReportSection, SectionReport } from "../lib/printTable";
 import { useRefreshTick } from "../hooks/useAutoRefresh";
 
@@ -596,17 +597,24 @@ export function DashboardPage() {
   const shownKey = shown.map((e) => e.estate).join(",");
 
   const [data, setData] = useState<Record<string, EstateData>>({});
-  // Ringkasan (cards per estate) or Perbandingan (estates side by side); remembered per browser.
-  // Only an account with several estates has something to compare.
-  const [tabPref, setTabPref] = useState<"ringkasan" | "perbandingan">(() => {
+  // Ringkasan (cards per estate), Perbandingan (estates side by side) or the Tenaga Kerja & Areal charts; remembered
+  // per browser. Only an account with several estates has something to compare; the charts need a Tenaga Kerja page.
+  type DashTab = "ringkasan" | "perbandingan" | "tk";
+  const tkBoleh = TK_KEBUN.some((k) => pageAllowed(user, k.path));
+  const tabs: [DashTab, string][] = [
+    ["ringkasan", "Ringkasan"],
+    ...(multiEstate && anyModule ? [["perbandingan", "Perbandingan"] as [DashTab, string]] : []),
+    ...(tkBoleh ? [["tk", "Grafik Tenaga Kerja & Areal"] as [DashTab, string]] : []),
+  ];
+  const [tabPref, setTabPref] = useState<DashTab>(() => {
     try {
-      return localStorage.getItem("dashboard.tab") === "perbandingan" ? "perbandingan" : "ringkasan";
+      return (localStorage.getItem("dashboard.tab") as DashTab) || "ringkasan";
     } catch {
       return "ringkasan";
     }
   });
-  const tab = multiEstate && anyModule ? tabPref : "ringkasan";
-  const pickTab = (t: "ringkasan" | "perbandingan") => {
+  const tab: DashTab = tabs.some(([k]) => k === tabPref) ? tabPref : "ringkasan";
+  const pickTab = (t: DashTab) => {
     setTabPref(t);
     try {
       localStorage.setItem("dashboard.tab", t);
@@ -700,7 +708,7 @@ export function DashboardPage() {
             {now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
-        {anyModule && (
+        {anyModule && tab !== "tk" && (
           <div className="flex flex-wrap items-center gap-2">
             {multiEstate && (
               <>
@@ -719,14 +727,9 @@ export function DashboardPage() {
         )}
       </div>
 
-      {multiEstate && anyModule && (
+      {tabs.length > 1 && (
         <div className="flex gap-1 border-b border-[var(--border)] -mt-2">
-          {(
-            [
-              ["ringkasan", "Ringkasan"],
-              ["perbandingan", "Perbandingan"],
-            ] as const
-          ).map(([key, label]) => (
+          {tabs.map(([key, label]) => (
             <button
               key={key}
               onClick={() => pickTab(key)}
@@ -742,9 +745,11 @@ export function DashboardPage() {
         </div>
       )}
 
+      {tab === "tk" && <TkMasterGrafik />}
+
       {tab === "perbandingan" && <PerbandinganPanel estates={shown} onExport={register("perbandingan")} />}
 
-      {!anyModule && (
+      {!anyModule && tab !== "tk" && (
         <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg p-4 text-sm text-[var(--text-secondary)]">
           Akun ini tidak punya akses inventory. Buka menu di samping untuk halaman yang bisa diakses.
         </div>

@@ -9,35 +9,15 @@ import { ActivityLogButton } from "../components/ActivityLogButton";
 import { Panel, Tip } from "../components/KoperasiDashboard";
 import { chartOf, printTable, type ReportSection, type SectionReport } from "../lib/printTable";
 import { readBkm, type TkBkmParse } from "../lib/tkBkmExcel";
+import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, n0, n2, pct, TICK, tglLabel } from "../lib/tkGrafik";
 
 // Tenaga Kerja & Areal of one estate of PT WJA / KNS (WJA Lubakan, WJA Tagul, KNS Malapiak, KNS Tagang - never mixed) since
 // it began, from its BKM (Buku Kerja Mandor) uploaded per
 // month: who was on the BKM and present each day / month, what they did (pruning, slashing, mandor ...), and the area -
 // the afdeling's Data Blok (Ha, pokok, tahun tanam) and how much of it was worked (pokok pruned, Ha slashed).
-const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-const BULAN_PANJANG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-const bulanPendek = (p: string) => `${BULAN[Number(p.slice(5, 7)) - 1]} ${p.slice(2, 4)}`;
-const bulanLabel = (p: string) => `${BULAN_PANJANG[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}`;
-const tglLabel = (s: string | null | undefined) => (s ? `${Number(s.slice(8, 10))} ${BULAN[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}` : "-");
-const n0 = (n: number | null | undefined) => (n === null || n === undefined ? "-" : Math.round(n).toLocaleString("id-ID"));
-const n2 = (n: number | null | undefined) => (n === null || n === undefined ? "-" : n.toLocaleString("id-ID", { maximumFractionDigits: 2 }));
-const pct = (a: number, b: number) => (b > 0 ? `${((a / b) * 100).toLocaleString("id-ID", { maximumFractionDigits: 1 })}%` : "-");
 const errText = (e: unknown, def: string) => (e instanceof ApiError && e.message ? e.message : e instanceof Error && e.message ? e.message : def);
 
-// The work of a day grouped for the charts.
-const KELOMPOK = [
-  { key: "Pruning", color: "#2a78d6", match: (p: string) => p === "PRUNING" },
-  { key: "Perawatan / slashing", color: "#eb6834", match: (p: string) => /SLASH|PERAWATAN|SEMPROT|SPRAY|PUPUK|BRUSH|DONGKEL|PIRINGAN/.test(p) },
-  { key: "Panen", color: "#1baf7a", match: (p: string) => p === "PANEN" },
-  { key: "Mandor", color: "#eda100", match: (p: string) => p === "MANDOR" },
-  { key: "Umum & lainnya", color: "#e87ba4", match: () => true },
-];
-const kelompokOf = (p: string) => KELOMPOK.find((k) => k.match(p))!.key;
 
-// Validated with the dataviz palette checks (light): attendance blue / red / yellow / violet, job groups slots 1-5.
-const C = { orang: "#2a78d6", rata: "#eb6834", hadir: "#2a78d6", mangkir: "#e34948", izin: "#eda100", sakit: "#6250d6", pruning: "#1baf7a", slashing: "#2a78d6" };
-const GRID = "#eef1f5";
-const TICK = { fontSize: 11, fill: "#6b7684" };
 // Width the charts are drawn at for a printout / PDF (A4 landscape).
 const CETAK_W = 1000;
 const input = "text-sm rounded-md border border-[var(--border)] px-2.5 py-1.5 bg-white";
