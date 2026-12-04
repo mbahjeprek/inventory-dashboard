@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { HomeGate, RequireEstate, RequirePageAccess } from "./components/AccessGate";
+import { TK_KEBUN } from "./lib/access";
 import { LoginPage } from "./pages/LoginPage";
 import { MainLayout } from "./layouts/MainLayout";
 
@@ -377,17 +378,19 @@ function App() {
                   </RequirePageAccess>
                 }
               />
-              {(["KNS", "WJA"] as const).map((e) => (
+              {TK_KEBUN.map((k) => (
                 <Route
-                  key={e}
-                  path={`/tenaga-kerja-${e.toLowerCase()}`}
+                  key={k.path}
+                  path={k.path}
                   element={
                     <RequirePageAccess>
-                      <TenagaKerjaPage key={e} estate={e} />
+                      <TenagaKerjaPage key={k.path} estate={k.pt} kebun={k.kebun} />
                     </RequirePageAccess>
                   }
                 />
               ))}
+              <Route path="/tenaga-kerja-wja" element={<Navigate to="/tenaga-kerja-wja-lubakan" replace />} />
+              <Route path="/tenaga-kerja-kns" element={<Navigate to="/tenaga-kerja-kns-malapiak" replace />} />
               <Route
                 path="/kendaraan"
                 element={

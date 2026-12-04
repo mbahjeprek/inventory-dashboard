@@ -222,8 +222,15 @@ export const PASIEN_PATH = "/master-pasien";
 export const KOPERASI_PATH = "/koperasi";
 // Kendaraan & Alat Berat (PT.AKSS): seen with Lihat Kendaraan.
 export const KENDARAAN_PATH = "/kendaraan";
-// Tenaga Kerja & Areal: one page per estate (KNS, WJA), seen with Lihat / Ubah Tenaga Kerja in that estate.
-export const TK_PATHS: Record<string, string> = { KNS: "/tenaga-kerja-kns", WJA: "/tenaga-kerja-wja" };
+// Tenaga Kerja & Areal: one page per estate of PT WJA / KNS (each has its own BKM, Data Karyawan and Data Blok, never
+// mixed), seen with Lihat / Ubah Tenaga Kerja by an account with that PT (users.estates has WJA / KNS).
+// kebun = the estate as its BKM's Estate column writes it. Mirrors TK_KEBUN in server/src/app.ts.
+export const TK_KEBUN: { pt: "WJA" | "KNS"; kebun: string; path: string }[] = [
+  { pt: "WJA", kebun: "Lubakan", path: "/tenaga-kerja-wja-lubakan" },
+  { pt: "WJA", kebun: "Tagul", path: "/tenaga-kerja-wja-tagul" },
+  { pt: "KNS", kebun: "Malapiak", path: "/tenaga-kerja-kns-malapiak" },
+  { pt: "KNS", kebun: "Tagang", path: "/tenaga-kerja-kns-tagang" },
+];
 
 // Pruning PT.AKSS: the menu was removed (its data stays in the database, its server routes Super User only);
 // nobody opens it, the Peta Blok has no Pruning tab and Pengguna no Pruning ticks.
@@ -286,8 +293,8 @@ export function pageAllowed(user: AuthUser | null, path: string): boolean {
   if (path === KOPERASI_PATH) return can(user, "koperasi.view") && userEstates(user).includes(KOPERASI_ESTATE);
   if (path === KENDARAAN_PATH) return can(user, "kendaraan.view");
   {
-    const tk = Object.entries(TK_PATHS).find(([, p]) => p === path);
-    if (tk) return ["tk.view", "tk.edit"].some((p) => can(user, p)) && userEstates(user).includes(tk[0]);
+    const tk = TK_KEBUN.find((k) => k.path === path);
+    if (tk) return ["tk.view", "tk.edit"].some((p) => can(user, p)) && userEstates(user).includes(tk.pt);
   }
   if (path === PRUNING_PATH) return !KEBUN_HANYA_SUPER && ["pruning.view", "pruning.input", "pruning.edit"].some((p) => can(user, p));
   // Peta Blok: seen with Lihat Peta Blok, Ubah Peta Blok or Master Blok.

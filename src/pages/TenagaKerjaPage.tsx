@@ -11,7 +11,8 @@ import { Panel, Tip } from "../components/KoperasiDashboard";
 import { chartOf, type SectionReport } from "../lib/printTable";
 import { readBkm, type TkBkmParse } from "../lib/tkBkmExcel";
 
-// Tenaga Kerja & Areal of KNS / WJA since the estate began, from the BKM (Buku Kerja Mandor) uploaded per afdeling per
+// Tenaga Kerja & Areal of one estate of PT WJA / KNS (WJA Lubakan, WJA Tagul, KNS Malapiak, KNS Tagang - never mixed) since
+// it began, from its BKM (Buku Kerja Mandor) uploaded per
 // month: who was on the BKM and present each day / month, what they did (pruning, slashing, mandor ...), and the area -
 // the afdeling's Data Blok (Ha, pokok, tahun tanam) and how much of it was worked (pokok pruned, Ha slashed).
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -79,10 +80,11 @@ function matriks(rows: { bulan: string; nama: string; n: number }[], last: strin
 
 type FileSiap = { nama: string; parse: TkBkmParse };
 
-export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
+export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebun: string }) {
   const { user } = useAuth();
   const bolehUbah = can(user, "tk.edit");
-  const [afdeling, setAfdeling] = useState("");
+  // The estate of this page: the server only gives / takes its rows (afdeling = the BKM's Estate column).
+  const afdeling = kebun;
   const [data, setData] = useState<TkData | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
@@ -179,6 +181,7 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
   const [membaca, setMembaca] = useState("");
   const [busy, setBusy] = useState(false);
   const [upErr, setUpErr] = useState("");
+  const cocok = (afd: string) => afd.trim().toLowerCase() === kebun.toLowerCase();
   const pilihFile = async (files: FileList | null) => {
     if (!files?.length) return;
     setUpErr("");
@@ -209,7 +212,7 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
       for (const f of siap) {
         setMembaca(`Menyimpan ${f.nama}...`);
         const p = f.parse;
-        const r = await api.tkBkm(estate, { afdeling: p.afdeling, nama_file: f.nama, bkm: p.bkm, karyawan: p.karyawan, blok: p.blok });
+        const r = await api.tkBkm(estate, { afdeling: kebun, nama_file: f.nama, bkm: p.bkm, karyawan: p.karyawan, blok: p.blok });
         catatan.push(`${p.afdeling} ${r.bulan.map(bulanLabel).join(", ")}: ${r.n_bkm} baris BKM${r.diganti ? ` (mengganti ${r.diganti})` : ""}`);
       }
       setSiap([]);
@@ -255,7 +258,7 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
   const hariRef = useRef<HTMLDivElement>(null);
   const kerjaRef = useRef<HTMLDivElement>(null);
   const arealRef = useRef<HTMLDivElement>(null);
-  const judulAfd = afdeling ? ` ${afdeling}` : "";
+  const judulAfd = ` ${kebun}`;
 
   const buildReport = async (): Promise<SectionReport> => {
     const right = "right" as const;
@@ -312,7 +315,6 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
         {
           heading: "Per blok",
           columns: [
-            { label: "Afdeling" },
             { label: "Divisi" },
             { label: "Blok" },
             { label: "Kebun" },
@@ -326,7 +328,6 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
             { label: "Terakhir" },
           ],
           rows: blokList.map((b) => [
-            b.afdeling,
             b.divisi,
             b.blok,
             b.kebun,
@@ -362,23 +363,13 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
             {lastUpload && (
               <>
                 {" "}
-                · upload terakhir {lastUpload.afdeling} {lastUpload.bulan.split(", ").map(bulanLabel).join(", ")} ({lastUpload.oleh || "-"},{" "}
+                · upload terakhir {lastUpload.bulan.split(", ").map(bulanLabel).join(", ")} ({lastUpload.oleh || "-"},{" "}
                 {new Date(lastUpload.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })})
               </>
             )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(data?.afdelings.length ?? 0) > 1 && (
-            <select value={afdeling} onChange={(e) => setAfdeling(e.target.value)} className={input}>
-              <option value="">Semua afdeling</option>
-              {data!.afdelings.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          )}
           {bolehUbah && (
             <>
               <input ref={fileRef} type="file" accept=".xlsx,.xlsm" multiple className="hidden" onChange={(e) => pilihFile(e.target.files)} />
@@ -387,7 +378,7 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
               </button>
             </>
           )}
-          {ada && <ExportButtons total={perBulan.length} buildReport={buildReport} fileName={`tenaga-kerja-areal-${estate.toLowerCase()}${afdeling ? `-${afdeling.toLowerCase()}` : ""}`} />}
+          {ada && <ExportButtons total={perBulan.length} buildReport={buildReport} fileName={`tenaga-kerja-areal-${estate.toLowerCase()}-${kebun.toLowerCase()}`} />}
           <ActivityLogButton module="TK" estate={estate} />
         </div>
       </div>
@@ -398,12 +389,15 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
       {upErr && <p className="text-sm text-[var(--accent-red)]">{upErr}</p>}
 
       {siap.length > 0 && (
-        <Panel title="Pratinjau upload BKM" note="Hanya sheet BKM, Data Karyawan dan Data Blok yang diambil (tanpa upah / KTP). Baris BKM bulan yang sama di afdeling itu diganti.">
+        <Panel title="Pratinjau upload BKM" note="Hanya sheet BKM, Data Karyawan dan Data Blok yang diambil (tanpa upah / KTP). Baris BKM bulan yang sama diganti.">
           <Tabel head={["File", "Afdeling", "Bulan", "Baris BKM", "Orang", "Hadir (HK)", "Data Karyawan", "Data Blok"]} kanan={[3, 4, 5, 6, 7]}>
             {siap.map((f) => (
               <tr key={f.nama} className="border-t border-[var(--border)]">
                 <td className={td}>{f.nama}</td>
-                <td className={td}>{f.parse.afdeling || <span className="text-[var(--accent-red)]">tidak terbaca</span>}</td>
+                <td className={td}>
+                  {f.parse.afdeling || "-"}
+                  {!cocok(f.parse.afdeling) && <span className="block text-[11px] text-[var(--accent-red)]">bukan BKM {kebun}: upload di menu {estate} {f.parse.afdeling || "yang sesuai"}</span>}
+                </td>
                 <td className={td}>{f.parse.bulan.map(bulanLabel).join(", ")}</td>
                 <td className={tdR}>{n0(f.parse.bkm.length)}</td>
                 <td className={tdR}>{n0(new Set(f.parse.bkm.map((b) => b.nik.toUpperCase())).size)}</td>
@@ -417,7 +411,7 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
           </Tabel>
           <p className="text-xs text-[var(--text-muted)] mt-2">Data Karyawan dan Data Blok diambil dari file dengan bulan terbaru.</p>
           <div className="flex gap-2 mt-3">
-            <button className={btnBiru} disabled={busy || siap.some((f) => !f.parse.afdeling)} onClick={simpanSemua}>
+            <button className={btnBiru} disabled={busy || siap.some((f) => !cocok(f.parse.afdeling))} onClick={simpanSemua}>
               {busy ? "Menyimpan..." : `Simpan ${siap.length} file`}
             </button>
             <button className={btnPutih} disabled={busy} onClick={() => setSiap([])}>
@@ -430,9 +424,9 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
       {data && !ada && !blok.length && (
         <div className="bg-[var(--bg-card)] border border-dashed border-[var(--border)] rounded-lg p-6 text-center">
           <Users className="mx-auto text-[var(--text-muted)]" size={28} />
-          <p className="mt-2 text-sm font-medium text-[var(--text-primary)]">Belum ada data BKM {estate}</p>
+          <p className="mt-2 text-sm font-medium text-[var(--text-primary)]">Belum ada data BKM {estate} {kebun}</p>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
-            {bolehUbah ? "Upload file BKM per bulan (mis. BKM WJA-LUBAKAN NOVEMBER 2026.xlsx) dengan tombol di atas; beberapa file bisa sekaligus." : "Data diisi oleh akun yang punya hak Ubah Tenaga Kerja & Areal."}
+            {bolehUbah ? `Upload file BKM ${estate} ${kebun} per bulan (mis. BKM ${estate}-${kebun.toUpperCase()} NOVEMBER 2026.xlsx) dengan tombol di atas; beberapa file bisa sekaligus.` : "Data diisi oleh akun yang punya hak Ubah Tenaga Kerja & Areal."}
           </p>
         </div>
       )}
@@ -671,11 +665,9 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
                   <td className={tdR}>{n0(b.lembur)}</td>
                   {bolehUbah && (
                     <td className={`${td} text-right`}>
-                      {afdeling && (
-                        <button className="text-xs text-[var(--accent-red)] hover:underline" onClick={() => hapusBulan(afdeling, b.bulan)}>
-                          Hapus BKM
-                        </button>
-                      )}
+                      <button className="text-xs text-[var(--accent-red)] hover:underline" onClick={() => hapusBulan(afdeling, b.bulan)}>
+                        Hapus BKM
+                      </button>
                     </td>
                   )}
                 </tr>
@@ -683,7 +675,6 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
             </Tabel>
             <p className="text-[11px] text-[var(--text-muted)] mt-2">
               Baru = NIK yang pertama kali ada di BKM bulan itu; berhenti = NIK yang tidak ada lagi di BKM bulan berikutnya. Kehadiran = HK hadir dibanding hadir + mangkir + izin + sakit.
-              {bolehUbah && !afdeling && (data?.afdelings.length ?? 0) > 1 ? " Pilih satu afdeling untuk menghapus BKM sebulan." : ""}
             </p>
           </Panel>
 
@@ -726,12 +717,11 @@ export function TenagaKerjaPage({ estate }: { estate: "KNS" | "WJA" }) {
             <input type="checkbox" checked={hanyaDikerjakan} onChange={(e) => setHanyaDikerjakan(e.target.checked)} /> Hanya blok yang pernah dikerjakan
           </label>
           <Tabel
-            head={[...((data?.afdelings.length ?? 0) > 1 && !afdeling ? ["Afdeling"] : []), "Divisi", "Blok", "Kebun", "TT", "Ha", "Pokok", "SPH", "Pokok pruning", "% pruning", "Ha slashing", "HK", "Terakhir dikerjakan"]}
-            kanan={((data?.afdelings.length ?? 0) > 1 && !afdeling ? [5, 6, 7, 8, 9, 10, 11] : [4, 5, 6, 7, 8, 9, 10])}
+            head={["Divisi", "Blok", "Kebun", "TT", "Ha", "Pokok", "SPH", "Pokok pruning", "% pruning", "Ha slashing", "HK", "Terakhir dikerjakan"]}
+            kanan={[4, 5, 6, 7, 8, 9, 10]}
           >
             {blokList.map((b) => (
               <tr key={blokKey(b.afdeling, b.blok)} className="border-t border-[var(--border)]">
-                {(data?.afdelings.length ?? 0) > 1 && !afdeling && <td className={td}>{b.afdeling}</td>}
                 <td className={td}>{b.divisi || "-"}</td>
                 <td className={`${td} font-medium`}>
                   {b.blok}

@@ -10846,6 +10846,10 @@ const KD_COLS = "id, pt, kode, id_unit, status, grup, jenis, nama, kepemilikan, 
 // Seen with Lihat Tenaga Kerja & Areal; a BKM uploaded / a month deleted with its Ubah; in the account's estates.
 // The figures are summed here (the BKM grows by a few thousand rows a month); the page draws them.
 const TK_ESTATES = ["KNS", "WJA"];
+// The estates of each PT, as the BKM's Estate column writes them (afdeling in tk_*); each has its own page and is never
+// mixed with the other. Mirrors TK_KEBUN in src/lib/access.ts.
+const TK_KEBUN: Record<string, string[]> = { WJA: ["Lubakan", "Tagul"], KNS: ["Malapiak", "Tagang"] };
+const tkKebun = (estate: string, v: unknown) => TK_KEBUN[estate]?.find((k) => k.toLowerCase() === String(v ?? "").trim().toLowerCase()) ?? "";
 const PERIODE_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const TGL_RE = /^\d{4}-\d{2}-\d{2}$/;
 function tkEstate(req: express.Request, res: express.Response): string | null {
@@ -10864,13 +10868,14 @@ const tkTeks = (v: unknown, n = 120) => String(v ?? "").replace(/\s+/g, " ").tri
 const tkAngka = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v) * 10000) / 10000 : 0);
 const tkAngkaNull = (v: unknown) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-// ?afdeling= narrows to one afdeling (Lubakan, Tagul ...); empty = all of the estate.
+// ?afdeling= the estate of the PT (Lubakan, Tagul / Malapiak, Tagang): only its rows.
 app.get("/api/tk/:estate", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const afdeling = tkTeks(req.query.afdeling, 60);
+  const afdeling = tkKebun(estate, req.query.afdeling);
+  if (!afdeling) return res.status(400).json({ error: `Pilih estate ${estate}: ${TK_KEBUN[estate].join(" / ")}` });
   const p = { estate, afdeling };
-  const afd = "(@afdeling = '' OR afdeling = @afdeling)";
+  const afd = "afdeling = @afdeling";
   const [afdelings, perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload] = await Promise.all([
     queryMany<{ afdeling: string }>(
       "SELECT DISTINCT afdeling FROM (SELECT afdeling FROM tk_bkm WHERE estate = @estate UNION SELECT afdeling FROM tk_blok WHERE estate = @estate) x WHERE afdeling <> '' ORDER BY 1",
@@ -10955,7 +10960,7 @@ app.get("/api/tk/:estate", async (req, res) => {
        ORDER BY b.pertama NULLS LAST, 2`,
       p
     ),
-    queryMany("SELECT afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, oleh, created_at FROM tk_upload WHERE estate = @estate ORDER BY created_at DESC LIMIT 24", { estate }),
+    queryMany("SELECT afdeling, bulan, nama_file, n_bkm, n_karyawan, n_blok, oleh, created_at FROM tk_upload WHERE estate = @estate AND afdeling = @afdeling ORDER BY created_at DESC LIMIT 24", p),
   ]);
   res.json({ afdelings: afdelings.map((a) => a.afdeling), perHari, perBulan, perBulanKerja, perBulanJabatan, perBlokBulan, blok, karyawan, upload });
 });
@@ -10965,8 +10970,8 @@ app.get("/api/tk/:estate", async (req, res) => {
 app.post("/api/tk/:estate/bkm", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const afdeling = tkTeks(req.body?.afdeling, 60);
-  if (!afdeling) return res.status(400).json({ error: "Afdeling (kolom Estate di BKM) tidak terbaca" });
+  const afdeling = tkKebun(estate, req.body?.afdeling);
+  if (!afdeling) return res.status(400).json({ error: `Estate di BKM harus salah satu dari ${estate} ${TK_KEBUN[estate].join(" / ")}` });
   const raw = Array.isArray(req.body?.bkm) ? req.body.bkm : [];
   if (!raw.length) return res.status(400).json({ error: "Tidak ada baris BKM" });
   if (raw.length > 20000) return res.status(400).json({ error: "Terlalu banyak baris BKM (maks. 20.000)" });
@@ -11094,7 +11099,7 @@ app.post("/api/tk/:estate/bkm", async (req, res) => {
 app.delete("/api/tk/:estate/bkm", async (req, res) => {
   const estate = tkEstate(req, res);
   if (!estate) return;
-  const afdeling = tkTeks(req.query.afdeling, 60);
+  const afdeling = tkKebun(estate, req.query.afdeling);
   const bulan = String(req.query.bulan ?? "");
   if (!afdeling || !PERIODE_RE.test(bulan)) return res.status(400).json({ error: "Pilih afdeling dan bulan" });
   const r = await queryMany("DELETE FROM tk_bkm WHERE estate = @estate AND afdeling = @afdeling AND to_char(tanggal, 'YYYY-MM') = @bulan RETURNING id", { estate, afdeling, bulan });
