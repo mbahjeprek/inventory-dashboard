@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
+import { BarChart3, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
 import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil, type TkSumber } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
 import { ExportButtons } from "../components/ExportButtons";
 import { ActivityLogButton } from "../components/ActivityLogButton";
 import { Panel, Tip } from "../components/KoperasiDashboard";
-import { chartOf, type SectionReport } from "../lib/printTable";
+import { chartOf, printTable, type ReportSection, type SectionReport } from "../lib/printTable";
 import { readBkm, type TkBkmParse } from "../lib/tkBkmExcel";
 
 // Tenaga Kerja & Areal of one estate of PT WJA / KNS (WJA Lubakan, WJA Tagul, KNS Malapiak, KNS Tagang - never mixed) since
@@ -38,6 +38,8 @@ const kelompokOf = (p: string) => KELOMPOK.find((k) => k.match(p))!.key;
 const C = { orang: "#2a78d6", rata: "#eb6834", hadir: "#2a78d6", mangkir: "#e34948", izin: "#eda100", sakit: "#6250d6", pruning: "#1baf7a", slashing: "#2a78d6" };
 const GRID = "#eef1f5";
 const TICK = { fontSize: 11, fill: "#6b7684" };
+// Width the charts are drawn at for a printout / PDF (A4 landscape).
+const CETAK_W = 1000;
 const input = "text-sm rounded-md border border-[var(--border)] px-2.5 py-1.5 bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border";
 const btnBiru = `${btn} bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50`;
@@ -330,21 +332,94 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const arealRef = useRef<HTMLDivElement>(null);
   const judulAfd = ` ${kebun}`;
 
+  // A printout needs every chart, but only the open tab's are on screen: for a moment all of them are drawn off
+  // screen at the print width without animation, captured, and removed.
+  const [cetak, setCetak] = useState(false);
+  const cetakRef = useRef<Record<string, HTMLDivElement | null>>({});
+  const slotCetak = (k: string) => (el: HTMLDivElement | null) => {
+    cetakRef.current[k] = el;
+  };
+  const siapkanGrafik = async () => {
+    setCetak(true);
+    try {
+      const kunci = ["pekerja", "areal", "kerja", "pokok", ...(hariIni.length ? ["hari"] : [])];
+      const siap = () => kunci.every((k) => cetakRef.current[k]?.querySelector("svg.recharts-surface"));
+      for (let i = 0; i < 60 && !siap(); i++) await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 120));
+      const g = cetakRef.current;
+      return {
+        pekerja: chartOf(g.pekerja, [
+          { label: "Orang di BKM", color: C.orang },
+          { label: "Rata-rata hadir / hari", color: C.rata },
+        ]),
+        hari: chartOf(g.hari, [
+          { label: "Hadir", color: C.hadir },
+          { label: "Mangkir", color: C.mangkir },
+          { label: "Izin", color: C.izin },
+          { label: "Sakit", color: C.sakit },
+        ]),
+        kerja: chartOf(g.kerja, KELOMPOK.map((k) => ({ label: k.key, color: k.color }))),
+        pokok: chartOf(g.pokok, [{ label: "Pokok pruning", color: C.pruning }]),
+        areal: chartOf(g.areal, [
+          { label: "Areal sudah pruning (Ha)", color: C.pruning },
+          { label: "Slashing kumulatif (Ha)", color: C.slashing },
+        ]),
+      };
+    } finally {
+      setCetak(false);
+    }
+  };
+  const judulCetak = `Tenaga Kerja & Areal ${estate}${judulAfd}`;
+  const subCetak = () => [awal ? `Dari BKM sejak ${tglLabel(awal)} sampai ${tglLabel(perHari.at(-1)?.tanggal)}` : ""].filter(Boolean);
+  const hariSection = (chart: ReportSection["chart"]): ReportSection => ({
+    heading: `Kehadiran harian ${bulanH ? bulanLabel(bulanH) : ""}`,
+    chart,
+    note: puncak ? `Tertinggi ${puncak.hadir} orang hadir (${tglLabel(puncak.tanggal)})` : undefined,
+    columns: [],
+    rows: [],
+  });
+
+  // The charts alone, one under another, with the picked month's headline figures on top - for a PDF.
+  const [grafikBusy, setGrafikBusy] = useState(false);
+  const cetakGrafik = async () => {
+    setGrafikBusy(true);
+    try {
+      const g = await siapkanGrafik();
+      const ringkas = terakhir
+        ? [
+            `${bulanLabel(terakhir.bulan)}: ${terakhir.orang} orang di BKM · rata-rata hadir ${n2(Math.round(rataHadir(terakhir) * 10) / 10)} / hari · kehadiran ${pct(terakhir.hk, terakhir.hk + terakhir.mangkir + terakhir.izin + terakhir.sakit)}`,
+            `Areal ${n2(areal.ha)} Ha (${blok.length} blok, ${n0(areal.pokok)} pokok) · sudah pruning ${n2(Math.round((akhirKum?.haPruning ?? 0) * 100) / 100)} Ha (${pct(akhirKum?.haPruning ?? 0, areal.ha)})`,
+          ]
+        : [];
+      printTable({
+        title: `Grafik ${judulCetak}`,
+        subtitle: [...subCetak(), ...ringkas],
+        landscape: true,
+        sections: [
+          { heading: "Pekerja per bulan", chart: g.pekerja, note: "Orang yang ada di BKM dan rata-rata hadir per hari kerja", columns: [], rows: [] },
+          ...(g.hari ? [hariSection(g.hari)] : []),
+          { heading: "HK per pekerjaan", chart: g.kerja, note: "Hari kerja hadir per bulan, menurut pekerjaan di BKM", columns: [], rows: [] },
+          { heading: "Pokok pruning per bulan", chart: g.pokok, note: `Total pokok di Data Blok ${n0(areal.pokok)}`, columns: [], rows: [] },
+          { heading: "Areal dikerjakan (kumulatif)", chart: g.areal, note: `Ha, dari ${n2(areal.ha)} Ha`, columns: [], rows: [] },
+        ],
+      });
+    } finally {
+      setGrafikBusy(false);
+    }
+  };
+
   const buildReport = async (): Promise<SectionReport> => {
+    const g = await siapkanGrafik();
     const right = "right" as const;
     const bulanCols = perBulan.map((b) => ({ label: bulanPendek(b.bulan), align: right }));
     return {
-      title: `Tenaga Kerja & Areal ${estate}${judulAfd}`,
-      subtitle: [awal ? `Dari BKM sejak ${tglLabel(awal)} sampai ${tglLabel(perHari.at(-1)?.tanggal)}` : ""].filter(Boolean),
+      title: judulCetak,
+      subtitle: subCetak(),
       landscape: true,
       sections: [
         {
           heading: "Pekerja per bulan",
-          chart: chartOf(bulanRef.current, [
-            { label: "Orang di BKM", color: C.orang },
-            { label: "Hadir min. 1x", color: C.hadir },
-            { label: "Rata-rata hadir / hari", color: C.rata },
-          ]),
+          chart: g.pekerja,
           columns: [
             { label: "Bulan" },
             { label: "Orang di BKM", align: right },
@@ -361,9 +436,18 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           ],
           rows: perBulan.map((b) => [bulanLabel(b.bulan), b.orang, b.orang_hadir, b.baru, b.berhenti, b.hari, b.hk, b.hari ? Math.round((b.hk / b.hari) * 10) / 10 : "", b.mangkir, b.izin, b.sakit, b.lembur]),
         },
+        ...(g.hari
+          ? [
+              {
+                ...hariSection(g.hari),
+                columns: [{ label: "Tanggal" }, { label: "Orang di BKM", align: right }, { label: "Hadir", align: right }, { label: "Mangkir", align: right }, { label: "Izin", align: right }, { label: "Sakit", align: right }],
+                rows: hariIni.map((h) => [tglLabel(h.tanggal), h.orang, h.hadir, h.mangkir, h.izin, h.sakit]),
+              },
+            ]
+          : []),
         {
           heading: "HK per pekerjaan",
-          chart: chartOf(kerjaRef.current, KELOMPOK.map((k) => ({ label: k.key, color: k.color }))),
+          chart: g.kerja,
           columns: [{ label: "Pekerjaan" }, ...bulanCols],
           rows: matriksKerja.map(([nama, m]) => [nama, ...perBulan.map((b) => m.get(b.bulan) ?? "")]),
         },
@@ -372,12 +456,10 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           columns: [{ label: "Jabatan" }, ...bulanCols],
           rows: matriksJabatan.map(([nama, m]) => [nama, ...perBulan.map((b) => m.get(b.bulan) ?? "")]),
         },
+        { heading: "Pokok pruning per bulan", chart: g.pokok, columns: [], rows: [] },
         {
           heading: `Areal: ${n2(areal.ha)} Ha, ${blok.length} blok, ${n0(areal.pokok)} pokok`,
-          chart: chartOf(arealRef.current, [
-            { label: "Areal sudah pruning (Ha)", color: C.pruning },
-            { label: "Slashing kumulatif (Ha)", color: C.slashing },
-          ]),
+          chart: g.areal,
           columns: [{ label: "Bulan" }, { label: "Pokok pruning", align: right }, { label: "Ha slashing", align: right }, { label: "Pokok pruning kumulatif", align: right }, { label: "Areal sudah pruning (Ha)", align: right }, { label: "% areal", align: right }],
           rows: kumulatif.map((k) => [bulanLabel(k.bulan), k.pokok, Math.round(k.luas * 100) / 100, k.pokokKum, Math.round(k.haPruning * 100) / 100, areal.ha ? Math.round((k.haPruning / areal.ha) * 1000) / 10 : ""]),
         },
@@ -441,8 +523,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   ] as const;
 
   // Charts: one axis each, thin marks with a 2px surface gap between stacked fills, a legend for 2+ series.
-  const chartPekerja = (
-    <div ref={bulanRef} className="h-72">
+  const grafikPekerja = (p = false) => (
+    <div ref={p ? slotCetak("pekerja") : bulanRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={perBulan.map((b) => ({ ...b, rata: Math.round(rataHadir(b) * 10) / 10 }))} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -470,14 +552,14 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Bar dataKey="orang" name="Orang di BKM" fill={C.orang} radius={[4, 4, 0, 0]} maxBarSize={44} />
-          <Line dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+          <Bar isAnimationActive={!p} dataKey="orang" name="Orang di BKM" fill={C.orang} radius={[4, 4, 0, 0]} maxBarSize={44} />
+          <Line isAnimationActive={!p} dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
-  const chartAreal = (
-    <div ref={arealRef} className="h-72">
+  const grafikAreal = (p = false) => (
+    <div ref={p ? slotCetak("areal") : arealRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={kumulatif.map((k) => ({ ...k, haPruning: Math.round(k.haPruning * 100) / 100, luasKum: Math.round(k.luasKum * 100) / 100 }))} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -501,15 +583,94 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Line dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-          <Line dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
 
+  const grafikHari = (p = false) => (
+    <div ref={p ? slotCetak("hari") : hariRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={hariIni} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="tanggal" tickFormatter={(t: string) => String(Number(t.slice(8, 10)))} tick={TICK} interval={0} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
+                  <Tooltip
+                    cursor={{ fill: "rgba(31,107,69,0.06)" }}
+                    content={({ active, payload }) => {
+                      const h = active && (payload?.[0]?.payload as (typeof hariIni)[number]);
+                      if (!h) return null;
+                      return (
+                        <Tip
+                          lines={[
+                            <b key="t">{tglLabel(h.tanggal)}</b>,
+                            <div key="h">
+                              Hadir {h.hadir} dari {h.orang} di BKM
+                            </div>,
+                            <div key="a">
+                              Mangkir {h.mangkir} · izin {h.izin} · sakit {h.sakit}
+                              {h.lain ? ` · lain ${h.lain}` : ""}
+                            </div>,
+                            <div key="k">
+                              Pruning {h.hk_pruning} HK ({n0(h.pokok)} pokok) · slashing {h.hk_rawat} HK ({n2(h.luas)} Ha)
+                            </div>,
+                          ]}
+                        />
+                      );
+                    }}
+                  />
+                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+                  <Bar isAnimationActive={!p} dataKey="hadir" name="Hadir" stackId="a" fill={C.hadir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar isAnimationActive={!p} dataKey="mangkir" name="Mangkir" stackId="a" fill={C.mangkir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar isAnimationActive={!p} dataKey="izin" name="Izin" stackId="a" fill={C.izin} stroke="#fff" strokeWidth={1} maxBarSize={36} />
+                  <Bar isAnimationActive={!p} dataKey="sakit" name="Sakit" stackId="a" fill={C.sakit} stroke="#fff" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={36} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+  );
+  const grafikKerja = (p = false) => (
+    <div ref={p ? slotCetak("kerja") : kerjaRef} className="h-80" style={p ? { width: CETAK_W } : undefined}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={kerjaBulan} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                  <CartesianGrid stroke={GRID} vertical={false} />
+                  <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
+                  <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
+                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
+                  {KELOMPOK.map((k, i) => (
+                    <Bar isAnimationActive={!p} key={k.key} dataKey={k.key} stackId="k" fill={k.color} stroke="#fff" strokeWidth={1} maxBarSize={56} radius={i === KELOMPOK.length - 1 ? [4, 4, 0, 0] : undefined} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+  );
+  const grafikPokok = (p = false) => (
+    <div ref={p ? slotCetak("pokok") : pokokRef} className="h-64" style={p ? { width: CETAK_W } : undefined}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={kumulatif} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+                      <CartesianGrid stroke={GRID} vertical={false} />
+                      <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                      <YAxis tick={TICK} width={52} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
+                      <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} pokok`} labelFormatter={(l) => bulanLabel(String(l))} />
+                      <Bar isAnimationActive={!p} dataKey="pokok" name="Pokok pruning" fill={C.pruning} radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+  );
+
   return (
     <div className="space-y-4">
+      {cetak && (
+        <div aria-hidden style={{ position: "fixed", left: -20000, top: 0, width: CETAK_W, pointerEvents: "none" }}>
+          {grafikPekerja(true)}
+          {hariIni.length > 0 && grafikHari(true)}
+          {grafikKerja(true)}
+          {grafikPokok(true)}
+          {grafikAreal(true)}
+        </div>
+      )}
       {/* ---- Header band ---- */}
       <div className="rounded-xl overflow-hidden shadow-sm" style={{ background: "linear-gradient(120deg, #17573a 0%, #1f6b45 55%, #2b8457 100%)" }}>
         <div className="px-5 pt-4 pb-3 text-white flex flex-wrap items-start justify-between gap-3">
@@ -560,6 +721,16 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                   <FileUp size={15} /> Upload BKM
                 </button>
               </>
+            )}
+            {ada && (
+              <button
+                onClick={cetakGrafik}
+                disabled={grafikBusy}
+                title="Semua grafik dalam satu cetakan - pilih 'Simpan sebagai PDF' di jendela cetak"
+                className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[#f5c542] text-[#1f3d12] font-semibold hover:bg-[#f8d25c] shadow disabled:opacity-60"
+              >
+                <BarChart3 size={15} /> {grafikBusy ? "Menyiapkan..." : "PDF Grafik"}
+              </button>
             )}
             {ada && <ExportButtons total={perBulan.length} buildReport={buildReport} fileName={`tenaga-kerja-areal-${estate.toLowerCase()}-${kebun.toLowerCase()}`} />}
             <ActivityLogButton module="TK" estate={estate} />
@@ -715,10 +886,10 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       {tab === "ringkasan" && ada && (
         <div className="grid gap-3 xl:grid-cols-2">
           <Panel title="Pekerja per bulan" note="Orang yang ada di BKM dan rata-rata hadir per hari kerja">
-            {chartPekerja}
+            {grafikPekerja()}
           </Panel>
           <Panel title="Areal dikerjakan (kumulatif)" note={`Areal yang sudah pernah di-pruning dan total slashing sejak awal, dari ${n2(areal.ha)} Ha`}>
-            {chartAreal}
+            {grafikAreal()}
           </Panel>
         </div>
       )}
@@ -727,44 +898,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       {tab === "kehadiran" && ada && (
         <>
           <Panel title={`Kehadiran harian ${bulanH ? bulanLabel(bulanH) : ""}`} note={puncak ? `Tertinggi ${puncak.hadir} orang hadir (${tglLabel(puncak.tanggal)}) · ganti bulan di atas` : undefined}>
-            <div ref={hariRef} className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={hariIni} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
-                  <CartesianGrid stroke={GRID} vertical={false} />
-                  <XAxis dataKey="tanggal" tickFormatter={(t: string) => String(Number(t.slice(8, 10)))} tick={TICK} interval={0} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    cursor={{ fill: "rgba(31,107,69,0.06)" }}
-                    content={({ active, payload }) => {
-                      const h = active && (payload?.[0]?.payload as (typeof hariIni)[number]);
-                      if (!h) return null;
-                      return (
-                        <Tip
-                          lines={[
-                            <b key="t">{tglLabel(h.tanggal)}</b>,
-                            <div key="h">
-                              Hadir {h.hadir} dari {h.orang} di BKM
-                            </div>,
-                            <div key="a">
-                              Mangkir {h.mangkir} · izin {h.izin} · sakit {h.sakit}
-                              {h.lain ? ` · lain ${h.lain}` : ""}
-                            </div>,
-                            <div key="k">
-                              Pruning {h.hk_pruning} HK ({n0(h.pokok)} pokok) · slashing {h.hk_rawat} HK ({n2(h.luas)} Ha)
-                            </div>,
-                          ]}
-                        />
-                      );
-                    }}
-                  />
-                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-                  <Bar dataKey="hadir" name="Hadir" stackId="a" fill={C.hadir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
-                  <Bar dataKey="mangkir" name="Mangkir" stackId="a" fill={C.mangkir} stroke="#fff" strokeWidth={1} maxBarSize={36} />
-                  <Bar dataKey="izin" name="Izin" stackId="a" fill={C.izin} stroke="#fff" strokeWidth={1} maxBarSize={36} />
-                  <Bar dataKey="sakit" name="Sakit" stackId="a" fill={C.sakit} stroke="#fff" strokeWidth={1} radius={[4, 4, 0, 0]} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {grafikHari()}
           </Panel>
           <Panel title="Rekap per bulan">
             <Tabel
@@ -823,20 +957,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       {tab === "pekerjaan" && ada && (
         <>
           <Panel title="HK per pekerjaan" note="Hari kerja hadir per bulan, menurut pekerjaan di BKM">
-            <div ref={kerjaRef} className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={kerjaBulan} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
-                  <CartesianGrid stroke={GRID} vertical={false} />
-                  <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
-                  <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
-                  <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
-                  <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-                  {KELOMPOK.map((k, i) => (
-                    <Bar key={k.key} dataKey={k.key} stackId="k" fill={k.color} stroke="#fff" strokeWidth={1} maxBarSize={56} radius={i === KELOMPOK.length - 1 ? [4, 4, 0, 0] : undefined} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            {grafikKerja()}
           </Panel>
           <Panel title="HK per pekerjaan per bulan">
             <Tabel head={["Pekerjaan", ...perBulan.map((b) => bulanPendek(b.bulan))]} kanan={perBulan.map((_, i) => i + 1)}>
@@ -864,20 +985,10 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           {ada && (
             <div className="grid gap-3 xl:grid-cols-2">
               <Panel title="Pokok pruning per bulan" note={`Jumlah pokok yang di-pruning; total pokok di Data Blok ${n0(areal.pokok)}`}>
-                <div ref={pokokRef} className="h-64">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={kumulatif} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
-                      <CartesianGrid stroke={GRID} vertical={false} />
-                      <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
-                      <YAxis tick={TICK} width={52} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
-                      <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} pokok`} labelFormatter={(l) => bulanLabel(String(l))} />
-                      <Bar dataKey="pokok" name="Pokok pruning" fill={C.pruning} radius={[4, 4, 0, 0]} maxBarSize={44} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
+                {grafikPokok()}
               </Panel>
               <Panel title="Areal dikerjakan (kumulatif)" note={`Ha, dari ${n2(areal.ha)} Ha`}>
-                {chartAreal}
+                {grafikAreal()}
               </Panel>
             </div>
           )}
