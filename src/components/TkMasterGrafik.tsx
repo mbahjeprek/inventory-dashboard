@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, CalendarCheck, LandPlot, Monitor, Scissors, Sprout, Users } from "lucide-react";
 import { api, type TkData } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -8,7 +8,7 @@ import { Panel, Tip } from "./KoperasiDashboard";
 import { StatCard } from "./StatCard";
 import { cetakTampilan } from "../lib/cetakTampilan";
 import { chartOf, printTable, type ChartImage, type ReportSection } from "../lib/printTable";
-import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, n0, n2, pct, TICK, tglLabel, WARNA_KEBUN } from "../lib/tkGrafik";
+import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, mulaiData, n0, n2, pct, tanpaNol, TICK, tglLabel, WARNA_KEBUN } from "../lib/tkGrafik";
 
 // The Dashboard's master charts of Tenaga Kerja & Areal: every estate the account may open (WJA Lubakan, WJA Tagul,
 // KNS Malapiak, KNS Tagang) together or one of them, every month since the start or one month, all charts on one
@@ -76,11 +76,13 @@ export function TkMasterGrafik() {
     const rata = xs.reduce((a, b) => a + (b.hari ? b.hk / b.hari : 0), 0);
     return { bulan: bln, orang: sum((b) => b.orang), hk: sum((b) => b.hk), mangkir: sum((b) => b.mangkir), izin: sum((b) => b.izin), sakit: sum((b) => b.sakit), rata: Math.round(rata * 10) / 10 };
   });
-  const kerjaBulan = bulanSampai.map((bln) => {
+  const kerjaBulan0 = bulanSampai.map((bln) => {
     const row: Record<string, number | string> = { bulan: bln, ...Object.fromEntries(KELOMPOK.map((k) => [k.key, 0])) };
     for (const { d } of sets) for (const r of d.perBulanKerja.filter((x) => x.bulan === bln)) row[kelompokOf(r.pekerjaan)] = (row[kelompokOf(r.pekerjaan)] as number) + r.hk;
     return row;
   });
+  const kerjaAda = KELOMPOK.filter((g) => kerjaBulan0.some((r) => Number(r[g.key]) > 0));
+  const kerjaBulan = mulaiData(kerjaBulan0, kerjaAda.map((g) => g.key));
   const arealHa = sets.reduce((a, { d }) => a + d.blok.reduce((s, b) => s + (b.ha ?? 0), 0), 0);
   const kumulatif = useMemo(() => {
     const per = sets.map(({ d }) => kumulatifOf(d, semuaBulan));
@@ -126,6 +128,11 @@ export function TkMasterGrafik() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sets, bulan]);
   const kelompokAda = KELOMPOK.filter((g) => harian.some((h) => Number(h[g.key]) > 0));
+  // The charts: days somebody worked (a Sunday / holiday is no point), each chart from its first day / month with data.
+  const hariKerja = harian.filter((h) => h.hadir > 0);
+  const dataKebun = mulaiData(hariKerja, kebuns.map((k) => `e:${k.key}`));
+  const dataOrang = mulaiData(hariKerja, kelompokAda.map((g) => g.key));
+  const dataMetrik = (key: string) => tanpaNol(mulaiData(hariKerja, [key]), key);
   const METRIK = [
     { key: "pokok", label: "Jumlah pokok pruning", satuan: "pokok", color: KELOMPOK[0].color, dec: 0 },
     { key: "haPruning", label: "Luas pruning", satuan: "Ha", color: KELOMPOK[0].color, dec: 2 },
@@ -199,7 +206,7 @@ export function TkMasterGrafik() {
           bagian(
             `${m.label} per hari (${m.satuan}) · ${judulRentang}`,
             g(`m_${m.key}`, [{ label: `${m.label} (${m.satuan})`, color: m.color }]),
-            `Cara baca: satu batang = hasil satu hari. Hari tanpa batang = tidak ada pekerjaan ini (mis. Minggu / libur). ${totalMetrik(m).teks}.`
+            `Cara baca: satu titik = hasil satu hari; hanya hari yang ada pekerjaan ini yang digambar. ${totalMetrik(m).teks}.`
           )
         ),
         bagian(
@@ -208,12 +215,12 @@ export function TkMasterGrafik() {
             { label: "Orang di BKM", color: C.orang },
             { label: "Rata-rata hadir / hari", color: C.rata },
           ]),
-          "Cara baca: batang = jumlah orang di BKM bulan itu; garis = rata-rata orang yang hadir per hari kerja."
+          "Cara baca: garis biru = jumlah orang di BKM bulan itu; garis oranye = rata-rata orang yang hadir per hari kerja."
         ),
         bagian(
           `HK per pekerjaan per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`,
-          g("kerja", KELOMPOK.map((k) => ({ label: k.key, color: k.color }))),
-          "Cara baca: tinggi batang = total HK bulan itu; warna di dalam batang = pembagian menurut jenis pekerjaan."
+          g("kerja", kerjaAda.map((k) => ({ label: k.key, color: k.color }))),
+          "Cara baca: satu garis = satu jenis pekerjaan. Tinggi garis = jumlah HK (hari kerja hadir) pekerjaan itu dalam sebulan."
         ),
         bagian(
           `Areal dikerjakan (kumulatif)${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`,
@@ -319,14 +326,14 @@ export function TkMasterGrafik() {
         <Panel title={`Pekerja hadir per hari per estate · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, satu garis per estate">
           <div ref={slot("kebun")} className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={harian} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+              <LineChart data={dataKebun} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
                 <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v, name) => [`${Number(v)} orang`, String(name)]} labelFormatter={(l) => tglLabel(String(l))} />
                 {legend}
                 {dipilih.map((k) => (
-                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={`e:${k.key}`} name={k.key} stroke={k.warna} strokeWidth={2} dot={dot(k.warna, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={`e:${k.key}`} name={k.key} stroke={k.warna} strokeWidth={2} connectNulls dot={dot(k.warna, dataKebun.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -336,7 +343,7 @@ export function TkMasterGrafik() {
       <Panel title={`Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, dikelompokkan menurut pekerjaannya hari itu">
         <div ref={slot("orang")} className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={harian} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+            <LineChart data={dataOrang} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
               <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
@@ -361,7 +368,7 @@ export function TkMasterGrafik() {
               />
               {legend}
               {kelompokAda.map((g) => (
-                <Line key={g.key} isAnimationActive={false} type="linear" dataKey={g.key} name={g.key} stroke={g.color} strokeWidth={2} dot={dot(g.color, harian.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                <Line key={g.key} isAnimationActive={false} type="linear" dataKey={g.key} name={g.key} stroke={g.color} strokeWidth={2} connectNulls dot={dot(g.color, dataOrang.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
               ))}
             </LineChart>
           </ResponsiveContainer>
@@ -372,17 +379,26 @@ export function TkMasterGrafik() {
           <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
             <div ref={slot(`m_${m.key}`)} className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={harian} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
+                <LineChart data={dataMetrik(m.key)} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
                   <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: m.dec })} />
                   <Tooltip
-                    cursor={{ fill: "rgba(31,107,69,0.06)" }}
                     formatter={(v) => [`${Number(v).toLocaleString("id-ID", { maximumFractionDigits: m.dec })} ${m.satuan}`, m.label]}
                     labelFormatter={(l) => tglLabel(String(l))}
                   />
-                  <Bar isAnimationActive={false} dataKey={m.key} name={m.label} fill={m.color} radius={[3, 3, 0, 0]} maxBarSize={22} />
-                </BarChart>
+                  <Line
+                    isAnimationActive={false}
+                    type="linear"
+                    dataKey={m.key}
+                    name={m.label}
+                    stroke={m.color}
+                    strokeWidth={2}
+                    connectNulls
+                    dot={dot(m.color, dataMetrik(m.key).length)}
+                    activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
+                  />
+                </LineChart>
               </ResponsiveContainer>
             </div>
           </Panel>
@@ -394,31 +410,31 @@ export function TkMasterGrafik() {
         <Panel title={`Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Orang di BKM dan rata-rata hadir per hari kerja">
           <div ref={slot("bulan")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={perBulan} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+              <LineChart data={mulaiData(perBulan, ["orang", "rata"])} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
                 <YAxis allowDecimals={false} tick={TICK} width={40} axisLine={false} tickLine={false} />
                 <Tooltip labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
-                <Bar isAnimationActive={false} dataKey="orang" name="Orang di BKM" fill={C.orang} radius={[4, 4, 0, 0]} maxBarSize={44} />
-                <Line isAnimationActive={false} dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
-              </ComposedChart>
+                <Line isAnimationActive={false} type="linear" dataKey="orang" name="Orang di BKM" stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
+                <Line isAnimationActive={false} type="linear" dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </Panel>
         <Panel title={`HK per pekerjaan per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Hari kerja hadir menurut pekerjaan di BKM">
           <div ref={slot("kerja")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={kerjaBulan} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
+              <LineChart data={kerjaBulan} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+                <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
                 <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
                 <Tooltip formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
-                {KELOMPOK.map((k, i) => (
-                  <Bar key={k.key} isAnimationActive={false} dataKey={k.key} stackId="k" fill={k.color} stroke="#fff" strokeWidth={1} maxBarSize={56} radius={i === KELOMPOK.length - 1 ? [4, 4, 0, 0] : undefined} />
+                {kerjaAda.map((k) => (
+                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={k.key} name={k.key} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
-              </BarChart>
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </Panel>
@@ -426,14 +442,14 @@ export function TkMasterGrafik() {
       <Panel title={`Areal dikerjakan (kumulatif)${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note={`Areal yang sudah pernah di-pruning dan total slashing sejak awal, dari ${n2(Math.round(arealHa * 100) / 100)} Ha`}>
         <div ref={slot("areal")} className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={kumulatif} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+            <LineChart data={mulaiData(kumulatif, ["haPruning", "luasKum"])} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
-              <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
+              <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
               <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
               <Tooltip formatter={(v, name) => [`${n2(Number(v))} Ha`, String(name)]} labelFormatter={(l) => `s/d ${bulanLabel(String(l))}`} />
               {legend}
-              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

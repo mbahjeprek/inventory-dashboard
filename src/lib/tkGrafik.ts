@@ -25,3 +25,21 @@ export const C = { orang: "#2a78d6", rata: "#eb6834", hadir: "#2a78d6", mangkir:
 export const WARNA_KEBUN = ["#2a78d6", "#1baf7a", "#eb6834", "#6250d6"];
 export const GRID = "#eef1f5";
 export const TICK = { fontSize: 11, fill: "#6b7684" };
+
+// A chart starts where its data starts: the rows before the first one with a value above 0 in any of `keys` are
+// left out, and each key's own zeros before its first value become null (its line begins at its first value).
+export function mulaiData<T extends object>(rows: T[], keys: string[]): T[] {
+  const v = (r: T, k: string) => Number((r as Record<string, unknown>)[k] ?? 0);
+  const i = rows.findIndex((r) => keys.some((k) => v(r, k) > 0));
+  if (i < 0) return [];
+  const out = rows.slice(i).map((r) => ({ ...r })) as T[];
+  for (const k of keys)
+    for (const r of out) {
+      if (v(r, k) > 0) break;
+      (r as Record<string, unknown>)[k] = null;
+    }
+  return out;
+}
+// A daily result as a line: a day without that work (0) is no point; the line joins the days that have one.
+export const tanpaNol = <T extends object>(rows: T[], key: string): T[] =>
+  rows.map((r) => (Number((r as Record<string, unknown>)[key] ?? 0) > 0 ? r : ({ ...r, [key]: null } as T)));
