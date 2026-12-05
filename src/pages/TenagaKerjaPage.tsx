@@ -346,7 +346,6 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const hariRef = useRef<HTMLDivElement>(null);
   const kerjaRef = useRef<HTMLDivElement>(null);
   const arealRef = useRef<HTMLDivElement>(null);
-  const judulAfd = ` ${kebun}`;
 
   // A printout needs every chart, but only the open tab's are on screen: for a moment all of them are drawn off
   // screen at the print width without animation, captured, and removed.
@@ -387,7 +386,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       setCetak(false);
     }
   };
-  const judulCetak = `Tenaga Kerja & Areal ${estate}${judulAfd}`;
+  const judulCetak = `Tenaga Kerja & Areal PT ${estate} Estate ${kebun}`;
   const subCetak = () => [awal ? `Dari BKM sejak ${tglLabel(awal)} sampai ${tglLabel(perHari.at(-1)?.tanggal)}` : ""].filter(Boolean);
   const harianSections = (g: Awaited<ReturnType<typeof siapkanGrafik>>): ReportSection[] =>
     harian.length

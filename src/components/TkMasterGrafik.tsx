@@ -252,6 +252,10 @@ export function TkMasterGrafik() {
   const blnAkhir = perBulan.at(-1);
   const hkRentang = bulan ? (blnAkhir?.hk ?? 0) : perBulan.reduce((a, b) => a + b.hk, 0);
   const kumAkhir = kumulatif.at(-1);
+  // "PT WJA Estate Lubakan"; several: "PT WJA Estate Lubakan & Tagul · PT KNS Estate Tagang".
+  const judulPt = [...new Set(dipilih.map((k) => k.pt))]
+    .map((pt) => `PT ${pt} Estate ${dipilih.filter((k) => k.pt === pt).map((k) => k.kebun).join(" & ")}`)
+    .join(" · ");
   const judulKebun = pilihKebun === SEMUA ? (kebuns.length > 1 ? `Semua estate (${dipilih.map((k) => k.key).join(", ")})` : (kebuns[0]?.key ?? "")) : pilihKebun;
   const judulRentang = bulan ? bulanLabel(bulan) : semuaBulan.length ? `${bulanLabel(semuaBulan[0])} - ${bulanLabel(semuaBulan.at(-1)!)} (sejak awal)` : "";
 
@@ -281,9 +285,9 @@ export function TkMasterGrafik() {
     <div ref={halaman} className="space-y-4">
       {/* On paper only: what this is */}
       <div className="hidden print:block">
-        <div className="text-xl font-bold text-[#1f3d12]">Grafik Tenaga Kerja &amp; Areal</div>
+        <div className="text-xl font-bold text-[#1f3d12]">Grafik Tenaga Kerja &amp; Areal {judulPt}</div>
         <div className="text-xs text-[#5b6b7c]">
-          Estate: {judulKebun} · Periode: {judulRentang} · Dicetak {new Date().toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+          Periode: {judulRentang} · Dicetak {new Date().toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
         </div>
       </div>
       {/* Pickers + PDF */}
