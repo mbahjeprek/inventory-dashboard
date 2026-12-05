@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Pool, type PoolClient } from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -9,10 +10,19 @@ if (!connectionString) {
 // Supabase needs SSL; a Postgres on the same machine (the VPS, see deploy/PINDAH-VPS.md) doesn't
 // speak it: DATABASE_SSL=false, or a localhost URL, turns it off.
 const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(connectionString);
+// On Vercel every function instance has its own pool, and the Supabase pooler allows 200 clients in all: with 10 per
+// instance a busy moment (many instances at once) used them all up and nobody could log in (EMAXCONN). So there a pool
+// holds at most a few connections and lets idle ones go after a few seconds; attachDatabasePool (below) closes them
+// before an instance is suspended. Queries beyond `max` wait for a free connection.
+const diVercel = !!process.env.VERCEL;
 export const pool = new Pool({
   connectionString,
   ssl: process.env.DATABASE_SSL === "false" || local ? false : { rejectUnauthorized: false },
+  max: diVercel ? 4 : 10,
+  idleTimeoutMillis: diVercel ? 5_000 : 10_000,
+  connectionTimeoutMillis: 15_000,
 });
+if (diVercel) attachDatabasePool(pool);
 // Supabase closes connections that sit idle; the pool then emits "error" for that idle client and,
 // with no listener, Node kills the whole process. The pool drops the client and opens a new one on
 // the next query, so logging is enough.
