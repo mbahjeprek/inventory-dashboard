@@ -2,7 +2,7 @@
 // (sidebar, other parts of the page) is left out, and `el` is first laid out at the paper's width for a moment so the
 // charts (recharts ResponsiveContainer) redraw to fit before the print dialog opens. Buttons marked print:hidden stay
 // off the paper. See index.css (html.cetak-tampilan).
-export async function cetakTampilan(el: HTMLElement | null, lebar = 1060) {
+export async function cetakTampilan(el: HTMLElement | null, lebar = 1040) {
   if (!el) return;
   const sembunyi: Element[] = [];
   for (let n: HTMLElement | null = el; n && n !== document.body; n = n.parentElement)

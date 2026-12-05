@@ -174,4 +174,7 @@ body {
   html.cetak-tampilan [data-cetak] .sticky {
     position: static !important;
   }
+  html.cetak-tampilan [data-cetak] .cetak-halaman-baru {
+    break-before: page;
+  }
 }
