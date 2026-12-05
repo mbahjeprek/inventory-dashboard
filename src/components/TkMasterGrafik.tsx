@@ -345,7 +345,7 @@ export function TkMasterGrafik() {
       </div>
 
       {/* Harian / mingguan / bulanan, together (one page on paper) */}
-      <section className="cetak-halaman-baru bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+      <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
         <div>
           <h3 className="text-base font-bold text-[var(--text-primary)]">Harian · Mingguan · Bulanan</h3>
           <p className="text-[11px] text-[var(--text-muted)]">
@@ -367,9 +367,7 @@ export function TkMasterGrafik() {
             </div>
           </div>
         ))}
-      </section>
-
-      <div className="cetak-halaman-baru" />
+      </div>
       {/* Monthly, from the start */}
       <div className="grid gap-3 xl:grid-cols-2 cetak-kolom-2">
         <Panel title={`Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Orang di BKM dan rata-rata hadir per hari kerja">
