@@ -1,9 +1,9 @@
 // The value written at a point of a Tenaga Kerja line chart, so a printout can be read without hovering. A short series
-// (months, weeks: up to 16 points, or `rows` null) gets every point labelled; a long one (days) only its highest and
+// (months, weeks: up to `batas` points, 16 by default, or `rows` null) gets every point labelled; a long one (days) only its highest and
 // its last point, so the numbers don't pile up. Dark ink with a white halo, above the point.
-export function labelNilai(rows: object[] | null, key: string, dec = 0) {
+export function labelNilai(rows: object[] | null, key: string, dec = 0, batas = 16) {
   const vals = rows ? rows.map((r) => (r as Record<string, unknown>)[key]) : [];
-  const semua = !rows || rows.length <= 16;
+  const semua = !rows || rows.length <= batas;
   let iMax = -1;
   let iAkhir = -1;
   vals.forEach((v, i) => {

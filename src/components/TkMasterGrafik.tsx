@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, CalendarCheck, LandPlot, Map as MapIcon, Scissors, Sprout, UserCheck, Users } from "lucide-react";
+import { BarChart3, CalendarCheck, Maximize2, X, LandPlot, Map as MapIcon, Scissors, Sprout, UserCheck, Users } from "lucide-react";
 import { api, type TkData } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { pageAllowed, TK_KEBUN } from "../lib/access";
@@ -192,13 +192,30 @@ export function TkMasterGrafik() {
     { key: "haPruning", label: "Luas pruning", satuan: "Ha", color: C.pruning, dec: 2 },
     { key: "luas", label: "Luas slashing / perawatan", satuan: "Ha", color: KELOMPOK[1].color, dec: 2 },
   ];
-  const mini = (judul: string, rows: Periode[], sumbu: (v: string) => string, tip: (p: Periode) => string, seri: { key: string; label: string; color: string }[], satuan: string, dec: number) => {
+  // A small chart, clicked, opens big in a pop-up with every value in a table (zoom).
+  type Seri = { key: string; label: string; color: string };
+  type Zoom = { judul: string; ket: string; data: Periode[]; sumbu: (v: string) => string; tip: (p: Periode) => string; seri: Seri[]; satuan: string; dec: number };
+  const [zoom, setZoom] = useState<Zoom | null>(null);
+  useEffect(() => {
+    if (!zoom) return;
+    const tutup = (e: KeyboardEvent) => e.key === "Escape" && setZoom(null);
+    window.addEventListener("keydown", tutup);
+    return () => window.removeEventListener("keydown", tutup);
+  }, [zoom]);
+  const mini = (judul: string, rows: Periode[], sumbu: (v: string) => string, tip: (p: Periode) => string, seri: Seri[], satuan: string, dec: number, ket = "") => {
     const keys = seri.map((x) => x.key);
     const data = tanpaNolSemua(mulaiData(rows, keys), keys);
     const f = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: dec });
     return (
-      <div className="min-w-0">
-        <div className="text-xs font-semibold text-[var(--text-primary)] mb-1">{judul}</div>
+      <div
+        className={`min-w-0 rounded-lg p-1.5 -m-1.5 transition ${data.length ? "cursor-pointer hover:bg-[#f3f8f5] hover:ring-1 hover:ring-[#1f6b45]/30" : ""}`}
+        onClick={() => data.length && setZoom({ judul, ket, data, sumbu, tip, seri, satuan, dec })}
+        title={data.length ? "Klik untuk memperbesar dan melihat detail nilainya" : undefined}
+      >
+        <div className="flex items-center gap-1 text-xs font-semibold text-[var(--text-primary)] mb-1">
+          <span className="flex-1 min-w-0">{judul}</span>
+          {data.length > 0 && <Maximize2 size={12} className="shrink-0 text-[var(--text-muted)] print:hidden" />}
+        </div>
         {seri.length > 1 && (
           <div className="flex flex-wrap gap-x-2 gap-y-0.5 mb-1">
             {seri.map((x) => (
@@ -212,10 +229,10 @@ export function TkMasterGrafik() {
         <div className="h-36">
           {data.length ? (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 16, right: 10, left: -14, bottom: 0 }}>
+              <LineChart data={data} margin={{ top: 16, right: 6, left: -4, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
-                <XAxis dataKey="periode" tickFormatter={sumbu} tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={6} />
-                <YAxis tick={{ ...TICK, fontSize: 10 }} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => f(v)} />
+                <XAxis dataKey="periode" tickFormatter={sumbu} tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={6} padding={{ left: 16, right: 16 }} />
+                <YAxis tick={{ ...TICK, fontSize: 10 }} width={54} axisLine={false} tickLine={false} tickFormatter={(v: number) => f(v)} />
                 <Tooltip
                   content={({ active, payload }) => {
                     const p = active && (payload?.[0]?.payload as Periode);
@@ -361,9 +378,9 @@ export function TkMasterGrafik() {
               <span className="text-[11px] text-[var(--text-muted)]">{b.ket}</span>
             </div>
             <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 cetak-kolom-4">
-              {mini(b.orang, b.data, b.sumbu, b.tip, kelompokAda.map((g) => ({ key: g.key, label: g.key, color: g.color })), b.judul === "Harian" ? "orang" : "HK", 0)}
+              {mini(b.orang, b.data, b.sumbu, b.tip, kelompokAda.map((g) => ({ key: g.key, label: g.key, color: g.color })), b.judul === "Harian" ? "orang" : "HK", 0, `${b.judul} · ${b.ket}`)}
               {HASIL.map((h) => (
-                <div key={h.key}>{mini(`${h.label} (${h.satuan})`, b.data, b.sumbu, b.tip, [{ key: h.key, label: h.label, color: h.color }], h.satuan, h.dec)}</div>
+                <div key={h.key}>{mini(`${h.label} (${h.satuan})`, b.data, b.sumbu, b.tip, [{ key: h.key, label: h.label, color: h.color }], h.satuan, h.dec, `${b.judul} · ${b.ket}`)}</div>
               ))}
             </div>
           </div>
@@ -503,6 +520,124 @@ export function TkMasterGrafik() {
         ))}
       </div>
 
+      {zoom && (
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-3 sm:p-6 print:hidden" onClick={() => setZoom(null)}>
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 z-10 bg-white border-b border-[var(--border)] px-5 py-3 flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="text-lg font-bold text-[var(--text-primary)]">{zoom.judul}</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {judulPt} · {zoom.ket}
+                </div>
+              </div>
+              <button onClick={() => setZoom(null)} className="p-1.5 rounded-md hover:bg-[#f1f5f9] text-[var(--text-secondary)]" title="Tutup (Esc)">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              {zoom.seri.length > 1 && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {zoom.seri.map((x) => (
+                    <span key={x.key} className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)]">
+                      <span className="w-4 h-[3px] rounded" style={{ background: x.color }} />
+                      {x.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="h-[380px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={zoom.data} margin={{ top: 24, right: 24, left: 4, bottom: 0 }}>
+                    <CartesianGrid stroke={GRID} vertical={false} />
+                    <XAxis dataKey="periode" tickFormatter={zoom.sumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} padding={{ left: 20, right: 20 }} />
+                    <YAxis tick={TICK} width={60} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: zoom.dec })} />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        const p = active && (payload?.[0]?.payload as Periode);
+                        if (!p) return null;
+                        return (
+                          <Tip
+                            lines={[
+                              <b key="t">{zoom.tip(p)}</b>,
+                              ...zoom.seri
+                                .filter((x) => p[x.key] !== null)
+                                .map((x) => (
+                                  <div key={x.key}>
+                                    {x.label}: <b>{Number(p[x.key]).toLocaleString("id-ID", { maximumFractionDigits: zoom.dec })}</b> {zoom.satuan}
+                                  </div>
+                                )),
+                            ]}
+                          />
+                        );
+                      }}
+                    />
+                    {zoom.seri.map((x) => (
+                      <Line
+                        key={x.key}
+                        isAnimationActive={false}
+                        type="linear"
+                        dataKey={x.key}
+                        name={x.label}
+                        label={labelNilai(zoom.data, x.key, zoom.dec, zoom.seri.length > 1 ? 16 : 40)}
+                        stroke={x.color}
+                        strokeWidth={2.5}
+                        connectNulls
+                        dot={{ r: 3.5, fill: x.color, stroke: "#fff", strokeWidth: 1.5 }}
+                        activeDot={{ r: 6, stroke: "#fff", strokeWidth: 2 }}
+                      />
+                    ))}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              {/* Every value */}
+              <div className="overflow-x-auto border border-[var(--border)] rounded-lg">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#f6f8fb] text-xs text-[var(--text-secondary)]">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold">Periode</th>
+                      {zoom.seri.map((x) => (
+                        <th key={x.key} className="px-3 py-2 text-right font-semibold whitespace-nowrap">
+                          <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: x.color }} />
+                          {x.label} ({zoom.satuan})
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {zoom.data.map((p) => (
+                      <tr key={p.periode} className="border-t border-[var(--border)]">
+                        <td className="px-3 py-1.5 whitespace-nowrap">{zoom.tip(p)}</td>
+                        {zoom.seri.map((x) => (
+                          <td key={x.key} className="px-3 py-1.5 text-right">
+                            {p[x.key] === null || p[x.key] === undefined ? "-" : Number(p[x.key]).toLocaleString("id-ID", { maximumFractionDigits: zoom.dec })}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="tabular-nums bg-[#fff8e1] font-semibold">
+                    {(["Total", "Rata-rata"] as const).map((jenis) => (
+                      <tr key={jenis} className="border-t border-[var(--border)]">
+                        <td className="px-3 py-1.5">{jenis === "Total" ? "Total" : "Rata-rata per periode yang ada datanya"}</td>
+                        {zoom.seri.map((x) => {
+                          const v = zoom.data.map((p) => p[x.key]).filter((n) => n !== null && n !== undefined).map(Number);
+                          const tot = v.reduce((a, n) => a + n, 0);
+                          const nilai = jenis === "Total" ? tot : v.length ? tot / v.length : 0;
+                          return (
+                            <td key={x.key} className="px-3 py-1.5 text-right">
+                              {nilai.toLocaleString("id-ID", { maximumFractionDigits: jenis === "Total" ? zoom.dec : Math.max(1, zoom.dec) })}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
