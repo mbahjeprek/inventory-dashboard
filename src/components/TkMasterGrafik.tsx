@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { pageAllowed, TK_KEBUN } from "../lib/access";
 import { Panel, Tip } from "./KoperasiDashboard";
 import { StatCard } from "./StatCard";
+import { labelNilai } from "./TkLabel";
 import { cetakTampilan } from "../lib/cetakTampilan";
 import { bulanLabel, bulanPendek, C, GRID, KELOMPOK, kelompokOf, mulaiData, n0, n2, pct, tanpaNol, TICK, tglLabel, WARNA_KEBUN } from "../lib/tkGrafik";
 
@@ -211,7 +212,7 @@ export function TkMasterGrafik() {
         <div className="h-36">
           {data.length ? (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 6, right: 8, left: -14, bottom: 0 }}>
+              <LineChart data={data} margin={{ top: 16, right: 10, left: -14, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="periode" tickFormatter={sumbu} tick={{ ...TICK, fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={6} />
                 <YAxis tick={{ ...TICK, fontSize: 10 }} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => f(v)} />
@@ -236,7 +237,7 @@ export function TkMasterGrafik() {
                   }}
                 />
                 {seri.map((x) => (
-                  <Line key={x.key} isAnimationActive={false} type="linear" dataKey={x.key} name={x.label} stroke={x.color} strokeWidth={2} connectNulls dot={data.length <= 31 ? { r: 2.5, fill: x.color, stroke: "#fff", strokeWidth: 1 } : false} />
+                  <Line key={x.key} label={labelNilai(data, x.key, dec)} isAnimationActive={false} type="linear" dataKey={x.key} name={x.label} stroke={x.color} strokeWidth={2} connectNulls dot={data.length <= 31 ? { r: 2.5, fill: x.color, stroke: "#fff", strokeWidth: 1 } : false} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -373,14 +374,14 @@ export function TkMasterGrafik() {
         <Panel title={`Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Orang di BKM dan rata-rata hadir per hari kerja">
           <div ref={slot("bulan")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={mulaiData(perBulan, ["orang", "rata"])} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+              <LineChart data={mulaiData(perBulan, ["orang", "rata"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
                 <YAxis allowDecimals={false} tick={TICK} width={40} axisLine={false} tickLine={false} />
                 <Tooltip labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
-                <Line isAnimationActive={false} type="linear" dataKey="orang" name="Orang di BKM" stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
-                <Line isAnimationActive={false} type="linear" dataKey="rata" name="Rata-rata hadir / hari" stroke={C.rata} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+                <Line isAnimationActive={false} type="linear" dataKey="orang" name="Orang di BKM" label={labelNilai(null, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
+                <Line isAnimationActive={false} type="linear" dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(null, "rata", 1)} stroke={C.rata} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -388,14 +389,14 @@ export function TkMasterGrafik() {
         <Panel title={`HK per pekerjaan per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Hari kerja hadir menurut pekerjaan di BKM">
           <div ref={slot("kerja")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={kerjaBulan} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+              <LineChart data={kerjaBulan} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
                 <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
                 <Tooltip formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
                 {kerjaAda.map((k) => (
-                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={k.key} name={k.key} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line key={k.key} label={labelNilai(null, k.key)} isAnimationActive={false} type="linear" dataKey={k.key} name={k.key} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -405,14 +406,14 @@ export function TkMasterGrafik() {
       <Panel title={`Areal dikerjakan (kumulatif)${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note={`Areal yang sudah pernah di-pruning dan total slashing sejak awal, dari ${n2(Math.round(arealHa * 100) / 100)} Ha`}>
         <div ref={slot("areal")} className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={mulaiData(kumulatif, ["haPruning", "luasKum"])} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+            <LineChart data={mulaiData(kumulatif, ["haPruning", "luasKum"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
               <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
               <Tooltip formatter={(v, name) => [`${n2(Number(v))} Ha`, String(name)]} labelFormatter={(l) => `s/d ${bulanLabel(String(l))}`} />
               {legend}
-              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" stroke={C.slashing} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(null, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(null, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -422,14 +423,14 @@ export function TkMasterGrafik() {
         <Panel title={`Pekerja hadir per hari per estate · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, satu garis per estate">
           <div ref={slot("kebun")} className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={dataKebun} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+              <LineChart data={dataKebun} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
                 <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v, name) => [`${Number(v)} orang`, String(name)]} labelFormatter={(l) => tglLabel(String(l))} />
                 {legend}
                 {dipilih.map((k) => (
-                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={`e:${k.key}`} name={k.key} stroke={k.warna} strokeWidth={2} connectNulls dot={dot(k.warna, dataKebun.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line key={k.key} isAnimationActive={false} type="linear" dataKey={`e:${k.key}`} name={k.key} label={labelNilai(dataKebun, `e:${k.key}`)} stroke={k.warna} strokeWidth={2} connectNulls dot={dot(k.warna, dataKebun.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -439,7 +440,7 @@ export function TkMasterGrafik() {
       <Panel title={`Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, dikelompokkan menurut pekerjaannya hari itu">
         <div ref={slot("orang")} className="h-80">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={dataOrang} margin={{ top: 12, right: 12, left: -8, bottom: 0 }}>
+            <LineChart data={dataOrang} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
               <YAxis allowDecimals={false} tick={TICK} width={36} axisLine={false} tickLine={false} />
@@ -464,7 +465,7 @@ export function TkMasterGrafik() {
               />
               {legend}
               {kelompokAda.map((g) => (
-                <Line key={g.key} isAnimationActive={false} type="linear" dataKey={g.key} name={g.key} stroke={g.color} strokeWidth={2} connectNulls dot={dot(g.color, dataOrang.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
+                <Line key={g.key} isAnimationActive={false} type="linear" dataKey={g.key} name={g.key} label={labelNilai(dataOrang, g.key)} stroke={g.color} strokeWidth={2} connectNulls dot={dot(g.color, dataOrang.length)} activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }} />
               ))}
             </LineChart>
           </ResponsiveContainer>
@@ -475,7 +476,7 @@ export function TkMasterGrafik() {
           <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
             <div ref={slot(`m_${m.key}`)} className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dataMetrik(m.key)} margin={{ top: 10, right: 12, left: -4, bottom: 0 }}>
+                <LineChart data={dataMetrik(m.key)} margin={{ top: 20, right: 16, left: -4, bottom: 0 }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="tanggal" tickFormatter={tglSumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} />
                   <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: m.dec })} />
@@ -488,6 +489,7 @@ export function TkMasterGrafik() {
                     type="linear"
                     dataKey={m.key}
                     name={m.label}
+                    label={labelNilai(dataMetrik(m.key), m.key, m.dec)}
                     stroke={m.color}
                     strokeWidth={2}
                     connectNulls
