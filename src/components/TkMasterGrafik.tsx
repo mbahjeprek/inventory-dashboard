@@ -547,7 +547,7 @@ export function TkMasterGrafik() {
               )}
               <div className="h-[380px]">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={zoom.data} margin={{ top: 24, right: 24, left: 4, bottom: 0 }}>
+                  <LineChart data={zoom.data} margin={{ top: 24, right: 24, left: 4, bottom: 10 }}>
                     <CartesianGrid stroke={GRID} vertical={false} />
                     <XAxis dataKey="periode" tickFormatter={zoom.sumbu} tick={TICK} axisLine={false} tickLine={false} minTickGap={8} padding={{ left: 20, right: 20 }} />
                     <YAxis tick={TICK} width={60} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: zoom.dec })} />
@@ -578,7 +578,7 @@ export function TkMasterGrafik() {
                         type="linear"
                         dataKey={x.key}
                         name={x.label}
-                        label={labelNilai(zoom.data, x.key, zoom.dec, zoom.seri.length > 1 ? 16 : 40)}
+                        label={labelNilai(zoom.data, x.key, zoom.dec, zoom.seri.length > 1 ? 16 : Infinity, zoom.seri.length === 1 && zoom.data.length > 24)}
                         stroke={x.color}
                         strokeWidth={2.5}
                         connectNulls
