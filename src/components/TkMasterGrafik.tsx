@@ -256,7 +256,6 @@ export function TkMasterGrafik() {
   const judulPt = [...new Set(dipilih.map((k) => k.pt))]
     .map((pt) => `PT ${pt} Estate ${dipilih.filter((k) => k.pt === pt).map((k) => k.kebun).join(" & ")}`)
     .join(" · ");
-  const judulKebun = pilihKebun === SEMUA ? (kebuns.length > 1 ? `Semua estate (${dipilih.map((k) => k.key).join(", ")})` : (kebuns[0]?.key ?? "")) : pilihKebun;
   const judulRentang = bulan ? bulanLabel(bulan) : semuaBulan.length ? `${bulanLabel(semuaBulan[0])} - ${bulanLabel(semuaBulan.at(-1)!)} (sejak awal)` : "";
 
   const ref = useRef<Record<string, HTMLDivElement | null>>({});
