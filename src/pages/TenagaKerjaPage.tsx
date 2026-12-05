@@ -252,7 +252,9 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   // The charts: days somebody worked (a Sunday / holiday is no point), each chart from its first day with data.
   const hariKerjaH = harian.filter((h) => KELOMPOK.some((k) => Number(h[k.key]) > 0));
   const dataOrangH = mulaiData(hariKerjaH, kelompokHarian.map((k) => k.key));
-  const dataMetrikH = (key: string) => tanpaNol(mulaiData(hariKerjaH, [key]), key);
+  // One array per chart (the chart and its values must share it, see TkLabel).
+  const dataMetrikPerH = Object.fromEntries(["pokok", "haPruning", "luas", "janjang"].map((k) => [k, tanpaNol(mulaiData(hariKerjaH, [k]), k)]));
+  const dataMetrikH = (key: string) => dataMetrikPerH[key];
   const METRIK = [
     { key: "pokok", label: "Jumlah pokok pruning", satuan: "pokok", color: KELOMPOK[0].color, dec: 0 },
     { key: "haPruning", label: "Luas pruning", satuan: "Ha", color: KELOMPOK[0].color, dec: 2 },
@@ -574,10 +576,20 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   ] as const;
 
   // Charts: one axis each, thin marks with a 2px surface gap between stacked fills, a legend for 2+ series.
+  const dataPekerjaBulan = mulaiData(
+    perBulan.map((b) => ({ ...b, rata: Math.round(rataHadir(b) * 10) / 10 })),
+    ["orang", "rata"]
+  );
+  const dataArealKum = mulaiData(
+    kumulatif.map((k) => ({ ...k, haPruning: Math.round(k.haPruning * 100) / 100, luasKum: Math.round(k.luasKum * 100) / 100 })),
+    ["haPruning", "luasKum"]
+  );
+  const dataKerjaBulan = mulaiData(kerjaBulan, KELOMPOK.map((k) => k.key));
+  const dataPokokBulan = mulaiData(kumulatif, ["pokok"]);
   const grafikPekerja = (p = false) => (
     <div ref={p ? slotCetak("pekerja") : bulanRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={mulaiData(perBulan.map((b) => ({ ...b, rata: Math.round(rataHadir(b) * 10) / 10 })), ["orang", "rata"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+        <ComposedChart data={dataPekerjaBulan} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
           <YAxis allowDecimals={false} tick={TICK} width={40} axisLine={false} tickLine={false} />
@@ -603,8 +615,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Line isAnimationActive={!p} dataKey="orang" name="Orang di BKM" label={labelNilai(null, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
-          <Line isAnimationActive={!p} dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(null, "rata", 1)} stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="orang" name="Orang di BKM" label={labelNilai(dataPekerjaBulan, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(dataPekerjaBulan, "rata", 1)} stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -612,7 +624,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const grafikAreal = (p = false) => (
     <div ref={p ? slotCetak("areal") : arealRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={mulaiData(kumulatif.map((k) => ({ ...k, haPruning: Math.round(k.haPruning * 100) / 100, luasKum: Math.round(k.luasKum * 100) / 100 })), ["haPruning", "luasKum"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+        <ComposedChart data={dataArealKum} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
           <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
           <YAxis tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
@@ -634,8 +646,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Line isAnimationActive={!p} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(null, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-          <Line isAnimationActive={!p} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(null, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(dataArealKum, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(dataArealKum, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -762,14 +774,14 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const grafikKerja = (p = false) => (
     <div ref={p ? slotCetak("kerja") : kerjaRef} className="h-80" style={p ? { width: CETAK_W } : undefined}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={mulaiData(kerjaBulan, KELOMPOK.map((k) => k.key))} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+                <LineChart data={dataKerjaBulan} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={TICK} width={44} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
                   <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
                   <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
                   {KELOMPOK.filter((k) => kerjaBulan.some((r) => Number(r[k.key]) > 0)).map((k) => (
-                    <Line isAnimationActive={!p} key={k.key} type="linear" dataKey={k.key} name={k.key} label={labelNilai(null, k.key)} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
+                    <Line isAnimationActive={!p} key={k.key} type="linear" dataKey={k.key} name={k.key} label={labelNilai(dataKerjaBulan, k.key)} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
@@ -778,12 +790,12 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
   const grafikPokok = (p = false) => (
     <div ref={p ? slotCetak("pokok") : pokokRef} className="h-64" style={p ? { width: CETAK_W } : undefined}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={mulaiData(kumulatif, ["pokok"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+                    <LineChart data={dataPokokBulan} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                       <CartesianGrid stroke={GRID} vertical={false} />
                       <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} />
                       <YAxis tick={TICK} width={52} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
                       <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} pokok`} labelFormatter={(l) => bulanLabel(String(l))} />
-                      <Line isAnimationActive={!p} dataKey="pokok" name="Pokok pruning" label={labelNilai(null, "pokok")} stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+                      <Line isAnimationActive={!p} dataKey="pokok" name="Pokok pruning" label={labelNilai(dataPokokBulan, "pokok")} stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

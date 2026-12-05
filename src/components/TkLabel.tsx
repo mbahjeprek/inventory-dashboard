@@ -1,36 +1,55 @@
-// The value written at a point of a Tenaga Kerja line chart, so a printout can be read without hovering. A short series
-// (months, weeks: up to `batas` points, 16 by default, or `rows` null) gets every point labelled; a long one (days) only its highest and
-// its last point, so the numbers don't pile up. Dark ink with a white halo, above the point.
-// selang: many points labelled - every other value goes below its point, so neighbours don't overlap.
-export function labelNilai(rows: object[] | null, key: string, dec = 0, batas = 16, selang = false) {
-  const vals = rows ? rows.map((r) => (r as Record<string, unknown>)[key]) : [];
-  const semua = !rows || rows.length <= batas;
-  let iMax = -1;
-  let iAkhir = -1;
-  vals.forEach((v, i) => {
-    if (v === null || v === undefined) return;
-    iAkhir = i;
-    if (Number(v) > 0 && (iMax < 0 || Number(v) > Number(vals[iMax]))) iMax = i;
-  });
+// The value written at the points of a Tenaga Kerja line chart, so a printout can be read without hovering - as many as
+// fit: each value is tried above its point, then below it, and left out when both would overlap a value already written
+// (its number stays in the tooltip and the tables). Dark ink with a white halo.
+//
+// `rows` must be the very array the chart draws (data={rows}): the values written so far are kept per chart under it,
+// in the order the lines and their points are drawn (first line first, left to right). A value only gives way to the
+// ones before it, so every redraw (a hover) comes out the same.
+type Kotak = { x1: number; x2: number; y1: number; y2: number };
+type Catatan = { urut: Map<string, number>; kotak: Map<number, Kotak | null> };
+const CATATAN = new WeakMap<object, Catatan>();
+
+const tabrak = (a: Kotak, b: Kotak) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+
+export function labelNilai(rows: object[], key: string, dec = 0) {
+  let c = CATATAN.get(rows);
+  if (!c) {
+    c = { urut: new Map(), kotak: new Map() };
+    CATATAN.set(rows, c);
+  }
+  if (!c.urut.has(key)) c.urut.set(key, c.urut.size);
+  const cat = c;
+  const garis = cat.urut.get(key)!;
   return (p: { x?: number | string; y?: number | string; value?: unknown; index?: number }) => {
-    const { x, y, value, index } = p;
-    if (value === null || value === undefined || x === undefined || y === undefined || Number(value) === 0) return <g />;
-    if (!semua && index !== iMax && index !== iAkhir) return <g />;
-    const bawah = selang && (index ?? 0) % 2 === 1;
-    return (
-      <text
-        x={Number(x)}
-        y={bawah ? Number(y) + 16 : Number(y) - 8}
-        textAnchor="middle"
-        fontSize={selang ? 9.5 : 10}
-        fontWeight={700}
-        fill="#1f2937"
-        stroke="#ffffff"
-        strokeWidth={3}
-        paintOrder="stroke"
-      >
-        {Number(value).toLocaleString("id-ID", { maximumFractionDigits: dec })}
-      </text>
-    );
+    const { x, y, value, index = 0 } = p;
+    const id = garis * 100_000 + index;
+    if (value === null || value === undefined || x === undefined || y === undefined || Number(value) === 0) {
+      cat.kotak.set(id, null);
+      return <g />;
+    }
+    const teks = Number(value).toLocaleString("id-ID", { maximumFractionDigits: dec });
+    const cx = Number(x);
+    const cy = Number(y);
+    const lebar = teks.length * 6 + 4;
+    for (const dasar of [cy - 8, cy + 17]) {
+      const k = { x1: cx - lebar / 2, x2: cx + lebar / 2, y1: dasar - 10, y2: dasar + 2 };
+      if (k.y1 < 0) continue;
+      let bebas = true;
+      for (const [lain, b] of cat.kotak)
+        if (lain < id && b && tabrak(b, k)) {
+          bebas = false;
+          break;
+        }
+      if (bebas) {
+        cat.kotak.set(id, k);
+        return (
+          <text x={cx} y={dasar} textAnchor="middle" fontSize={10} fontWeight={700} fill="#1f2937" stroke="#ffffff" strokeWidth={3} paintOrder="stroke">
+            {teks}
+          </text>
+        );
+      }
+    }
+    cat.kotak.set(id, null);
+    return <g />;
   };
 }

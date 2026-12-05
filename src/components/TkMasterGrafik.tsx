@@ -133,7 +133,11 @@ export function TkMasterGrafik() {
   const tanpaNolSemua = <T extends object>(rows: T[], keys: string[]) => keys.reduce((r, k) => tanpaNol(r, k), rows);
   const dataKebun = tanpaNolSemua(mulaiData(hariKerja, kebuns.map((k) => `e:${k.key}`)), kebuns.map((k) => `e:${k.key}`));
   const dataOrang = tanpaNolSemua(mulaiData(hariKerja, kelompokAda.map((g) => g.key)), kelompokAda.map((g) => g.key));
-  const dataMetrik = (key: string) => tanpaNol(mulaiData(hariKerja, [key]), key);
+  // One array per result (the chart and its values must share it, see TkLabel).
+  const dataMetrikPer = Object.fromEntries(["pokok", "haPruning", "luas", "janjang"].map((k) => [k, tanpaNol(mulaiData(hariKerja, [k]), k)]));
+  const dataMetrik = (key: string) => dataMetrikPer[key];
+  const dataPerBulan = mulaiData(perBulan, ["orang", "rata"]);
+  const dataKum = mulaiData(kumulatif, ["haPruning", "luasKum"]);
   const METRIK = [
     { key: "pokok", label: "Jumlah pokok pruning", satuan: "pokok", color: KELOMPOK[0].color, dec: 0 },
     { key: "haPruning", label: "Luas pruning", satuan: "Ha", color: KELOMPOK[0].color, dec: 2 },
@@ -391,14 +395,14 @@ export function TkMasterGrafik() {
         <Panel title={`Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Orang di BKM dan rata-rata hadir per hari kerja">
           <div ref={slot("bulan")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={mulaiData(perBulan, ["orang", "rata"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+              <LineChart data={dataPerBulan} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
                 <YAxis allowDecimals={false} tick={TICK} width={40} axisLine={false} tickLine={false} />
                 <Tooltip labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
-                <Line isAnimationActive={false} type="linear" dataKey="orang" name="Orang di BKM" label={labelNilai(null, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
-                <Line isAnimationActive={false} type="linear" dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(null, "rata", 1)} stroke={C.rata} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+                <Line isAnimationActive={false} type="linear" dataKey="orang" name="Orang di BKM" label={labelNilai(dataPerBulan, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
+                <Line isAnimationActive={false} type="linear" dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(dataPerBulan, "rata", 1)} stroke={C.rata} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -413,7 +417,7 @@ export function TkMasterGrafik() {
                 <Tooltip formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
                 {legend}
                 {kerjaAda.map((k) => (
-                  <Line key={k.key} label={labelNilai(null, k.key)} isAnimationActive={false} type="linear" dataKey={k.key} name={k.key} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
+                  <Line key={k.key} label={labelNilai(kerjaBulan, k.key)} isAnimationActive={false} type="linear" dataKey={k.key} name={k.key} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
                 ))}
               </LineChart>
             </ResponsiveContainer>
@@ -423,14 +427,14 @@ export function TkMasterGrafik() {
       <Panel title={`Areal dikerjakan (kumulatif)${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note={`Areal yang sudah pernah di-pruning dan total slashing sejak awal, dari ${n2(Math.round(arealHa * 100) / 100)} Ha`}>
         <div ref={slot("areal")} className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={mulaiData(kumulatif, ["haPruning", "luasKum"])} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
+            <LineChart data={dataKum} margin={{ top: 20, right: 16, left: -8, bottom: 0 }}>
               <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis dataKey="bulan" tickFormatter={bulanPendek} tick={TICK} axisLine={false} tickLine={false} padding={{ left: 24, right: 24 }} />
               <YAxis tick={TICK} width={48} axisLine={false} tickLine={false} tickFormatter={(v: number) => v.toLocaleString("id-ID")} />
               <Tooltip formatter={(v, name) => [`${n2(Number(v))} Ha`, String(name)]} labelFormatter={(l) => `s/d ${bulanLabel(String(l))}`} />
               {legend}
-              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(null, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(null, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(dataKum, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+              <Line isAnimationActive={false} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(dataKum, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -578,7 +582,7 @@ export function TkMasterGrafik() {
                         type="linear"
                         dataKey={x.key}
                         name={x.label}
-                        label={labelNilai(zoom.data, x.key, zoom.dec, zoom.seri.length > 1 ? 16 : Infinity, zoom.seri.length === 1 && zoom.data.length > 24)}
+                        label={labelNilai(zoom.data, x.key, zoom.dec)}
                         stroke={x.color}
                         strokeWidth={2.5}
                         connectNulls
