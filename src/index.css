@@ -146,7 +146,19 @@ body {
   background-color: inherit;
 }
 
-/* "Cetak Tampilan" (src/lib/cetakTampilan.ts): the marked part of the page printed as it looks on screen. */
+/* "Cetak Tampilan" (src/lib/cetakTampilan.ts): the marked part of the page printed as it looks on screen. While it is
+   prepared (on screen) and on paper the grids have a fixed number of columns: the paper is narrower than a desktop
+   screen, so the responsive columns would change between the two and the charts (drawn for the screen's columns)
+   would no longer fit their boxes. */
+html.cetak-tampilan .cetak-kolom-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+html.cetak-tampilan .cetak-kolom-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+html.cetak-tampilan .cetak-kolom-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
 @media print {
   @page {
     size: A4 landscape;

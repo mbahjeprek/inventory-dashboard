@@ -942,7 +942,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       )}
 
       {ada && terakhir && (
-        <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3 cetak-kolom-3">
           <Kpi
             label="Pekerja"
             sub={bulanLabel(terakhir.bulan)}
@@ -1023,7 +1023,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
 
       {/* ---- Ringkasan ---- */}
       {tab === "ringkasan" && ada && (
-        <div className="grid gap-3 xl:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2 cetak-kolom-2">
           <Panel title="Pekerja per bulan" note="Orang yang ada di BKM dan rata-rata hadir per hari kerja">
             {grafikPekerja()}
           </Panel>
@@ -1059,7 +1059,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
           <Panel title={`Jumlah pekerja per hari menurut pekerjaan · ${judulRentang}`} note="Orang yang hadir di BKM per tanggal, dikelompokkan menurut pekerjaannya hari itu">
             {grafikHarianOrang()}
           </Panel>
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2 cetak-kolom-2">
             {metrikAda.map((m) => (
               <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
                 {grafikMetrik(m)}
@@ -1161,7 +1161,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
       {tab === "areal" && (
         <>
           {ada && (
-            <div className="grid gap-3 xl:grid-cols-2">
+            <div className="grid gap-3 xl:grid-cols-2 cetak-kolom-2">
               <Panel title="Pokok pruning per bulan" note={`Jumlah pokok yang di-pruning; total pokok di Data Blok ${n0(areal.pokok)}`}>
                 {grafikPokok()}
               </Panel>

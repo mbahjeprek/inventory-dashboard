@@ -324,7 +324,7 @@ export function TkMasterGrafik() {
       </div>
 
       {/* Headline figures */}
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 cetak-kolom-4">
         <StatCard label={`Pekerja di BKM · ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`} value={n0(blnAkhir?.orang ?? 0)} suffix="orang" icon={Users} tone="blue" />
         <StatCard label={`Rata-rata hadir per hari · ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`} value={n2(blnAkhir?.rata ?? 0)} suffix="orang" icon={UserCheck} tone="green" />
         <StatCard label={`HK hadir · ${bulan ? bulanLabel(bulan) : "sejak awal"}`} value={n0(hkRentang)} suffix="HK" icon={CalendarCheck} tone="green" />
@@ -356,7 +356,7 @@ export function TkMasterGrafik() {
               <span className="text-sm font-bold text-[#1f6b45] uppercase tracking-wider">{b.judul}</span>
               <span className="text-[11px] text-[var(--text-muted)]">{b.ket}</span>
             </div>
-            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 cetak-kolom-4">
               {mini(b.orang, b.data, b.sumbu, b.tip, kelompokAda.map((g) => ({ key: g.key, label: g.key, color: g.color })), b.judul === "Harian" ? "orang" : "HK", 0)}
               {HASIL.map((h) => (
                 <div key={h.key}>{mini(`${h.label} (${h.satuan})`, b.data, b.sumbu, b.tip, [{ key: h.key, label: h.label, color: h.color }], h.satuan, h.dec)}</div>
@@ -368,7 +368,7 @@ export function TkMasterGrafik() {
 
       <div className="cetak-halaman-baru" />
       {/* Monthly, from the start */}
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid gap-3 xl:grid-cols-2 cetak-kolom-2">
         <Panel title={`Pekerja per bulan${bulan ? ` · sampai ${bulanLabel(bulan)}` : ""}`} note="Orang di BKM dan rata-rata hadir per hari kerja">
           <div ref={slot("bulan")} className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -469,7 +469,7 @@ export function TkMasterGrafik() {
           </ResponsiveContainer>
         </div>
       </Panel>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 cetak-kolom-2">
         {metrikAda.map((m) => (
           <Panel key={m.key} title={`${m.label} per hari (${m.satuan})`} note={totalMetrik(m).teks}>
             <div ref={slot(`m_${m.key}`)} className="h-52">
