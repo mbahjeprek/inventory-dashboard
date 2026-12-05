@@ -615,8 +615,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Line isAnimationActive={!p} dataKey="orang" name="Orang di BKM" label={labelNilai(dataPekerjaBulan, "orang")} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
-          <Line isAnimationActive={!p} dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(dataPekerjaBulan, "rata", 1)} stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="orang" name="Orang di BKM" label={labelNilai(dataPekerjaBulan, "orang", 0, "auto", true)} stroke={C.orang} strokeWidth={2} connectNulls dot={{ r: 4, fill: C.orang, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="rata" name="Rata-rata hadir / hari" label={labelNilai(dataPekerjaBulan, "rata", 1, "auto", true)} stroke={C.rata} strokeWidth={2} dot={{ r: 4, fill: C.rata, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -646,8 +646,8 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             }}
           />
           <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
-          <Line isAnimationActive={!p} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(dataArealKum, "haPruning", 2)} stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
-          <Line isAnimationActive={!p} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(dataArealKum, "luasKum", 2)} stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="haPruning" name="Areal sudah pruning (Ha)" label={labelNilai(dataArealKum, "haPruning", 2, "auto", true)} stroke={C.pruning} strokeWidth={2} dot={{ r: 4, fill: C.pruning, stroke: "#fff", strokeWidth: 2 }} />
+          <Line isAnimationActive={!p} dataKey="luasKum" name="Slashing kumulatif (Ha)" label={labelNilai(dataArealKum, "luasKum", 2, "auto", true)} stroke={C.slashing} strokeWidth={2} dot={{ r: 4, fill: C.slashing, stroke: "#fff", strokeWidth: 2 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -687,7 +687,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
               type="linear"
               dataKey={k.key}
               name={k.key}
-              label={labelNilai(dataOrangH, k.key)}
+              label={labelNilai(dataOrangH, k.key, 0, "auto", true)}
               stroke={k.color}
               strokeWidth={2}
               dot={harian.length <= 31 ? { r: 3, fill: k.color, stroke: "#fff", strokeWidth: 1.5 } : false}
@@ -729,7 +729,13 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
     const tot = harian.reduce((a, h) => a + Number(h[m.key] ?? 0), 0);
     const hariKerja = harian.filter((h) => Number(h[m.key]) > 0).length;
     const f = (x: number) => x.toLocaleString("id-ID", { maximumFractionDigits: m.dec });
-    return { tot, teks: `Total ${f(tot)} ${m.satuan}${hariKerja ? ` · rata-rata ${f(tot / hariKerja)} / hari kerja (${hariKerja} hari)` : ""}` };
+    // The highest and the lowest day (of the days with this work), for a printout without a value at every point.
+    const ada = harian.filter((h) => Number(h[m.key]) > 0);
+    const tinggi = ada.reduce<(typeof ada)[number] | undefined>((x, h) => (!x || Number(h[m.key]) > Number(x[m.key]) ? h : x), undefined);
+    const rendah = ada.reduce<(typeof ada)[number] | undefined>((x, h) => (!x || Number(h[m.key]) < Number(x[m.key]) ? h : x), undefined);
+    const tglPendek = (t: string) => tglLabel(t).replace(/ \d{4}$/, "");
+    const ujung = tinggi && rendah ? ` · tertinggi ${f(Number(tinggi[m.key]))} (${tglPendek(tinggi.tanggal)}) · terendah ${f(Number(rendah[m.key]))} (${tglPendek(rendah.tanggal)})` : "";
+    return { tot, teks: `Total ${f(tot)} ${m.satuan}${hariKerja ? ` · rata-rata ${f(tot / hariKerja)} / hari kerja (${hariKerja} hari)` : ""}${ujung}` };
   };
   const grafikHari = (p = false) => (
     <div ref={p ? slotCetak("hari") : hariRef} className="h-72" style={p ? { width: CETAK_W } : undefined}>
@@ -781,7 +787,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                   <Tooltip cursor={{ fill: "rgba(31,107,69,0.06)" }} formatter={(v) => `${n0(Number(v))} HK`} labelFormatter={(l) => bulanLabel(String(l))} />
                   <Legend verticalAlign="top" align="right" iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingBottom: 8 }} />
                   {KELOMPOK.filter((k) => kerjaBulan.some((r) => Number(r[k.key]) > 0)).map((k) => (
-                    <Line isAnimationActive={!p} key={k.key} type="linear" dataKey={k.key} name={k.key} label={labelNilai(dataKerjaBulan, k.key)} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
+                    <Line isAnimationActive={!p} key={k.key} type="linear" dataKey={k.key} name={k.key} label={labelNilai(dataKerjaBulan, k.key, 0, "auto", true)} stroke={k.color} strokeWidth={2} connectNulls dot={{ r: 4, fill: k.color, stroke: "#fff", strokeWidth: 2 }} />
                   ))}
                 </LineChart>
               </ResponsiveContainer>
