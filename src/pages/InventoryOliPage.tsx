@@ -20,6 +20,8 @@ import { tanggalWaktu } from "../lib/datetime";
 import { OliBatchModal } from "../components/SaldoBatchModal";
 import { loanLink, loanTag } from "../lib/opname";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "../components/SorotTxBanner";
 
 const localIso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -58,7 +60,9 @@ export function InventoryOliPage({ estate }: { estate: string }) {
   const pageSize = 25;
   const colCount = showActions ? 10 : 9;
 
-  const filters = () => ({ estate, search, jenis_oli: jenis, dateFrom, dateTo });
+  // Opened from the activity log (?tx=): only that transaction, marked.
+  const [tx, lepasTx] = useSorotTx();
+  const filters = (): Record<string, string | number> => (tx ? { estate, id: tx } : { estate, search, jenis_oli: jenis, dateFrom, dateTo });
 
   // Masuk/pemakaian under each card follow the date filter, or the current month without one.
   const flowRange =
@@ -88,6 +92,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
     });
   };
   useAutoRefresh(() => (load(true), loadSummary()));
+  useGulirKeTx(tx, rows);
 
   useEffect(() => {
     api.oliOptions(estate).then((r) => setJenisOptions(r.jenis));
@@ -101,7 +106,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estate, page, jenis, dateFrom, dateTo]);
+  }, [estate, page, jenis, dateFrom, dateTo, tx]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -261,6 +266,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
         total stock out <span className="font-medium text-[var(--text-primary)]">{fmt(pemakaianSum)} LTR</span>
       </div>
 
+      {tx && <SorotTxBanner tx={tx} onLepas={lepasTx} ada={loading || rows.length > 0} />}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
@@ -293,7 +299,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
                 </tr>
               ) : (
                 rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} id={`tx-${r.id}`} className={r.id === tx ? SOROT_ROW : undefined}>
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)] text-xs">{r.periode || "-"}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{tanggalWaktu(r.tanggal_iso, r.created_at, r.tanggal)}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap text-xs">{r.jenis_oli}</td>

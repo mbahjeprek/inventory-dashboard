@@ -563,19 +563,24 @@ function requireEstate(estate: string) {
 
 // ---- Activity log (audit trail), see schema.sql's activity_log ----
 type LogModule = "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK";
+// The record a log entry is about, so the log can open it (see src/lib/logRef.ts): a transaction of
+// pupuk_log / bbm_log / oli_log / gudang_stock_tx / klinik_stock_tx / stock_in_log / stock_out_log.
+type LogRef = { tabel: string; id: unknown };
 
 // Records who changed what. Called after the change succeeded; a logging failure is reported but
 // never fails the user's action itself.
 async function logActivity(
   req: express.Request,
-  entry: { module: LogModule; estate: string | null; aksi: string; objek: string; detail?: string }
+  entry: { module: LogModule; estate: string | null; aksi: string; objek: string; detail?: string; ref?: LogRef }
 ) {
   const u = req.user!;
+  const { ref, ...e } = entry;
+  const refId = ref && ref.id !== null && ref.id !== undefined && Number.isInteger(Number(ref.id)) ? Number(ref.id) : null;
   try {
     await execute(
-      `INSERT INTO activity_log (module, estate, aksi, objek, detail, user_id, username, nama)
-       VALUES (@module, @estate, @aksi, @objek, @detail, @user_id, @username, @nama)`,
-      { ...entry, detail: entry.detail ?? "", user_id: u.id, username: u.username, nama: u.nama }
+      `INSERT INTO activity_log (module, estate, aksi, objek, detail, user_id, username, nama, ref_tabel, ref_id)
+       VALUES (@module, @estate, @aksi, @objek, @detail, @user_id, @username, @nama, @ref_tabel, @ref_id)`,
+      { ...e, detail: e.detail ?? "", user_id: u.id, username: u.username, nama: u.nama, ref_tabel: refId === null ? null : ref!.tabel, ref_id: refId }
     );
   } catch (e) {
     console.error("activity log failed", e);
@@ -585,16 +590,20 @@ async function logActivity(
 // Many log entries in one statement (e.g. one Koreksi Stok per line of an approved opname).
 async function logActivities(
   req: express.Request,
-  entries: { module: LogModule; estate: string | null; aksi: string; objek: string; detail?: string }[]
+  entries: { module: LogModule; estate: string | null; aksi: string; objek: string; detail?: string; ref?: LogRef }[]
 ) {
   if (!entries.length) return;
   const u = req.user!;
+  const rows = entries.map(({ ref, ...e }) => {
+    const id = ref && ref.id !== null && ref.id !== undefined && Number.isInteger(Number(ref.id)) ? Number(ref.id) : null;
+    return { ...e, detail: e.detail ?? "", ref_tabel: id === null ? null : ref!.tabel, ref_id: id };
+  });
   try {
     await execute(
-      `INSERT INTO activity_log (module, estate, aksi, objek, detail, user_id, username, nama)
-       SELECT x.module, x.estate, x.aksi, x.objek, x.detail, @user_id, @username, @nama
-       FROM json_to_recordset(@rows::json) AS x(module text, estate text, aksi text, objek text, detail text)`,
-      { rows: JSON.stringify(entries.map((e) => ({ ...e, detail: e.detail ?? "" }))), user_id: u.id, username: u.username, nama: u.nama }
+      `INSERT INTO activity_log (module, estate, aksi, objek, detail, user_id, username, nama, ref_tabel, ref_id)
+       SELECT x.module, x.estate, x.aksi, x.objek, x.detail, @user_id, @username, @nama, x.ref_tabel, x.ref_id
+       FROM json_to_recordset(@rows::json) AS x(module text, estate text, aksi text, objek text, detail text, ref_tabel text, ref_id int)`,
+      { rows: JSON.stringify(rows), user_id: u.id, username: u.username, nama: u.nama }
     );
   } catch (e) {
     console.error("activity log failed", e);
@@ -1310,6 +1319,8 @@ type Movement = {
   pinjamanId?: number;
   // Foto bukti (evidence.id) of a Stok Masuk / Keluar.
   evidenceId?: string | null;
+  // Set by applyMovement: the id of the history row it wrote (for the activity log's link).
+  txId?: number;
 };
 
 // Applies one movement to a location's stock, creating its stock row on first use.
@@ -1328,12 +1339,14 @@ async function applyMovement(client: PoolClient, req: express.Request, l: StockL
   ))!;
   const link = m.transferFromId !== undefined;
   const loan = m.pinjamanId !== undefined;
-  await execute(
+  const tx = await queryOne<{ id: number }>(
     `INSERT INTO ${l.tx} (${l.scope}, ${l.item}, type, qty, tujuan, penerima, note, is_correction, user_id, evidence_id${link ? ", transfer_from_id" : ""}${loan ? ", pinjaman_id" : ""})
-     VALUES (@scope, @item, @type, @qty, @tujuan, @penerima, @note, @is_correction, @user_id, @evidenceId::uuid${link ? ", @transferFromId" : ""}${loan ? ", @pinjamanId" : ""})`,
+     VALUES (@scope, @item, @type, @qty, @tujuan, @penerima, @note, @is_correction, @user_id, @evidenceId::uuid${link ? ", @transferFromId" : ""}${loan ? ", @pinjamanId" : ""})
+     RETURNING id`,
     { ...m, evidenceId: m.evidenceId ?? null, user_id: req.user!.id },
     client
   );
+  m.txId = tx!.id;
   await execute(
     `UPDATE ${l.stock} SET stock_tersedia = ROUND((stock_tersedia + @delta)::numeric, 3) WHERE id = @id`,
     { delta: m.type === "IN" ? m.qty : -m.qty, id: row.id },
@@ -1409,7 +1422,7 @@ app.post("/api/gudang-stock/transactions", async (req, res) => {
   const evidenceId = await claimEvidence(req, res);
   if (evidenceId === undefined) return;
 
-  const err = await recordMovement(req, GUDANG_LEDGER, {
+  const mv: Movement = {
     scope: gudang,
     item: item_kode,
     type,
@@ -1419,7 +1432,8 @@ app.post("/api/gudang-stock/transactions", async (req, res) => {
     note: note || null,
     is_correction: 0,
     evidenceId,
-  });
+  };
+  const err = await recordMovement(req, GUDANG_LEDGER, mv);
   if (err) {
     await releaseEvidence(evidenceId);
     return res.status(400).json({ error: err });
@@ -1428,6 +1442,7 @@ app.post("/api/gudang-stock/transactions", async (req, res) => {
   await logActivity(req, {
     module: "BARANG",
     estate: gudang,
+    ref: { tabel: "gudang_stock_tx", id: mv.txId },
     aksi: type === "IN" ? "Stok Masuk" : "Stok Keluar",
     objek: `${item.kode} - ${item.nama}`,
     detail: movementDetail(qty, tujuan, penerima, note),
@@ -1714,6 +1729,8 @@ app.post("/api/transactions", requireEstate("NILAM"), async (req, res) => {
   if (evidenceId === undefined) return;
 
   let transfer: TransferChange = null;
+  // The Stock In / Stock Out row the transaction is mirrored to (what the Nilam page lists), for the log's link.
+  let mirrorRef: { tabel: string; id: number } | null = null;
   try {
   await withTransaction(async (client) => {
     // The form checks the stock too, but it may be stale (another tab / user): never below zero.
@@ -1736,6 +1753,7 @@ app.post("/api/transactions", requireEstate("NILAM"), async (req, res) => {
       client
     );
 
+    mirrorRef = { tabel: mirror.source, id: mirror.id };
     await applyStockEffect(client, item_id, type, qty, 1);
     if (type === "OUT") transfer = await addTransfer(client, req, result!.id, item.kode, tujuan, qty, penerima, note, evidenceId);
   });
@@ -1749,6 +1767,7 @@ app.post("/api/transactions", requireEstate("NILAM"), async (req, res) => {
   await logActivity(req, {
     module: "BARANG",
     estate: "NILAM",
+    ref: mirrorRef ?? undefined,
     aksi: type === "IN" ? "Stok Masuk" : "Stok Keluar",
     objek: `${item.kode} - ${item.nama}`,
     detail: [`Jumlah: ${qty}`, tujuan && `Tujuan: ${tujuan}`, penerima && `Penerima: ${penerima}`, note && `Catatan: ${note}`]
@@ -1807,6 +1826,7 @@ app.put("/api/transactions/:id", requireEstate("NILAM"), async (req, res) => {
     module: "BARANG",
     estate: "NILAM",
     aksi: "Edit Transaksi",
+    ref: { tabel: "transactions", id: req.params.id },
     objek: `${item?.kode} - ${item?.nama}`,
     detail: describeChanges(
       existing,
@@ -1931,6 +1951,11 @@ app.get("/api/stock-in", requireEstate("NILAM"), async (req, res) => {
 
   const conditions: string[] = [];
   const params: any = {};
+  // ?id=: just that one transaction (opened from the activity log).
+  if (/^\d+$/.test(String(req.query.id ?? ""))) {
+    conditions.push("id = @id");
+    params.id = Number(req.query.id);
+  }
 
   addWordSearch(search, "", conditions, params, ["satuan", "nama_vendor", "tujuan", "divisi", "po_in_akss", "no_pr", "keterangan"]);
   if (tujuan && TUJUAN_OPTIONS.includes(tujuan)) {
@@ -2026,6 +2051,7 @@ app.put("/api/stock-in/:id", requireEstate("NILAM"), async (req, res) => {
   await logActivity(req, {
     module: "BARANG",
     estate: "NILAM",
+    ref: { tabel: "stock_in_log", id: req.params.id },
     aksi: "Edit Stock In",
     objek: `${existing.kode} - ${existing.nama}`,
     detail: describeChanges(
@@ -2078,6 +2104,11 @@ app.get("/api/stock-out", requireEstate("NILAM"), async (req, res) => {
 
   const conditions: string[] = [];
   const params: any = {};
+  // ?id=: just that one transaction (opened from the activity log).
+  if (/^\d+$/.test(String(req.query.id ?? ""))) {
+    conditions.push("id = @id");
+    params.id = Number(req.query.id);
+  }
 
   addWordSearch(search, "", conditions, params, ["satuan", "penerima", "tujuan", "divisi", "req_by", "no_request", "no_embrace_gudang", "keterangan"]);
   if (tujuan && TUJUAN_OPTIONS.includes(tujuan)) {
@@ -2160,6 +2191,7 @@ app.put("/api/stock-out/:id", requireEstate("NILAM"), async (req, res) => {
   await logActivity(req, {
     module: "BARANG",
     estate: "NILAM",
+    ref: { tabel: "stock_out_log", id: req.params.id },
     aksi: "Edit Stock Out",
     objek: `${existing.kode} - ${existing.nama}`,
     detail: describeChanges(
@@ -3502,6 +3534,7 @@ app.post("/api/bbm", async (req, res) => {
     module: "BBM",
     estate: lokasi,
     aksi: tipe === "DITERIMA" ? "Stok Masuk" : "Stok Keluar",
+    ref: { tabel: "bbm_log", id: result!.id },
     objek: `${String(jenis_bbm).replace("_", " ")} · ${tanggal}${no_spb ? ` · SPB ${no_spb}` : ""}`,
     detail: [
       `Jumlah: ${jumlah} LTR`,
@@ -3573,7 +3606,7 @@ app.post("/api/bbm/batch", async (req, res) => {
   if (!ev) return;
 
   const { tanggal, periode } = isoToIndoDate(tanggal_iso);
-  let booked: { row: BatchRow; before: number; after: number }[];
+  let booked: { row: BatchRow; before: number; after: number; id: number }[];
   const transfers: LoanRow[] = [];
   try {
     booked = await withTransaction(async (client) => {
@@ -3593,10 +3626,11 @@ app.post("/api/bbm/batch", async (req, res) => {
           transfers.push(await bookLoan(client, req, { module: "BBM", dari: lokasi, ke: row.ke, item: row.item!, qty: row.jumlah, alasan, tanggal: tanggal_iso, evidenceId: ev.of(i), transfer: true }));
           continue;
         }
-        await execute(
+        const ins = await queryOne<{ id: number }>(
           `INSERT INTO bbm_log
             (jenis_bbm, lokasi, estate, periode, tanggal, tanggal_iso, no_spb, diterima, pemakaian, saldo_stock, keterangan, kode_kendaraan, hm_terakhir, beban, evidence_id)
-           VALUES (@jenis_bbm, @lokasi, @estate, @periode, @tanggal, @tanggal_iso, @no_spb, @diterima, @pemakaian, @saldo, @keterangan, @kode_kendaraan, @hm_terakhir, @beban, @evidenceId::uuid)`,
+           VALUES (@jenis_bbm, @lokasi, @estate, @periode, @tanggal, @tanggal_iso, @no_spb, @diterima, @pemakaian, @saldo, @keterangan, @kode_kendaraan, @hm_terakhir, @beban, @evidenceId::uuid)
+           RETURNING id`,
           {
             jenis_bbm,
             lokasi,
@@ -3611,7 +3645,7 @@ app.post("/api/bbm/batch", async (req, res) => {
           },
           client
         );
-        out.push({ row, before, after: saldo });
+        out.push({ row, before, after: saldo, id: ins!.id });
       }
       await rechainSaldo("BBM", lokasi, jenis_bbm, tanggal_iso, client);
       return out;
@@ -3626,8 +3660,9 @@ app.post("/api/bbm/batch", async (req, res) => {
   for (const l of transfers) await logLoan(req, l, "Transfer Baru", transferLogDetail(l));
   await logActivities(
     req,
-    booked.map(({ row, before, after }) => ({
+    booked.map(({ row, before, after, id }) => ({
       module: "BBM",
+      ref: { tabel: "bbm_log", id },
       estate: lokasi,
       aksi: row.tipe === "DITERIMA" ? "Stok Masuk" : "Stok Keluar",
       objek: `${String(jenis_bbm).replace("_", " ")} · ${tanggal}${row.no_spb ? ` · SPB ${row.no_spb}` : ""}`,
@@ -3699,6 +3734,7 @@ app.put("/api/bbm/:id", requireSuperuser, async (req, res) => {
     module: "BBM",
     estate: existing.lokasi,
     aksi: "Edit Transaksi",
+    ref: { tabel: "bbm_log", id: req.params.id },
     objek: `${String(existing.jenis_bbm).replace("_", " ")} · ${existing.tanggal}${existing.no_spb ? ` · SPB ${existing.no_spb}` : ""}`,
     detail: describeChanges(existing, updated, {
       tanggal: "Tanggal",
@@ -3732,6 +3768,7 @@ app.put("/api/bbm/:id/beban", async (req, res) => {
     module: "BBM",
     estate: existing.lokasi,
     aksi: "Edit Transaksi",
+    ref: { tabel: "bbm_log", id: req.params.id },
     objek: `${String(existing.jenis_bbm).replace("_", " ")} · ${existing.tanggal}${existing.no_spb ? ` · SPB ${existing.no_spb}` : ""}`,
     detail: `Kategori: ${existing.beban || "-"} → ${beban || "-"}`,
   });
@@ -3771,6 +3808,11 @@ const PUPUK_ESTATES = ["NILAM", "FIRUS", "ZAMRUD", "KNS", "WJA"];
 function pupukFilters(q: Record<string, string>) {
   const conditions = ["estate = @estate"];
   const params: any = { estate: q.estate };
+  // ?id=: just that one transaction (opened from the activity log).
+  if (/^\d+$/.test(String(q.id ?? ""))) {
+    conditions.push("id = @id");
+    params.id = Number(q.id);
+  }
   if (q.jenis_pupuk) {
     conditions.push("jenis_pupuk = @jenis_pupuk");
     params.jenis_pupuk = q.jenis_pupuk;
@@ -3936,6 +3978,7 @@ app.post("/api/pupuk", async (req, res) => {
     module: "PUPUK",
     estate,
     aksi: tipe === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+    ref: { tabel: "pupuk_log", id: row!.id },
     objek: pupukObjek({ jenis_pupuk: jenis, tanggal, blok }),
     detail: [`Jumlah: ${qty} KG`, `Saldo: ${lastSaldo} → ${saldoBaru}`, divisi && `Divisi: ${divisi}`, keterangan && `Keterangan: ${keterangan}`]
       .filter(Boolean)
@@ -4012,6 +4055,7 @@ app.put("/api/pupuk/:id", requireSuperuser, async (req, res) => {
     module: "PUPUK",
     estate: existing.estate,
     aksi: "Edit Transaksi",
+    ref: { tabel: "pupuk_log", id: req.params.id },
     objek: pupukObjek(existing),
     detail: describeChanges(existing, updated, {
       tanggal: "Tanggal",
@@ -4298,6 +4342,8 @@ async function recordKlinikMove(
     // Obat expired / rusak / retur (tujuan DIBUANG): why, and MENUNGGU until a second account checks it.
     alasan?: string | null;
     status?: string | null;
+    // Set by klinikMoveTx: the id of the history row it wrote (for the activity log's link).
+    txId?: number;
   }
 ): Promise<string | null> {
   try {
@@ -4312,12 +4358,14 @@ async function recordKlinikMove(
 type KlinikMove = Parameters<typeof recordKlinikMove>[1];
 async function klinikMoveTx(client: PoolClient, req: express.Request, m: KlinikMove) {
   const alloc = await klinikApply(client, m.klinik, m.obat, m.type, m.qty, m.exp);
-  await execute(
+  const tx = await queryOne<{ id: number }>(
     `INSERT INTO klinik_stock_tx (klinik, obat_kode, type, qty, tujuan, penerima, note, is_correction, user_id, alloc, evidence_id, alasan, status)
-     VALUES (@klinik, @obat, @type, @qty, @tujuan, @penerima, @note, @is_correction, @user_id, @alloc::jsonb, @evidenceId::uuid, @alasan, @status)`,
+     VALUES (@klinik, @obat, @type, @qty, @tujuan, @penerima, @note, @is_correction, @user_id, @alloc::jsonb, @evidenceId::uuid, @alasan, @status)
+     RETURNING id`,
     { ...m, evidenceId: m.evidenceId ?? null, user_id: req.user!.id, alloc: JSON.stringify(alloc), alasan: m.alasan ?? null, status: m.status ?? null },
     client
   );
+  m.txId = tx!.id;
   await syncKlinikStock(client, m.klinik, m.obat);
 }
 
@@ -6187,7 +6235,7 @@ app.post("/api/klinik-stock/transactions", async (req, res) => {
   const exp = type === "IN" ? expired_date || "" : typeof expired_date === "string" ? expired_date : undefined;
   const evidenceId = await claimEvidence(req, res);
   if (evidenceId === undefined) return;
-  const err = await recordKlinikMove(req, {
+  const mv: KlinikMove = {
     klinik,
     obat: obat_kode,
     type,
@@ -6198,7 +6246,8 @@ app.post("/api/klinik-stock/transactions", async (req, res) => {
     note: note || null,
     is_correction: 0,
     evidenceId,
-  });
+  };
+  const err = await recordKlinikMove(req, mv);
   if (err) {
     await releaseEvidence(evidenceId);
     return res.status(400).json({ error: err });
@@ -6207,6 +6256,7 @@ app.post("/api/klinik-stock/transactions", async (req, res) => {
   await logActivity(req, {
     module: "KLINIK",
     estate: klinik,
+    ref: { tabel: "klinik_stock_tx", id: mv.txId },
     aksi: type === "IN" ? "Stok Masuk" : tujuan === TUJUAN_DIBUANG ? "Buang Obat Expired" : "Stok Keluar",
     objek: `${obat.kode} - ${obat.nama}`,
     detail: [movementDetail(qty, undefined, penerima, note), exp !== undefined && `Batch expired: ${expText(exp)}`].filter(Boolean).join("; "),
@@ -6620,6 +6670,11 @@ for (const lr of LEDGER_ROUTES) {
     const conditions = [`t.${l.scope} = @scope`, ...(type ? ["t.type = @type"] : [])];
     const params: any = { scope, type, kode, tz: /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)*$/.test(tz) ? tz : "Asia/Jakarta" };
     if (kode) conditions.push(`t.${l.item} = @kode`);
+    // ?id=: just that one movement (opened from the activity log).
+    if (/^\d+$/.test(String(req.query.id ?? ""))) {
+      conditions.push("t.id = @id");
+      params.id = Number(req.query.id);
+    }
     addWordSearch(search, "m.", conditions, params, [...(master === "obat" ? OBAT_SEARCH : ["satuan"]), "t.penerima", "t.tujuan", "t.note"]);
     if (dateFrom) {
       conditions.push("(t.created_at AT TIME ZONE @tz)::date >= @dateFrom::date");
@@ -6731,6 +6786,7 @@ for (const lr of LEDGER_ROUTES) {
     await logActivity(req, {
       module: lr.module,
       estate: existing[l.scope],
+      ref: { tabel: l.tx, id: existing.id },
       aksi: existing.type === "IN" ? "Edit Stok Masuk" : "Edit Stok Keluar",
       objek: `${existing[l.item]} - ${m?.nama ?? ""}`,
       detail: describeChanges(
@@ -6885,12 +6941,48 @@ app.get("/api/activity-log", async (req, res) => {
     `SELECT * FROM activity_log ${where} ORDER BY created_at DESC, id DESC LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
+  await tautanLog(data);
   const aksiOptions = (
     await queryMany<{ aksi: string }>("SELECT DISTINCT aksi FROM activity_log WHERE module = @module ORDER BY aksi", { module })
   ).map((r) => r.aksi);
 
   res.json({ data, total: Number(total), page: parseInt(page), pageSize: limit, aksiOptions });
 });
+
+// The record each log entry is about, if it is still there: ref_tabel / ref_id (a Nilam transaction as the Stock In /
+// Stock Out row it is mirrored to, which is what the Nilam page lists), ref_ada, and ref_tipe IN / OUT for the
+// gudang / klinik tab it is on. A record since deleted keeps no link (its log still says what it was).
+const LOG_TAUT = ["pupuk_log", "bbm_log", "oli_log", "gudang_stock_tx", "klinik_stock_tx", "stock_in_log", "stock_out_log"];
+async function tautanLog(rows: any[]) {
+  const nilam = rows.filter((r) => r.ref_tabel === "transactions" && r.ref_id).map((r) => r.ref_id);
+  if (nilam.length) {
+    const m = new Map(
+      (await queryMany<{ id: number; mirror_source: string | null; mirror_id: number | null }>("SELECT id, mirror_source, mirror_id FROM transactions WHERE id = ANY(@ids)", { ids: nilam })).map((t) => [
+        t.id,
+        t,
+      ])
+    );
+    for (const r of rows.filter((x) => x.ref_tabel === "transactions")) {
+      const t = m.get(r.ref_id);
+      r.ref_tabel = t?.mirror_source ?? null;
+      r.ref_id = t?.mirror_id ?? null;
+    }
+  }
+  for (const tabel of LOG_TAUT) {
+    const ids = rows.filter((r) => r.ref_tabel === tabel && r.ref_id).map((r) => r.ref_id);
+    if (!ids.length) continue;
+    const bertipe = tabel === "gudang_stock_tx" || tabel === "klinik_stock_tx";
+    const ada = new Map(
+      (await queryMany<{ id: number; type?: string }>(`SELECT id${bertipe ? ", type" : ""} FROM ${tabel} WHERE id = ANY(@ids)`, { ids })).map((x) => [x.id, x])
+    );
+    for (const r of rows.filter((x) => x.ref_tabel === tabel)) {
+      const x = ada.get(r.ref_id);
+      r.ref_ada = !!x;
+      r.ref_tipe = tabel === "stock_in_log" ? "IN" : tabel === "stock_out_log" ? "OUT" : (x?.type ?? null);
+    }
+  }
+  for (const r of rows) if (!LOG_TAUT.includes(r.ref_tabel)) r.ref_ada = false;
+}
 
 // Superusers may correct or remove a log entry's text. This only touches the log itself - the
 // stock data the entry describes is left as is.
@@ -6943,6 +7035,11 @@ app.get("/api/bbm", async (req, res) => {
 
   const conditions: string[] = [];
   const params: any = {};
+  // ?id=: just that one transaction (opened from the activity log).
+  if (/^\d+$/.test(String(req.query.id ?? ""))) {
+    conditions.push("id = @id");
+    params.id = Number(req.query.id);
+  }
 
   wordSearch(search, ["jenis_bbm", "estate", "no_spb", "kode_kendaraan", "keterangan"], conditions, params);
   if (jenis_bbm && BBM_JENIS.includes(jenis_bbm)) {
@@ -8314,6 +8411,11 @@ function checkOliEstate(req: express.Request, res: express.Response, estate: str
 function oliFilters(q: Record<string, string>) {
   const conditions = ["estate = @estate"];
   const params: any = { estate: q.estate };
+  // ?id=: just that one transaction (opened from the activity log).
+  if (/^\d+$/.test(String(q.id ?? ""))) {
+    conditions.push("id = @id");
+    params.id = Number(q.id);
+  }
   if (q.jenis_oli) {
     conditions.push("jenis_oli = @jenis_oli");
     params.jenis_oli = q.jenis_oli;
@@ -8429,6 +8531,7 @@ app.post("/api/oli", async (req, res) => {
     module: "OLI",
     estate,
     aksi: tipe === "MASUK" ? "Stok Masuk" : "Stok Keluar",
+    ref: { tabel: "oli_log", id: row!.id },
     objek: oliObjek({ jenis_oli: jenis, tanggal }),
     detail: [`Jumlah: ${qty} LTR`, `Saldo: ${lastSaldo} → ${saldoBaru}`, no_embrace && `No. BPB: ${no_embrace}`, keterangan && `Keterangan: ${keterangan}`]
       .filter(Boolean)
@@ -8469,6 +8572,7 @@ app.put("/api/oli/:id", requireSuperuser, async (req, res) => {
     module: "OLI",
     estate: existing.estate,
     aksi: "Edit Transaksi",
+    ref: { tabel: "oli_log", id: req.params.id },
     objek: oliObjek(existing),
     detail: describeChanges(existing, updated, {
       tanggal: "Tanggal",
@@ -8801,10 +8905,12 @@ app.post("/api/gudang-stock/transactions/batch", async (req, res) => {
   const ev = await claimBatchEvidence(req, res, rows.length);
   if (!ev) return;
 
+  // The id of each row saved, so its log entry can open it.
+  const idBaris: Record<number, number> = {};
   const ok = await bookBatch(res, ev.ids, async (client, at) => {
     for (const [i, r] of clean.entries()) {
       at(i);
-      const before = await applyMovement(client, req, GUDANG_LEDGER, {
+      const mv: Movement = {
         scope: gudang,
         item: r.item.kode,
         type: r.type,
@@ -8814,15 +8920,18 @@ app.post("/api/gudang-stock/transactions/batch", async (req, res) => {
         note: r.note || null,
         is_correction: 0,
         evidenceId: ev.of(i),
-      });
+      };
+      const before = await applyMovement(client, req, GUDANG_LEDGER, mv);
+      idBaris[i] = mv.txId!;
       if (r.type === "OUT" && r.qty > before) throw new BatchRowError(i, `Baris ${i + 1}: stok ${r.item.kode} tinggal ${before}`);
     }
   });
   if (!ok) return;
   await logActivities(
     req,
-    clean.map((r) => ({
+    clean.map((r, i) => ({
       module: "BARANG" as const,
+      ref: { tabel: "gudang_stock_tx", id: idBaris[i] },
       estate: gudang,
       aksi: r.type === "IN" ? "Stok Masuk" : "Stok Keluar",
       objek: `${r.item.kode} - ${r.item.nama}`,
@@ -8866,6 +8975,8 @@ app.post("/api/klinik-stock/transactions/batch", async (req, res) => {
   const ev = await claimBatchEvidence(req, res, rows.length);
   if (!ev) return;
 
+  // The id of each row saved, so its log entry can open it.
+  const idBaris: Record<number, number> = {};
   const transfers: LoanRow[] = [];
   const ok = await bookBatch(res, ev.ids, async (client, at) => {
     for (const [i, r] of clean.entries()) {
@@ -8875,7 +8986,7 @@ app.post("/api/klinik-stock/transactions/batch", async (req, res) => {
         transfers.push(await bookLoan(client, req, { module: "KLINIK", dari: klinik, ke: r.ke, item: r.item!, qty: r.qty, alasan, tanggal: txTime.getStore()?.slice(0, 10) ?? jakartaToday(), evidenceId: ev.of(i), transfer: true }));
         continue;
       }
-      await klinikMoveTx(client, req, {
+      const mv: KlinikMove = {
         klinik,
         obat: r.obat.kode,
         type: r.type,
@@ -8886,16 +8997,19 @@ app.post("/api/klinik-stock/transactions/batch", async (req, res) => {
         note: r.note || null,
         is_correction: 0,
         evidenceId: ev.of(i),
-      });
+      };
+      await klinikMoveTx(client, req, mv);
+      idBaris[i] = mv.txId!;
     }
   });
   if (!ok) return;
   for (const l of transfers) await logLoan(req, l, "Transfer Baru", transferLogDetail(l));
   await logActivities(
     req,
-    clean.filter((r) => !r.ke).map((r) => ({
+    clean.flatMap((r, i) => (r.ke ? [] : [{ r, i }])).map(({ r, i }) => ({
       module: "KLINIK" as const,
       estate: klinik,
+      ref: { tabel: "klinik_stock_tx", id: idBaris[i] },
       aksi: r.type === "IN" ? "Stok Masuk" : r.buang ? "Buang Obat Expired" : "Stok Keluar",
       objek: `${r.obat.kode} - ${r.obat.nama}`,
       detail: [movementDetail(r.qty, undefined, r.penerima, r.note), r.exp !== undefined && `Batch expired: ${expText(r.exp)}`, `Input Banyak (${clean.length} baris)`]
@@ -8955,6 +9069,8 @@ app.post("/api/pupuk/batch", async (req, res) => {
   const periode = `${INDO_MONTHS[Number(m) - 1]} ${y}`;
   const saldo: { before: number; after: number }[] = [];
   const transfers: LoanRow[] = [];
+  // The id of each row saved, so its log entry can open it.
+  const idBaris: Record<number, number> = {};
   const ok = await bookBatch(res, ev.ids, async (client, at) => {
     await execute("SELECT pg_advisory_xact_lock(hashtext(@key))", { key: `pupuk:${estate}` }, client);
     const run = new Map<string, number>();
@@ -8970,12 +9086,13 @@ app.post("/api/pupuk/batch", async (req, res) => {
         transfers.push(await bookLoan(client, req, { module: "PUPUK", dari: estate, ke: r.ke, item: r.item!, qty: r.qty, alasan, tanggal: tanggal_iso, evidenceId: ev.of(i), transfer: true }));
         continue;
       }
-      await execute(
+      idBaris[i] = (await queryOne<{ id: number }>(
         `INSERT INTO pupuk_log (estate, jenis_pupuk, periode, tanggal, tanggal_iso, divisi, no_embrace, kode_barang, keluar, diterima, saldo_stock, keterangan, blok, ha, pokok, evidence_id)
-         VALUES (@estate, @jenis, @periode, @tanggal, @tanggal_iso, @divisi, '', '', @keluar, @diterima, @after, @keterangan, @blok, @ha, @pokok, @evidenceId::uuid)`,
+         VALUES (@estate, @jenis, @periode, @tanggal, @tanggal_iso, @divisi, '', '', @keluar, @diterima, @after, @keterangan, @blok, @ha, @pokok, @evidenceId::uuid)
+         RETURNING id`,
         { estate, periode, tanggal, tanggal_iso, evidenceId: ev.of(i), ...r, after, keluar: r.tipe === "KELUAR" ? r.qty : null, diterima: r.tipe === "MASUK" ? r.qty : null },
         client
-      );
+      ))!.id;
     }
     for (const jenis of run.keys()) await rechainSaldo("PUPUK", estate, jenis, tanggal_iso, client);
   });
@@ -8991,6 +9108,7 @@ app.post("/api/pupuk/batch", async (req, res) => {
       detail: [`Jumlah: ${r.qty} KG`, `Saldo: ${saldo[i].before} → ${saldo[i].after}`, r.divisi && `Divisi: ${r.divisi}`, r.keterangan && `Keterangan: ${r.keterangan}`, `Input Banyak (${clean.length} baris)`]
         .filter(Boolean)
         .join("; "),
+      ref: { tabel: "pupuk_log", id: idBaris[i] },
     }))
   );
   res.json({ success: true, count: clean.length });
@@ -9026,6 +9144,8 @@ app.post("/api/oli/batch", async (req, res) => {
   const { tanggal, periode } = oliDate(tanggal_iso);
   const saldo: { before: number; after: number }[] = [];
   const transfers: LoanRow[] = [];
+  // The id of each row saved, so its log entry can open it.
+  const idBaris: Record<number, number> = {};
   const ok = await bookBatch(res, ev.ids, async (client, at) => {
     await execute("SELECT pg_advisory_xact_lock(hashtext(@key))", { key: `oli:${estate}` }, client);
     const run = new Map<string, number>();
@@ -9041,12 +9161,13 @@ app.post("/api/oli/batch", async (req, res) => {
         transfers.push(await bookLoan(client, req, { module: "OLI", dari: estate, ke: r.ke, item: r.item!, qty: r.qty, alasan, tanggal: tanggal_iso, evidenceId: ev.of(i), transfer: true }));
         continue;
       }
-      await execute(
+      idBaris[i] = (await queryOne<{ id: number }>(
         `INSERT INTO oli_log (estate, jenis_oli, periode, tanggal, tanggal_iso, no_embrace, diterima, pemakaian, saldo_stock, keterangan, evidence_id)
-         VALUES (@estate, @jenis, @periode, @tanggal, @tanggal_iso, @no_embrace, @diterima, @pemakaian, @after, @keterangan, @evidenceId::uuid)`,
+         VALUES (@estate, @jenis, @periode, @tanggal, @tanggal_iso, @no_embrace, @diterima, @pemakaian, @after, @keterangan, @evidenceId::uuid)
+         RETURNING id`,
         { estate, periode, tanggal, tanggal_iso, evidenceId: ev.of(i), ...r, after, diterima: r.tipe === "MASUK" ? r.qty : null, pemakaian: r.tipe === "PEMAKAIAN" ? r.qty : null },
         client
-      );
+      ))!.id;
     }
     for (const jenis of run.keys()) await rechainSaldo("OLI", estate, jenis, tanggal_iso, client);
   });
@@ -9062,6 +9183,7 @@ app.post("/api/oli/batch", async (req, res) => {
       detail: [`Jumlah: ${r.qty} LTR`, `Saldo: ${saldo[i].before} → ${saldo[i].after}`, r.no_embrace && `No. BPB: ${r.no_embrace}`, r.keterangan && `Keterangan: ${r.keterangan}`, `Input Banyak (${clean.length} baris)`]
         .filter(Boolean)
         .join("; "),
+      ref: { tabel: "oli_log", id: idBaris[i] },
     }))
   );
   res.json({ success: true, count: clean.length });

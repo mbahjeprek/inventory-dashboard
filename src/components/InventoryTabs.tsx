@@ -31,6 +31,8 @@ export function useInventoryTab(): [InventoryTab, (t: InventoryTab) => void] {
     setParams(
       (cur) => {
         const next = new URLSearchParams(cur);
+        // A transaction opened from the activity log (?tx=) is on its own tab only.
+        next.delete("tx");
         if (t === "stok") next.delete("tab");
         else next.set("tab", t);
         return next;

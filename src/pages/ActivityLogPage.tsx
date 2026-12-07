@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, X, Pencil, Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Search, ChevronLeft, ChevronRight, X, Pencil, Trash2, Link2 } from "lucide-react";
+import { tautanLog } from "../lib/logRef";
 import { api, errorText, type ActivityLog } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useShownEstates } from "../hooks/useEstateFilter";
@@ -46,6 +48,7 @@ export function ActivityLogPage({
   estateLock?: string;
   onClose?: () => void;
 }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   // Editing / deleting log entries stays superuser-only; the estate filter lists the account's estates.
   const isSuperuser = user?.role === "superuser";
@@ -266,15 +269,37 @@ export function ActivityLogPage({
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => (
-                  <tr key={r.id}>
+                rows.map((r) => {
+                  // A Stok Masuk / Keluar (or its edit) whose transaction is still there opens it when clicked.
+                  const ke = tautanLog(r);
+                  return (
+                  <tr
+                    key={r.id}
+                    onClick={(e) => {
+                      if (!ke || (e.target as HTMLElement).closest("button")) return;
+                      onClose?.();
+                      navigate(ke);
+                    }}
+                    title={ke ? "Klik untuk membuka transaksinya" : undefined}
+                    className={ke ? "cursor-pointer hover:bg-[#fff8e1]" : undefined}
+                  >
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{formatWaktu(r.created_at)}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">{r.nama || r.username || "-"}</td>
                     {!noEstate && <td className="px-4 py-2.5">{r.estate || "-"}</td>}
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${aksiTone(r.aksi)}`}>{r.aksi}</span>
                     </td>
-                    <td className="col-grow px-4 py-2.5">{r.objek || "-"}</td>
+                    <td className="col-grow px-4 py-2.5">
+                      {ke ? (
+                        <span className="inline-flex items-start gap-1.5 text-[var(--accent-blue)] font-medium hover:underline">
+                          <Link2 size={14} className="shrink-0 mt-0.5" />
+                          {r.objek || "-"}
+                        </span>
+                      ) : (
+                        r.objek || "-"
+                      )}
+                      {r.ref_tabel && !r.ref_ada && <div className="text-[11px] text-[var(--text-muted)] italic">data aslinya sudah dihapus</div>}
+                    </td>
                     <td className="col-grow px-4 py-2.5 text-xs text-[var(--text-secondary)]">{r.detail || "-"}</td>
                     {isSuperuser && (
                       <td className="px-4 py-2.5 text-right">
@@ -297,7 +322,8 @@ export function ActivityLogPage({
                       </td>
                     )}
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

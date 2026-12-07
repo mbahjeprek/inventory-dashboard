@@ -12,6 +12,8 @@ import { can, canEditRow, canAttachEvidence } from "../lib/access";
 import { EvidenceLink, AttachEvidenceButton } from "./EvidenceInput";
 import { loanLink, loanTag } from "../lib/opname";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "./SorotTxBanner";
 
 const formatWaktu = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -42,12 +44,14 @@ export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; 
   const [dateTo, setDateTo] = useState(() => bulanIni()[1]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  // Opened from the activity log (?tx=): only that movement, marked.
+  const [tx, lepasTx] = useSorotTx();
   const [editing, setEditing] = useState<LedgerTx | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<LedgerTx | null>(null);
   const pageSize = 25;
   const colCount = 8 + (showTujuan ? 1 : 0) + (showActions ? 1 : 0);
 
-  const query = () => ({ type, search, dateFrom, dateTo });
+  const query = (): Record<string, string | number> => (tx ? { type, id: tx } : { type, search, dateFrom, dateTo });
 
   // diam: the background refresh (useAutoRefresh) keeps the rows on screen.
   const urutLoad = useRef(0);
@@ -64,11 +68,12 @@ export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; 
     });
   };
   useAutoRefresh(() => load(true));
+  useGulirKeTx(tx, rows);
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope.kind, scope.name, type, page, dateFrom, dateTo, refreshKey]);
+  }, [scope.kind, scope.name, type, page, dateFrom, dateTo, refreshKey, tx]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -166,6 +171,7 @@ export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; 
         </PeriodeFilter>
       </div>
 
+      {tx && <SorotTxBanner tx={tx} onLepas={lepasTx} ada={loading || rows.length > 0} />}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
@@ -200,7 +206,7 @@ export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; 
                 </tr>
               ) : (
                 rows.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} id={`tx-${r.id}`} className={r.id === tx ? SOROT_ROW : undefined}>
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">
                       {formatWaktu(r.created_at)}
                       {inputNote(r) && <div className="text-[11px] text-[var(--text-muted)]">{inputNote(r)}</div>}

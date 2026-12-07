@@ -685,6 +685,11 @@ export type ActivityLog = {
   detail: string | null;
   username: string | null;
   nama: string | null;
+  // The record the entry is about (see src/lib/logRef.ts): still there (ref_ada), and IN / OUT for a gudang / klinik one.
+  ref_tabel?: string | null;
+  ref_id?: number | null;
+  ref_ada?: boolean;
+  ref_tipe?: "IN" | "OUT" | null;
 };
 
 export type BbmSummary = {

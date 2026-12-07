@@ -11,6 +11,8 @@ import { fetchAllRows, type TableReport } from "../lib/printTable";
 import { EvidenceLink } from "../components/EvidenceInput";
 import { tanggalWaktu } from "../lib/datetime";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "../components/SorotTxBanner";
 
 const TUJUAN_OPTIONS = ["NILAM", "FIRUS", "ZAMRUD", "KNS", "WJA"];
 
@@ -27,6 +29,8 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
   const [dateTo, setDateTo] = useState(() => bulanIni()[1]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  // Opened from the activity log (?tx=): only that transaction, marked.
+  const [tx, lepasTx] = useSorotTx();
   const { user } = useAuth();
   // Edit / delete buttons follow the account's ticked permissions (Pengguna); the Aksi column shows
   // when it may do either.
@@ -42,7 +46,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
   const load = (diam = false) => {
     if (!diam) setLoading(true);
     const n = ++urutLoad.current;
-    api.stockOut({ search, tujuan, dateFrom, dateTo, page, pageSize }).then((res) => {
+    api.stockOut(tx ? { id: tx, page, pageSize } : { search, tujuan, dateFrom, dateTo, page, pageSize }).then((res) => {
       // An older request (e.g. a background refresh with the filters before) answering late is ignored.
       if (n !== urutLoad.current) return;
       setItems(res.data);
@@ -52,11 +56,12 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
     });
   };
   useAutoRefresh(() => load(true));
+  useGulirKeTx(tx, items);
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, tujuan, dateFrom, dateTo]);
+  }, [page, tujuan, dateFrom, dateTo, tx]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -161,6 +166,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
         </PeriodeFilter>
       </div>
 
+      {tx && <SorotTxBanner tx={tx} onLepas={lepasTx} ada={loading || items.length > 0} />}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
@@ -192,7 +198,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
                 </tr>
               ) : (
                 items.map((r) => (
-                  <tr key={r.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] ${r.id === tx ? SOROT_ROW : ""}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{tanggalWaktu(r.tanggal_keluar_iso, r.input_at ?? r.created_at, r.tanggal_keluar)}</td>
                     <td className="px-4 py-2.5 font-mono text-xs text-[var(--text-secondary)]">{r.kode}</td>
                     <td className="col-grow px-4 py-2.5">{r.nama}</td>

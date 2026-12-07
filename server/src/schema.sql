@@ -292,6 +292,9 @@ CREATE TABLE IF NOT EXISTS activity_log (
   username TEXT,
   nama TEXT
 );
+-- The record a log entry is about (e.g. ref_tabel 'pupuk_log', ref_id 722), so the log can open it.
+ALTER TABLE activity_log ADD COLUMN IF NOT EXISTS ref_tabel TEXT;
+ALTER TABLE activity_log ADD COLUMN IF NOT EXISTS ref_id INTEGER;
 CREATE INDEX IF NOT EXISTS idx_activity_module_time ON activity_log(module, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_activity_estate ON activity_log(estate);
 

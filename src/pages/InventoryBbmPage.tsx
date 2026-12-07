@@ -24,6 +24,8 @@ import { EvidenceLink, AttachEvidenceButton } from "../components/EvidenceInput"
 import { tanggalWaktu } from "../lib/datetime";
 import { loanLink, loanTag } from "../lib/opname";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "../components/SorotTxBanner";
 
 const JENIS_OPTIONS = JENIS_BBM;
 
@@ -45,6 +47,8 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
   const [dateTo, setDateTo] = useState(() => bulanIni()[1]);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  // Opened from the activity log (?tx=): only that transaction, marked.
+  const [tx, lepasTx] = useSorotTx();
   const [showTransaksi, setShowTransaksi] = useState(false);
   const [showBatch, setShowBatch] = useState(false);
   // Pinjam BBM pribadi karyawan (given back in liters when the stock comes; see Pinjaman & Transfer)
@@ -83,7 +87,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
   const load = (diam = false) => {
     if (!diam) setLoading(true);
     const n = ++urutLoad.current;
-    api.bbm({ search, jenis_bbm: jenisBbm, lokasi, kode_kendaraan: alat, dateFrom, dateTo, page, pageSize }).then((res) => {
+    api.bbm(tx ? { id: tx, ...(lokasiLock ? { lokasi: lokasiLock } : {}), page, pageSize } : { search, jenis_bbm: jenisBbm, lokasi, kode_kendaraan: alat, dateFrom, dateTo, page, pageSize }).then((res) => {
       // An older request (e.g. a background refresh with the filters before) answering late is ignored.
       if (n !== urutLoad.current) return;
       setRows(res.data);
@@ -95,6 +99,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
     });
   };
   useAutoRefresh(() => (load(true), loadSummary()));
+  useGulirKeTx(tx, rows);
 
   useEffect(() => {
     api.bbmLokasiOptions().then(setLokasiOptions);
@@ -113,7 +118,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, jenisBbm, lokasi, alat, dateFrom, dateTo]);
+  }, [page, jenisBbm, lokasi, alat, dateFrom, dateTo, tx]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -403,6 +408,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
         stock in <span className="font-medium text-[var(--text-primary)]">{diterimaSum.toLocaleString("id-ID")} LTR</span>
       </div>
 
+      {tx && <SorotTxBanner tx={tx} onLepas={lepasTx} ada={loading || rows.length > 0} />}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
@@ -440,7 +446,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
                 </tr>
               ) : (
                 rows.map((r) => (
-                  <tr key={r.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] ${r.id === tx ? SOROT_ROW : ""}`}>
                     {/* The jenis's colour down the row's left edge, and its name as a pill. */}
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)] text-xs" style={{ boxShadow: `inset 4px 0 0 ${JENIS_TONE_WARNA[jenisBbmTone(r.jenis_bbm)]}` }}>
                       {r.periode || "-"}
