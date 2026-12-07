@@ -759,6 +759,8 @@ export type Pinjaman = {
   tanggal_iso: string;
   created_at: string;
   dibuat_oleh: string;
+  // The account that recorded it (it may edit its own transfer).
+  user_id?: number | null;
   evidence_id: string | null;
   kembali: { qty: number; tanggal_iso: string; created_at?: string | null; note: string; batal: boolean; oleh: string; evidence_id: string | null }[];
 };
@@ -2189,6 +2191,9 @@ export const api = {
   // Superuser only, a Dibatalkan / Lunas loan: removed with its movement rows in both estates.
   deletePinjaman: (id: number, catatan: string) =>
     req<{ success: boolean }>(`/api/pinjaman/${id}/delete`, { method: "POST", body: JSON.stringify({ catatan }) }),
+  // Edit a transfer: its rows in both estates are booked again with the new tanggal / jumlah / keterangan.
+  editTransfer: (id: number, body: { tanggal_iso: string; qty: number; alasan: string; catatan: string }) =>
+    req<{ success: boolean }>(`/api/pinjaman/${id}/edit`, { method: "POST", body: JSON.stringify(body) }),
 
   opnameList: (params: Record<string, string | number>) =>
     req<{ data: OpnameListRow[]; total: number; page: number; pageSize: number }>(

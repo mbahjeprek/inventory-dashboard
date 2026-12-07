@@ -9213,6 +9213,8 @@ type LoanRow = {
   alasan: string;
   tanggal_iso: string;
   pemberi?: string;
+  user_id?: number | null;
+  evidence_id?: string | null;
 };
 const loanLabel = (l: Pick<LoanRow, "id" | "jenis">) => `${l.jenis === "TRANSFER" ? "Transfer" : l.jenis === "PRIBADI" ? "Pinjaman Pribadi" : "Pinjaman"} #${l.id}`;
 // Who lent: the estate, or for a Pinjaman Pribadi the person.
@@ -9842,6 +9844,57 @@ app.post("/api/pinjaman/:id/batal", (req, res) => loanBack(req, res, true));
 // both estates. Everything lent has come back by then, so the stock ends where it is: Nilam's items
 // counters are booked back, and a BBM / pupuk / oli saldo row between the loan and its return drops the
 // loan's qty again (it was counted in there). An open loan is cancelled or returned first.
+// Takes a loan's stock rows out of both estates (Hapus, and Edit Transfer before booking it again): a transfer is
+// sent back first (refused when the receiving estate has used it), then every row of both sides is removed and the
+// saldo after them follows. Refused (StockError) when a stok opname approved on / after `sejak` (default: the loan's
+// day) already counted the stock with the loan in it.
+async function lepasBarisLoan(client: PoolClient, req: express.Request, l: LoanRow, aksi: string, alasan: string, sejak?: string) {
+  // A stok opname approved after the loan counted the stock with the loan in it: taking the loan's rows
+  // out afterwards would leave one side off by its qty (the count stays, the movement goes).
+  const counted = await queryOne<{ estate: string; tanggal: string }>(
+    "SELECT estate, tanggal FROM opname WHERE module = @module AND estate = ANY(@estates::text[]) AND status = 'APPROVED' AND tanggal >= @tgl ORDER BY tanggal DESC LIMIT 1",
+    { module: l.module, estates: [l.dari_estate, l.ke_estate], tgl: sejak ?? l.tanggal_iso },
+    client
+  );
+  if (counted)
+    throw new StockError(
+      `Sudah ada stok opname ${counted.estate} tanggal ${counted.tanggal.split("-").reverse().join("/")} setelah ${l.jenis === "TRANSFER" ? "transfer" : "pinjaman"} ini, yang sudah menghitung stoknya. ${aksi} akan membuat saldo meleset; koreksi lewat stok opname / koreksi stok saja.`
+    );
+  // A transfer never came back: send it back first (refused when the receiving estate has used
+  // it), so removing every row of both sides below leaves the stock as before the transfer.
+  if (l.jenis === "TRANSFER") {
+    const back = `${aksi} ${loanLabel(l)}: ${alasan}`;
+    await loanTransfer(client, req, l, l.ke_estate, l.dari_estate, l.qty, back, back, null, isSaldoModule(l.module) ? l.tanggal_iso : undefined);
+  }
+  const pid = { pid: l.id };
+  if (l.module === "GUDANG") {
+    const txs = await queryMany<{ item_id: number; type: "IN" | "OUT"; qty: number }>(
+      "SELECT item_id, type, qty FROM transactions WHERE pinjaman_id = @pid ORDER BY id",
+      pid,
+      client
+    );
+    for (const t of txs) await applyStockEffect(client, t.item_id, t.type, t.qty, -1);
+    for (const t of ["transactions", "stock_in_log", "stock_out_log", "gudang_stock_tx"]) await execute(`DELETE FROM ${t} WHERE pinjaman_id = @pid`, pid, client);
+  } else if (l.module === "KLINIK") {
+    await execute("DELETE FROM klinik_stock_tx WHERE pinjaman_id = @pid", pid, client);
+  } else {
+    const t = SALDO_LEDGER[l.module as SaldoModule];
+    const rows = await queryMany<{ id: number; iso: string; estate: string; jenis: string; pinjam: number }>(
+      `SELECT id, tanggal_iso iso, ${t.estate} estate, ${t.jenis} jenis, pinjam FROM ${t.table} WHERE pinjaman_id = @pid ORDER BY tanggal_iso, id`,
+      pid,
+      client
+    );
+    await execute(`DELETE FROM ${t.table} WHERE pinjaman_id = @pid`, pid, client);
+    // The saldo of every row after the loan's rows no longer carries them.
+    const from = new Map<string, { estate: string; jenis: string; iso: string }>();
+    for (const r of rows) {
+      const k = `${r.estate}|${r.jenis}`;
+      if (!from.has(k) || r.iso < from.get(k)!.iso) from.set(k, r);
+    }
+    for (const f of from.values()) await rechainSaldo(l.module as SaldoModule, f.estate, f.jenis, f.iso, client);
+  }
+}
+
 app.post("/api/pinjaman/:id/delete", async (req, res) => {
   if (req.user!.role !== "superuser") return res.status(403).json({ error: "Hanya Super User yang bisa menghapus pinjaman" });
   const alasan = String(req.body?.catatan ?? "").trim();
@@ -9852,52 +9905,8 @@ app.post("/api/pinjaman/:id/delete", async (req, res) => {
     const l = await queryOne<LoanRow>("SELECT * FROM pinjaman WHERE id = @id FOR UPDATE", { id: Number(req.params.id) || 0 }, client);
     if (!l) return refuse(res, 404, "Pinjaman tidak ditemukan");
     if (l.status === "DIPINJAM") return refuse(res, 400, "Pinjaman ini belum kembali. Batalkan atau kembalikan dulu, baru bisa dihapus.");
-    // A stok opname approved after the loan counted the stock with the loan in it: taking the loan's rows
-    // out afterwards would leave one side off by its qty (the count stays, the movement goes).
-    const counted = await queryOne<{ estate: string; tanggal: string }>(
-      "SELECT estate, tanggal FROM opname WHERE module = @module AND estate = ANY(@estates::text[]) AND status = 'APPROVED' AND tanggal >= @tgl ORDER BY tanggal DESC LIMIT 1",
-      { module: l.module, estates: [l.dari_estate, l.ke_estate], tgl: l.tanggal_iso },
-      client
-    );
-    if (counted)
-      return refuse(
-        res,
-        400,
-        `Sudah ada stok opname ${counted.estate} tanggal ${counted.tanggal.split("-").reverse().join("/")} setelah pinjaman ini, yang sudah menghitung stoknya. Menghapus pinjaman akan membuat saldo meleset; koreksi lewat stok opname / koreksi stok saja.`
-      );
-    // A transfer never came back: send it back first (refused when the receiving estate has used
-    // it), so removing every row of both sides below leaves the stock as before the transfer.
-    if (l.jenis === "TRANSFER") {
-      const back = `Hapus ${loanLabel(l)}: ${alasan}`;
-      await loanTransfer(client, req, l, l.ke_estate, l.dari_estate, l.qty, back, back, null, isSaldoModule(l.module) ? l.tanggal_iso : undefined);
-    }
+    await lepasBarisLoan(client, req, l, "Hapus", alasan);
     const pid = { pid: l.id };
-    if (l.module === "GUDANG") {
-      const txs = await queryMany<{ item_id: number; type: "IN" | "OUT"; qty: number }>(
-        "SELECT item_id, type, qty FROM transactions WHERE pinjaman_id = @pid ORDER BY id",
-        pid,
-        client
-      );
-      for (const t of txs) await applyStockEffect(client, t.item_id, t.type, t.qty, -1);
-      for (const t of ["transactions", "stock_in_log", "stock_out_log", "gudang_stock_tx"]) await execute(`DELETE FROM ${t} WHERE pinjaman_id = @pid`, pid, client);
-    } else if (l.module === "KLINIK") {
-      await execute("DELETE FROM klinik_stock_tx WHERE pinjaman_id = @pid", pid, client);
-    } else {
-      const t = SALDO_LEDGER[l.module as SaldoModule];
-      const rows = await queryMany<{ id: number; iso: string; estate: string; jenis: string; pinjam: number }>(
-        `SELECT id, tanggal_iso iso, ${t.estate} estate, ${t.jenis} jenis, pinjam FROM ${t.table} WHERE pinjaman_id = @pid ORDER BY tanggal_iso, id`,
-        pid,
-        client
-      );
-      await execute(`DELETE FROM ${t.table} WHERE pinjaman_id = @pid`, pid, client);
-      // The saldo of every row after the loan's rows no longer carries them.
-      const from = new Map<string, { estate: string; jenis: string; iso: string }>();
-      for (const r of rows) {
-        const k = `${r.estate}|${r.jenis}`;
-        if (!from.has(k) || r.iso < from.get(k)!.iso) from.set(k, r);
-      }
-      for (const f of from.values()) await rechainSaldo(l.module as SaldoModule, f.estate, f.jenis, f.iso, client);
-    }
     await execute("DELETE FROM pinjaman_kembali WHERE pinjaman_id = @pid", pid, client);
     await execute("DELETE FROM pinjaman WHERE id = @pid", pid, client);
     return l;
@@ -9914,6 +9923,67 @@ app.post("/api/pinjaman/:id/delete", async (req, res) => {
     l.jenis === "TRANSFER" ? "Hapus Transfer" : "Hapus Pinjaman",
     `${l.jenis === "TRANSFER" ? `Stok kembali ke ${l.dari_estate}` : `Status: ${l.status === "LUNAS" ? "Lunas" : "Dibatalkan"}`}; ${fmtLoanQty(l.qty, l.satuan)} ${l.dari_estate} → ${l.ke_estate}; Alasan: ${alasan}`
   );
+  res.json({ success: true });
+});
+
+// Edit a transfer (tanggal, jumlah, keterangan): its rows in both estates are taken out and booked again with the
+// new values under the same Transfer number, in one transaction - refused (nothing changed) when the receiving
+// estate already used the stock, a stok opname since counted it, or the sending estate hasn't enough on the new day.
+// Super User, or the account that recorded it (with Input Pinjaman for its module).
+app.post("/api/pinjaman/:id/edit", async (req, res) => {
+  const catatan = String(req.body?.catatan ?? "").trim();
+  const alasan = String(req.body?.alasan ?? "").trim();
+  const tanggal = String(req.body?.tanggal_iso ?? "");
+  const qty = Number(req.body?.qty);
+  if (!catatan) return res.status(400).json({ error: "Alasan perubahan wajib diisi" });
+  if (!alasan) return res.status(400).json({ error: "Keterangan wajib diisi" });
+  if (!isRealDate(tanggal) || tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid" });
+  if (!Number.isFinite(qty) || qty <= 0) return res.status(400).json({ error: "Jumlah harus lebih dari 0" });
+  let hasil: { lama: LoanRow; baru: LoanRow } | null;
+  try {
+    hasil = await withTransaction(async (client) => {
+      const l = await queryOne<LoanRow>("SELECT * FROM pinjaman WHERE id = @id FOR UPDATE", { id: Number(req.params.id) || 0 }, client);
+      if (!l) return refuse(res, 404, "Transfer tidak ditemukan");
+      if (l.jenis !== "TRANSFER") return refuse(res, 400, "Hanya transfer yang bisa diedit di sini");
+      const boleh = req.user!.role === "superuser" || (l.user_id === req.user!.id && canLoan(req.user!, l.module, "input"));
+      if (!boleh) return refuse(res, 403, "Hanya Super User atau yang mencatat transfer ini yang bisa mengeditnya");
+      if (loanWhole(l.module, l.dari_estate, l.ke_estate) && !Number.isInteger(qty)) return refuse(res, 400, "Jumlah transfer harus bilangan bulat");
+      const sejak = tanggal < l.tanggal_iso ? tanggal : l.tanggal_iso;
+      await lepasBarisLoan(client, req, l, "Edit", catatan, sejak);
+      const pid = { pid: l.id };
+      await execute("DELETE FROM pinjaman_kembali WHERE pinjaman_id = @pid", pid, client);
+      const baru = (await queryOne<LoanRow>(
+        "UPDATE pinjaman SET qty = @qty, tanggal_iso = @tanggal, alasan = @alasan WHERE id = @pid RETURNING *",
+        { ...pid, qty: round3(qty), tanggal, alasan },
+        client
+      ))!;
+      await loanTransfer(
+        client,
+        req,
+        baru,
+        baru.dari_estate,
+        baru.ke_estate,
+        baru.qty,
+        `Transfer ke ${baru.ke_estate} (Transfer #${baru.id}): ${alasan}`,
+        `Transfer dari ${baru.dari_estate} (Transfer #${baru.id}): ${alasan}`,
+        baru.evidence_id ?? null,
+        tanggal
+      );
+      return { lama: l, baru };
+    });
+  } catch (e) {
+    // e.g. the receiving estate already used the stock, or the sending estate hasn't enough: nothing was changed.
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  if (!hasil) return;
+  const { lama, baru } = hasil;
+  const ubah = [
+    lama.tanggal_iso !== baru.tanggal_iso && `Tanggal: ${lama.tanggal_iso} → ${baru.tanggal_iso}`,
+    Number(lama.qty) !== Number(baru.qty) && `Jumlah: ${fmtLoanQty(lama.qty, lama.satuan)} → ${fmtLoanQty(baru.qty, baru.satuan)}`,
+    lama.alasan !== baru.alasan && `Keterangan: ${lama.alasan} → ${baru.alasan}`,
+  ].filter(Boolean);
+  await logLoan(req, baru, "Edit Transfer", `${ubah.length ? ubah.join("; ") : "Tidak ada perubahan"}; ${baru.dari_estate} → ${baru.ke_estate}; Alasan: ${catatan}`);
   res.json({ success: true });
 });
 

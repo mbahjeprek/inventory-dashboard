@@ -71,6 +71,7 @@ export function PinjamanPage() {
   const [creating, setCreating] = useState<"" | "PINJAM" | "TRANSFER" | "BATCH" | "PRIBADI">("");
   const [returning, setReturning] = useState<{ loan: Pinjaman; batal: boolean } | null>(null);
   const [deleting, setDeleting] = useState<Pinjaman | null>(null);
+  const [editingTf, setEditingTf] = useState<Pinjaman | null>(null);
   const refreshOpen = useOpenPinjaman((s) => s.refresh);
   // Cari (both tabs): sent 300 ms after the last key.
   // ?q= (from a "Pinjaman #N" / "Transfer #N" link) starts the search with that number.
@@ -109,6 +110,7 @@ export function PinjamanPage() {
     setCreating("");
     setReturning(null);
     setDeleting(null);
+    setEditingTf(null);
     setReload((n) => n + 1);
     refreshOpen();
   };
@@ -333,6 +335,14 @@ export function PinjamanPage() {
                           )}
                         </div>
                       )}
+                      {l.jenis === "TRANSFER" && (user?.role === "superuser" || (!!user && l.user_id === user.id)) && (
+                        <button
+                          onClick={() => setEditingTf(l)}
+                          className="text-xs px-2.5 py-1.5 mr-1.5 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                        >
+                          Edit
+                        </button>
+                      )}
                       {user?.role === "superuser" && l.status !== "DIPINJAM" && (
                         <button
                           onClick={() => setDeleting(l)}
@@ -356,6 +366,7 @@ export function PinjamanPage() {
       {creating && creating !== "BATCH" && creating !== "PRIBADI" && <CreatePinjamanModal jenis={creating} modules={inputModules} myEstates={myEstates} onClose={() => setCreating("")} onSuccess={done} />}
       {returning && <KembaliModal loan={returning.loan} batal={returning.batal} onClose={() => setReturning(null)} onSuccess={done} />}
       {deleting && <HapusModal loan={deleting} onClose={() => setDeleting(null)} onSuccess={done} />}
+      {editingTf && <EditTransferModal loan={editingTf} onClose={() => setEditingTf(null)} onSuccess={done} />}
     </div>
   );
 }
@@ -829,6 +840,72 @@ function KembaliModal({ loan, batal, onClose, onSuccess }: { loan: Pinjaman; bat
         className={`w-full py-2.5 rounded-md text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 ${batal ? "bg-[var(--accent-red)]" : "bg-[var(--accent-blue)]"}`}
       >
         {submitting ? "Menyimpan..." : batal ? "Batalkan Pinjaman" : "Simpan Pengembalian"}
+      </button>
+    </Modal>
+  );
+}
+
+// Edit a transfer (tanggal, jumlah, keterangan): the server takes its rows in both estates out and books them again
+// with the new values under the same number - refused, with nothing changed, when the receiving estate already used
+// the stock, a stok opname since counted it, or the sending estate hasn't enough.
+function EditTransferModal({ loan, onClose, onSuccess }: { loan: Pinjaman; onClose: () => void; onSuccess: () => void }) {
+  const [tanggal, setTanggal] = useState(loan.tanggal_iso);
+  // In the Indonesian way parseNum reads back: "383.870" (thousands), "1,375" (decimal).
+  const [jumlah, setJumlah] = useState(Number(loan.qty).toLocaleString("id-ID", { maximumFractionDigits: 3 }));
+  const [ket, setKet] = useState(loan.alasan);
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async () => {
+    setError("");
+    const qty = parseNum(jumlah);
+    if (!tanggal) return setError("Tanggal wajib diisi");
+    if (!(qty > 0)) return setError("Jumlah harus lebih dari 0");
+    if (!ket.trim()) return setError("Keterangan wajib diisi");
+    if (!note.trim()) return setError("Alasan perubahan wajib diisi");
+    setSubmitting(true);
+    try {
+      await api.editTransfer(loan.id, { tanggal_iso: tanggal, qty, alasan: ket.trim(), catatan: note.trim() });
+      onSuccess();
+    } catch (e) {
+      setError(errorText(e, "Gagal mengedit transfer", true));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal title="Edit Transfer" subtitle={`Transfer #${loan.id} · ${loan.nama} · ${loan.dari_estate} → ${loan.ke_estate}`} onClose={onClose}>
+      <p className="text-xs rounded-md px-3 py-2 bg-[var(--accent-blue-bg)] text-[var(--accent-blue)]">
+        Stok Keluar di {loan.dari_estate} dan Stok Masuk di {loan.ke_estate} ikut berubah sesuai data baru (nomor transfer tetap). Ditolak kalau {loan.ke_estate} sudah
+        memakai stoknya, sudah ada stok opname sesudahnya, atau stok {loan.dari_estate} tidak cukup.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className={labelCls}>Tanggal</label>
+          <input type="date" value={tanggal} max={localToday()} onChange={(e) => setTanggal(e.target.value)} className={inputCls} />
+        </div>
+        <div>
+          <label className={labelCls}>Jumlah ({loan.satuan})</label>
+          <input inputMode="decimal" value={jumlah} onChange={(e) => setJumlah(e.target.value)} className={inputCls} />
+        </div>
+      </div>
+      <div>
+        <label className={labelCls}>Keterangan</label>
+        <input value={ket} onChange={(e) => setKet(e.target.value)} className={inputCls} />
+      </div>
+      <div>
+        <label className={labelCls}>Alasan perubahan</label>
+        <input value={note} onChange={(e) => setNote(e.target.value)} className={inputCls} placeholder="cth. salah input jumlah" />
+      </div>
+      {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
+      <button
+        onClick={submit}
+        disabled={submitting}
+        className="w-full py-2.5 rounded-md text-sm font-medium text-white bg-[var(--accent-blue)] hover:opacity-90 disabled:opacity-50"
+      >
+        {submitting ? "Menyimpan..." : "Simpan Perubahan"}
       </button>
     </Modal>
   );
