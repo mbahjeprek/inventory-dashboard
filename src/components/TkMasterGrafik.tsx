@@ -292,6 +292,40 @@ export function TkMasterGrafik() {
   };
   const halaman = useRef<HTMLDivElement>(null);
   const [cetakBusy, setCetakBusy] = useState(false);
+  const syncBusy = useRef(false);
+  const [syncStatus, setSyncStatus] = useState<{ aktif: boolean; teks: string } | null>(null);
+  const sinkronSemua = async () => {
+    if (syncBusy.current) return;
+    syncBusy.current = true;
+    let berhasil = 0;
+    let gagal = 0;
+    const gagalMuat: string[] = [];
+    try {
+      for (const k of kebuns) {
+        setSyncStatus({ aktif: true, teks: `Memeriksa sumber Google Sheets ${k.key}…` });
+        try {
+          const terbaru = await api.tk(k.pt, k.kebun);
+          for (const s of terbaru.sumber) {
+            setSyncStatus({ aktif: true, teks: `Sinkronisasi ${k.key}: ${s.judul || `Sumber #${s.id}`}…` });
+            try {
+              await api.tkSumberSync(k.pt, s.id);
+              berhasil++;
+            } catch {
+              gagal++;
+            }
+          }
+          const d = terbaru.sumber.length ? await api.tk(k.pt, k.kebun) : terbaru;
+          setData((c) => ({ ...c, [k.key]: d }));
+        } catch {
+          gagalMuat.push(k.key);
+        }
+      }
+      const ringkas = berhasil || gagal ? `${berhasil} sumber berhasil, ${gagal} gagal.` : gagalMuat.length ? "Tidak ada sumber yang berhasil disinkronkan." : "Belum ada Google Sheets yang tertaut.";
+      setSyncStatus({ aktif: false, teks: `${ringkas}${gagalMuat.length ? ` Data gagal dimuat: ${gagalMuat.join(", ")}.` : ""}${gagal ? " Cek rincian kegagalan di menu Tenaga Kerja & Areal." : ""}` });
+    } finally {
+      syncBusy.current = false;
+    }
+  };
   const cetakLayar = async () => {
     setCetakBusy(true);
     try {
@@ -306,7 +340,7 @@ export function TkMasterGrafik() {
 
   if (!kebuns.length) return null;
   if (memuat && !sets.length) return <div className="text-sm text-[var(--text-muted)]">Memuat grafik tenaga kerja...</div>;
-  if (!sets.length) return <div className="text-sm text-[var(--text-muted)]">Belum ada data BKM untuk estate yang bisa dibuka akun ini.</div>;
+
 
   return (
     <div ref={halaman} className="space-y-4">
@@ -332,10 +366,13 @@ export function TkMasterGrafik() {
               {k.key}
             </button>
           ))}
+          <button type="button" onClick={sinkronSemua} disabled={memuat || syncStatus?.aktif} className="ml-auto rounded-md bg-[#1f6b45] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60" title="Sinkronkan semua Google Sheets tertaut pada estate yang bisa dibuka akun ini, tanpa mengikuti filter bulan atau estate">
+            {syncStatus?.aktif ? "Menyinkronkan…" : "Sinkronisasi Semua GSheet"}
+          </button>
           <button
             onClick={cetakLayar}
-            disabled={cetakBusy}
-            className="ml-auto print:hidden inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-md bg-[#f5c542] text-[#1f3d12] font-semibold hover:bg-[#f8d25c] shadow disabled:opacity-60"
+            disabled={cetakBusy || !sets.length || syncStatus?.aktif}
+            className=" print:hidden inline-flex items-center gap-1.5 text-sm px-3.5 py-1.5 rounded-md bg-[#f5c542] text-[#1f3d12] font-semibold hover:bg-[#f8d25c] shadow disabled:opacity-60"
             title="Cetak halaman ini seperti tampilannya di layar - pilih 'Simpan sebagai PDF' di jendela cetak"
           >
             <BarChart3 size={15} /> {cetakBusy ? "Menyiapkan..." : "Cetak PDF"}
@@ -354,6 +391,8 @@ export function TkMasterGrafik() {
         </div>
       </div>
 
+      {syncStatus && <p role="status" className="text-sm text-[var(--text-secondary)] print:hidden">{syncStatus.teks}</p>}
+      {!sets.length ? <p className="text-sm text-[var(--text-muted)]">Belum ada data BKM untuk estate yang bisa dibuka akun ini.</p> : <>
       {/* Headline figures */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 cetak-kolom-4">
         <StatCard label={`Pekerja di BKM · ${blnAkhir ? bulanLabel(blnAkhir.bulan) : "-"}`} value={n0(blnAkhir?.orang ?? 0)} suffix="orang" icon={Users} tone="blue" />
@@ -530,6 +569,7 @@ export function TkMasterGrafik() {
         ))}
       </div>
 
+      </>}
       {zoom && (
         <div className="fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-3 sm:p-6 print:hidden" onClick={() => setZoom(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
