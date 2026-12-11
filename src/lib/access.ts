@@ -28,9 +28,97 @@ export const MODULE_ACTIONS: Record<Module, Action[]> = {
 };
 export const modulePerm = (m: Module, a: Action) => `${m.toLowerCase()}.${a}`;
 
-export const OTHER_PERMS: { group: string; items: { key: string; label: string }[] }[] = [
+// The other ticks of an account, by the tab of the Pengguna form they are on (the order of the sidebar). label: the
+// short name (also the account's access summary, after ringkas); ket: what it allows, shown small under it.
+export type PermTab = "inventory" | "klinik" | "usaha" | "operasional" | "master" | "admin";
+export type PermItem = { key: string; label: string; ket?: string };
+export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items: PermItem[] }[] = [
   {
-    group: "Master Data",
+    tab: "inventory",
+    group: "Koreksi Stok",
+    items: [
+      { key: "koreksi.approve", label: "Setujui Koreksi Stok", ket: "Koreksi Gudang / Klinik yang diajukan admin estate-nya (mis. HR / akunting) - bukan pengajuan sendiri" },
+    ],
+  },
+  {
+    tab: "klinik",
+    group: "Permintaan Obat - tanda tangan",
+    ringkas: "TTD Permintaan Obat: ",
+    items: [
+      { key: "klinik.ttd_dibuat", label: "Dibuat oleh", ket: "Manager Estate" },
+      { key: "klinik.ttd_diketahui", label: "Diketahui", ket: "GM Finance & Audit" },
+      { key: "klinik.ttd_disetujui1", label: "Disetujui 1", ket: "Corporate GM Plantation" },
+      { key: "klinik.ttd_disetujui2", label: "Disetujui 2", ket: "Head of Business Unit" },
+    ],
+  },
+  {
+    tab: "klinik",
+    group: "Permintaan Obat - persetujuan lain",
+    ringkas: "Permintaan Obat: ",
+    items: [
+      { key: "klinik.permintaan_approve", label: "Approve per item tanpa tanda tangan", ket: "Diketahui / Disetujui otomatis boleh; sebagian & tolak wajib alasan" },
+      { key: "klinik.ttd_offline", label: "Upload surat bertanda tangan kertas", ket: "Permintaan Obat / Barang Klinik yang sudah ditandatangani lengkap di kertas - langsung Disetujui" },
+    ],
+  },
+  {
+    tab: "klinik",
+    group: "Permintaan Barang Klinik (non-obat)",
+    ringkas: "TTD Barang Klinik: ",
+    items: [
+      { key: "klinik.barang_ttd_diperiksa", label: "Diperiksa oleh" },
+      { key: "klinik.barang_ttd_disetujui", label: "Disetujui oleh" },
+    ],
+  },
+  {
+    tab: "klinik",
+    group: "Berita Acara Pemusnahan",
+    items: [{ key: "ba.setujui", label: "Setujui Berita Acara Pemusnahan", ket: "Mengetahui / menyetujui: Estate Manager / Ketua Koperasi" }],
+  },
+  {
+    tab: "usaha",
+    group: "Koperasi PT.AKSS",
+    ringkas: "Koperasi: ",
+    items: [
+      { key: "koperasi.view", label: "Lihat" },
+      { key: "koperasi.input", label: "Input", ket: "Pengambilan, pembelian, barang rusak" },
+      { key: "koperasi.edit", label: "Edit", ket: "Hapus transaksi, barang, anggota" },
+      { key: "koperasi.pelunasan", label: "Pelunasan & Setujui Permintaan Barang", ket: "Untuk HR" },
+      { key: "koperasi.approve", label: "Approve", ket: "Periksa barang rusak / expired & koreksi stok, selesaikan stok opname - bukan yang menginput" },
+    ],
+  },
+  {
+    tab: "usaha",
+    group: "Penjualan BBM ke Kontraktor",
+    ringkas: "Penjualan BBM: ",
+    items: [
+      { key: "jualbbm.view", label: "Lihat", ket: "Station PT dari estate yang dicentang (AKSS = Nilam / Firus / Zamrud)" },
+      { key: "jualbbm.input", label: "Petugas Station", ket: "Buat nota penjualan, catat BBM masuk tangki, tambah kontraktor" },
+      { key: "jualbbm.keuangan", label: "Admin Keuangan", ket: "Atur harga, catat pembayaran, batalkan nota, koreksi stok tangki, ubah kontraktor" },
+    ],
+  },
+  {
+    tab: "operasional",
+    group: "Tenaga Kerja & Areal (KNS / WJA)",
+    ringkas: "Tenaga Kerja: ",
+    items: [
+      { key: "tk.view", label: "Lihat", ket: "Dashboard tenaga kerja & areal estate yang dicentang" },
+      { key: "tk.edit", label: "Ubah", ket: "Upload BKM per bulan, hapus BKM satu bulan, hubungkan Google Sheet" },
+    ],
+  },
+  {
+    tab: "operasional",
+    group: "Kendaraan & Alat Berat",
+    ringkas: "Kendaraan: ",
+    items: [
+      { key: "kendaraan.view", label: "Lihat" },
+      { key: "kendaraan.input", label: "Input", ket: "Kondisi harian, unit rusak / selesai" },
+      { key: "kendaraan.edit", label: "Edit", ket: "Tambah / ubah data unit" },
+    ],
+  },
+  {
+    tab: "master",
+    group: "Data Master",
+    ringkas: "Master ",
     items: [
       { key: "master.barang", label: "Barang" },
       { key: "master.obat", label: "Obat" },
@@ -41,69 +129,33 @@ export const OTHER_PERMS: { group: string; items: { key: string; label: string }
       { key: "master.blok", label: "Blok" },
       { key: "master.peta", label: "Lihat Peta Blok" },
       { key: "master.peta_edit", label: "Ubah Peta Blok" },
-      { key: "dokumen.edit", label: "Dokumen & Link (tambah; ubah / hapus dokumen buatan sendiri)" },
-      { key: "dokumen.kelola", label: "Kelola semua Dokumen & Link (ubah / hapus / kunci dokumen siapa pun)" },
-      { key: "sop.view", label: "Lihat Daftar SOP" },
-      { key: "sop.edit", label: "Ubah Daftar SOP (tambah SOP di tiap bagian, ubah / hapus SOP yang tidak dikunci)" },
-      { key: "sop.kunci", label: "Kunci Daftar SOP (kunci / buka kunci SOP atau satu bagian, ubah SOP yang dikunci)" },
-      { key: "master.users", label: "Pengguna" },
     ],
   },
   {
-    group: "Klinik",
+    tab: "admin",
+    group: "Pengguna & Monitoring",
     items: [
-      { key: "ba.setujui", label: "Setujui Berita Acara Pemusnahan (Mengetahui / menyetujui: Estate Manager / Ketua Koperasi)" },
-      { key: "klinik.ttd_dibuat", label: "Tanda tangan Permintaan Obat: Dibuat oleh (Manager Estate)" },
-      { key: "klinik.ttd_diketahui", label: "Tanda tangan Permintaan Obat: Diketahui (GM Finance & Audit)" },
-      { key: "klinik.ttd_disetujui1", label: "Tanda tangan Permintaan Obat: Disetujui 1 (Corporate GM Plantation)" },
-      { key: "klinik.ttd_disetujui2", label: "Tanda tangan Permintaan Obat: Disetujui 2 (Head of Business Unit)" },
-      { key: "klinik.barang_ttd_diperiksa", label: "Tanda tangan Permintaan Barang Klinik (non-obat): Diperiksa Oleh" },
-      { key: "klinik.barang_ttd_disetujui", label: "Tanda tangan Permintaan Barang Klinik (non-obat): Disetujui Oleh" },
-      { key: "klinik.ttd_offline", label: "Upload surat Permintaan Obat / Barang Klinik yang sudah ditandatangani lengkap di kertas (langsung Disetujui; Permintaan Obat: approval item sesuai surat)" },
-      { key: "klinik.permintaan_approve", label: "Approve Permintaan Obat per item tanpa tanda tangan (Diketahui / Disetujui otomatis boleh; sebagian & tolak wajib alasan)" },
+      { key: "master.users", label: "Kelola Pengguna", ket: "Tambah / ubah akun dan hak aksesnya" },
+      { key: "monitor.log_user", label: "Log Aktivitas User", ket: "Riwayat aksi semua pengguna" },
     ],
   },
   {
-    group: "Koreksi Stok",
+    tab: "admin",
+    group: "Dokumen & Link",
+    ringkas: "Dokumen: ",
     items: [
-      {
-        key: "koreksi.approve",
-        label: "Setujui Koreksi Stok Gudang / Klinik yang diajukan admin estate-nya (mis. HR / akunting; bukan pengajuan sendiri)",
-      },
-    ],
-  },
-  { group: "Monitoring", items: [{ key: "monitor.log_user", label: "Log Aktivitas User" }] },
-  {
-    group: "Koperasi PT.AKSS",
-    items: [
-      { key: "koperasi.view", label: "Lihat Koperasi" },
-      { key: "koperasi.input", label: "Input Koperasi (pengambilan, pembelian, rusak)" },
-      { key: "koperasi.edit", label: "Edit Koperasi (hapus transaksi, barang, anggota)" },
-      { key: "koperasi.pelunasan", label: "Pelunasan Koperasi & Setujui Permintaan Barang (untuk HR)" },
-      { key: "koperasi.approve", label: "Approve Koperasi (periksa barang rusak / expired dan koreksi stok, selesaikan stok opname; bukan yang menginput)" },
+      { key: "dokumen.edit", label: "Tambah & ubah dokumen sendiri", ket: "Ubah / hapus hanya dokumen buatan sendiri" },
+      { key: "dokumen.kelola", label: "Kelola semua dokumen", ket: "Ubah / hapus / kunci dokumen siapa pun" },
     ],
   },
   {
-    group: "Tenaga Kerja & Areal (KNS / WJA)",
+    tab: "admin",
+    group: "Daftar SOP",
+    ringkas: "SOP: ",
     items: [
-      { key: "tk.view", label: "Lihat Dashboard Tenaga Kerja & Areal (estate yang dicentang)" },
-      { key: "tk.edit", label: "Ubah Tenaga Kerja & Areal (upload BKM per bulan, hapus BKM satu bulan)" },
-    ],
-  },
-  {
-    group: "Penjualan BBM ke Kontraktor (station AKSS / WJA / KNS)",
-    items: [
-      { key: "jualbbm.view", label: "Lihat Penjualan BBM (station PT dari estate yang dicentang)" },
-      { key: "jualbbm.input", label: "Petugas Station: buat nota penjualan, catat BBM masuk tangki, tambah kontraktor" },
-      { key: "jualbbm.keuangan", label: "Admin Keuangan: atur harga, catat pembayaran, batalkan nota, koreksi stok tangki, ubah kontraktor" },
-    ],
-  },
-  {
-    group: "Kendaraan & Alat Berat",
-    items: [
-      { key: "kendaraan.view", label: "Lihat Kendaraan & Alat Berat" },
-      { key: "kendaraan.input", label: "Input Kendaraan (kondisi harian, unit rusak / selesai)" },
-      { key: "kendaraan.edit", label: "Edit Kendaraan (tambah / ubah data unit)" },
+      { key: "sop.view", label: "Lihat" },
+      { key: "sop.edit", label: "Ubah", ket: "Tambah SOP di tiap bagian, ubah / hapus SOP yang tidak dikunci" },
+      { key: "sop.kunci", label: "Kunci", ket: "Kunci / buka kunci SOP atau satu bagian, ubah SOP yang dikunci" },
     ],
   },
 ];
@@ -325,7 +377,7 @@ export function accessSummary(u: { role: string; estates: string | null; perms: 
     const acts = MODULE_ACTIONS[m].filter((a) => perms.includes(modulePerm(m, a)));
     return acts.length ? `${MODULE_LABELS[m]} (${acts.map((a) => ACTIONS.find((x) => x.key === a)!.label).join(", ")})` : "";
   }).filter(Boolean);
-  for (const g of OTHER_PERMS) for (const i of g.items) if (perms.includes(i.key)) parts.push(`${g.group === "Master Data" ? "Master " : ""}${i.label}`);
+  for (const g of OTHER_PERMS) for (const i of g.items) if (perms.includes(i.key)) parts.push(`${g.ringkas ?? ""}${i.label}`);
   const estates = (u.estates ?? "").split(",").filter(Boolean).join(", ") || "tanpa estate";
   const tempNote = temp ? ` · AKSES PENUH SEMENTARA (modul di atas) s/d ${temp.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}` : "";
   const lampau = u.edit_lampau_until && new Date(u.edit_lampau_until) > new Date() ? new Date(u.edit_lampau_until) : null;
