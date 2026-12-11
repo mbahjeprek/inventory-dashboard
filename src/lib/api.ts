@@ -678,7 +678,7 @@ export type TkData = {
 export type ActivityLog = {
   id: number;
   created_at: string;
-  module: "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK";
+  module: "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK" | "JUALBBM";
   estate: string | null;
   aksi: string;
   objek: string | null;
@@ -691,6 +691,45 @@ export type ActivityLog = {
   ref_ada?: boolean;
   // IN / OUT (gudang / klinik), TRANSFER / PINJAM / PRIBADI (pinjaman).
   ref_tipe?: string | null;
+};
+
+// Penjualan BBM ke kontraktor (one station per PT, its own tank; see server/src/schema.sql jual_bbm_*).
+export type JualKontraktor = { id: number; pt: string; nama: string; perusahaan: string; kontak: string; catatan: string; aktif: boolean; sisa: number };
+export type JualNota = {
+  id: number;
+  nomor: string;
+  tanggal_iso: string;
+  kontraktor_id: number;
+  kontraktor: string;
+  perusahaan: string;
+  unit: string;
+  jenis_bbm: string;
+  liter: number;
+  hm_km: string;
+  harga: number;
+  total: number;
+  metode: "TUNAI" | "TEMPO";
+  dibayar: number;
+  status: "BELUM" | "LUNAS" | "BATAL";
+  catatan: string;
+  batal_alasan: string;
+  oleh: string;
+  created_at: string;
+  bayar: { tanggal_iso: string; jumlah: number; cara: string; catatan: string; oleh: string }[];
+};
+export type JualData = {
+  pt: string;
+  bulan: string;
+  jenis: string[];
+  stok: { jenis_bbm: string; liter: number }[];
+  bulanIni: { jenis_bbm: string; liter: number; rupiah: number; nota: number }[];
+  piutang: { kontraktor_id: number; nama: string; perusahaan: string; nota: number; sisa: number; tertua: string }[];
+  harga: { jenis_bbm: string; harga: number | null }[];
+  hargaRiwayat: { id: number; jenis_bbm: string; harga: number; berlaku_mulai: string; oleh: string; created_at: string }[];
+  kontraktor: JualKontraktor[];
+  nota: JualNota[];
+  stokLog: { id: number; jenis_bbm: string; tanggal_iso: string; tipe: "MASUK" | "KOREKSI"; liter: number; no_do: string; keterangan: string; oleh: string; created_at: string }[];
+  hak: { input: boolean; keuangan: boolean };
 };
 
 export type BbmSummary = {
@@ -1999,6 +2038,16 @@ export const api = {
   perbandinganBarang: (module: OpnameModule, search: string) =>
     req<{ kode: string; nama: string; satuan: string }[]>(`/api/perbandingan/barang?${new URLSearchParams({ module, search })}`),
 
+  jualPt: () => req<{ pt: string[] }>("/api/jual-bbm"),
+  jual: (pt: string, params: Record<string, string | number> = {}) => req<JualData>(`/api/jual-bbm/${pt}?${new URLSearchParams(params as any)}`),
+  jualNota: (pt: string, body: Record<string, unknown>) => req<{ success: boolean; id: number; nomor: string }>(`/api/jual-bbm/${pt}/nota`, { method: "POST", body: JSON.stringify(body) }),
+  jualBayar: (pt: string, id: number, body: Record<string, unknown>) => req<{ success: boolean }>(`/api/jual-bbm/${pt}/nota/${id}/bayar`, { method: "POST", body: JSON.stringify(body) }),
+  jualBatal: (pt: string, id: number, alasan: string) => req<{ success: boolean }>(`/api/jual-bbm/${pt}/nota/${id}/batal`, { method: "POST", body: JSON.stringify({ alasan }) }),
+  jualStok: (pt: string, body: Record<string, unknown>) => req<{ success: boolean }>(`/api/jual-bbm/${pt}/stok`, { method: "POST", body: JSON.stringify(body) }),
+  jualKontraktor: (pt: string, body: Record<string, unknown>) => req<{ success: boolean; id: number }>(`/api/jual-bbm/${pt}/kontraktor`, { method: "POST", body: JSON.stringify(body) }),
+  jualKontraktorUbah: (pt: string, id: number, body: Record<string, unknown>) =>
+    req<{ success: boolean }>(`/api/jual-bbm/${pt}/kontraktor/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  jualHarga: (pt: string, body: Record<string, unknown>) => req<{ success: boolean }>(`/api/jual-bbm/${pt}/harga`, { method: "POST", body: JSON.stringify(body) }),
   pinjamanList: (params: Record<string, string | number>) =>
     req<{ data: Pinjaman[]; total: number }>(`/api/pinjaman?${new URLSearchParams(params as any)}`),
   kopPeriode: () => req<string[]>("/api/koperasi/periode"),

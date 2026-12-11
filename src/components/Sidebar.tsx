@@ -34,7 +34,7 @@ import { useEstateFilter } from "../hooks/useEstateFilter";
 import { usePersetujuan } from "../hooks/usePersetujuan";
 import { useOpenPinjaman } from "../hooks/useOpenPinjaman";
 import { ChangePasswordModal } from "./ChangePasswordModal";
-import { canModule, hasDashboard, pageAllowed, persetujuanMenu, userEstates, OPNAME_PATH, PINJAMAN_PATH, PASIEN_PATH, KOPERASI_PATH, KENDARAAN_PATH, TK_KEBUN, DOKUMEN_PATH, SOP_PATH, PERSETUJUAN_PATH, type Module } from "../lib/access";
+import { canModule, hasDashboard, pageAllowed, persetujuanMenu, userEstates, OPNAME_PATH, PINJAMAN_PATH, PASIEN_PATH, KOPERASI_PATH, KENDARAAN_PATH, TK_KEBUN, DOKUMEN_PATH, PENJUALAN_BBM_PATH, SOP_PATH, PERSETUJUAN_PATH, type Module } from "../lib/access";
 
 // subtitle: shown only on the active menu, which grows into a gold card (see NavRow). children: a menu that opens
 // its own sub-menus when clicked (e.g. WJA > Lubakan, Tagul); `to` is then unused.
@@ -93,7 +93,13 @@ const navSections: NavSection[] = [
     ],
   },
   // Usaha: what the company sells (Koperasi; Penjualan BBM later).
-  { title: "Usaha", items: [{ to: KOPERASI_PATH, label: "Koperasi PT.AKSS", icon: ShoppingBasket, subtitle: "Stock Out & Potong Gaji" }] },
+  {
+    title: "Usaha",
+    items: [
+      { to: KOPERASI_PATH, label: "Koperasi PT.AKSS", icon: ShoppingBasket, subtitle: "Stock Out & Potong Gaji" },
+      { to: PENJUALAN_BBM_PATH, label: "Penjualan BBM", icon: Fuel, subtitle: "Station AKSS · WJA · KNS ke kontraktor" },
+    ],
+  },
   {
     title: "Operasional",
     // Tenaga Kerja & Areal: one menu per PT that opens its estates; then the vehicles.

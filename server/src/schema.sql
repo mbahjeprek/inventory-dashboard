@@ -1548,6 +1548,82 @@ CREATE TABLE IF NOT EXISTS tk_sumber (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tk_sumber ON tk_sumber(estate, sheet_id);
 
+-- Penjualan BBM ke kontraktor: one station per PT (AKSS = Nilam / Firus / Zamrud, WJA, KNS), each with its own tank
+-- (not the estates' operational BBM). Stock of a station = its MASUK / KOREKSI rows (jual_bbm_stok) minus the liters of
+-- its notas that are not BATAL. A nota's harga is the station's price for that jenis on its day (jual_bbm_harga, kept
+-- with its history so older notas keep theirs); TUNAI notas are paid at once, TEMPO ones by jual_bbm_bayar rows.
+CREATE TABLE IF NOT EXISTS jual_bbm_kontraktor (
+  id SERIAL PRIMARY KEY,
+  pt TEXT NOT NULL,
+  nama TEXT NOT NULL,
+  perusahaan TEXT NOT NULL DEFAULT '',
+  kontak TEXT NOT NULL DEFAULT '',
+  catatan TEXT NOT NULL DEFAULT '',
+  aktif BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_kontraktor_pt ON jual_bbm_kontraktor(pt);
+CREATE TABLE IF NOT EXISTS jual_bbm_harga (
+  id SERIAL PRIMARY KEY,
+  pt TEXT NOT NULL,
+  jenis_bbm TEXT NOT NULL,
+  harga NUMERIC(14, 2) NOT NULL,
+  berlaku_mulai TEXT NOT NULL,
+  user_id INTEGER,
+  oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_harga ON jual_bbm_harga(pt, jenis_bbm, berlaku_mulai);
+CREATE TABLE IF NOT EXISTS jual_bbm_stok (
+  id SERIAL PRIMARY KEY,
+  pt TEXT NOT NULL,
+  jenis_bbm TEXT NOT NULL,
+  tanggal_iso TEXT NOT NULL,
+  tipe TEXT NOT NULL CHECK (tipe IN ('MASUK', 'KOREKSI')),
+  liter DOUBLE PRECISION NOT NULL,
+  no_do TEXT NOT NULL DEFAULT '',
+  keterangan TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_stok ON jual_bbm_stok(pt, jenis_bbm, tanggal_iso);
+CREATE TABLE IF NOT EXISTS jual_bbm_nota (
+  id SERIAL PRIMARY KEY,
+  pt TEXT NOT NULL,
+  nomor TEXT NOT NULL UNIQUE,
+  tanggal_iso TEXT NOT NULL,
+  kontraktor_id INTEGER NOT NULL REFERENCES jual_bbm_kontraktor(id),
+  unit TEXT NOT NULL DEFAULT '',
+  jenis_bbm TEXT NOT NULL,
+  liter DOUBLE PRECISION NOT NULL,
+  hm_km TEXT NOT NULL DEFAULT '',
+  harga NUMERIC(14, 2) NOT NULL,
+  total NUMERIC(16, 2) NOT NULL,
+  metode TEXT NOT NULL CHECK (metode IN ('TUNAI', 'TEMPO')),
+  dibayar NUMERIC(16, 2) NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'BELUM' CHECK (status IN ('BELUM', 'LUNAS', 'BATAL')),
+  catatan TEXT NOT NULL DEFAULT '',
+  batal_alasan TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_nota ON jual_bbm_nota(pt, tanggal_iso);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_nota_kontraktor ON jual_bbm_nota(kontraktor_id);
+CREATE TABLE IF NOT EXISTS jual_bbm_bayar (
+  id SERIAL PRIMARY KEY,
+  nota_id INTEGER NOT NULL REFERENCES jual_bbm_nota(id),
+  tanggal_iso TEXT NOT NULL,
+  jumlah NUMERIC(16, 2) NOT NULL,
+  cara TEXT NOT NULL DEFAULT 'TRANSFER',
+  catatan TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  oleh TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_jual_bbm_bayar ON jual_bbm_bayar(nota_id);
+
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use
 -- the service key), so: RLS on for every table (no policies = nothing for those roles), their rights taken back, and the

@@ -48,6 +48,7 @@ const PetaBlokPage = page(() => import("./pages/PetaBlokPage"), "PetaBlokPage");
 const MasterBarangPage = page(() => import("./pages/MasterBarangPage"), "MasterBarangPage");
 const KoperasiPage = page(() => import("./pages/KoperasiPage"), "KoperasiPage");
 const KendaraanPage = page(() => import("./pages/KendaraanPage"), "KendaraanPage");
+const PenjualanBbmPage = page(() => import("./pages/PenjualanBbmPage"), "PenjualanBbmPage");
 const TenagaKerjaPage = page(() => import("./pages/TenagaKerjaPage"), "TenagaKerjaPage");
 const UsersPage = page(() => import("./pages/UsersPage"), "UsersPage");
 const DashboardPage = page(() => import("./pages/DashboardPage"), "DashboardPage");
@@ -391,6 +392,14 @@ function App() {
               ))}
               <Route path="/tenaga-kerja-wja" element={<Navigate to="/tenaga-kerja-wja-lubakan" replace />} />
               <Route path="/tenaga-kerja-kns" element={<Navigate to="/tenaga-kerja-kns-malapiak" replace />} />
+              <Route
+                path="/penjualan-bbm"
+                element={
+                  <RequirePageAccess>
+                    <PenjualanBbmPage />
+                  </RequirePageAccess>
+                }
+              />
               <Route
                 path="/kendaraan"
                 element={

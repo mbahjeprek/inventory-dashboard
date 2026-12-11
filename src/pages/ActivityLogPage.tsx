@@ -21,9 +21,10 @@ const ESTATES_BY_MODULE = {
   PRUNING: ["NILAM", "FIRUS", "ZAMRUD"],
   SOP: [],
   TK: ["KNS", "WJA"],
+  JUALBBM: ["AKSS", "WJA", "KNS"],
 };
 // Module names in titles / text.
-const MODULE_NAME: Record<ActivityLog["module"], string> = { BARANG: "Gudang", BBM: "BBM", PUPUK: "Pupuk", KLINIK: "Klinik", OLI: "Oli", KOPERASI: "Koperasi", KENDARAAN: "Kendaraan & Alat Berat", PRUNING: "Pruning PT.AKSS", SOP: "Daftar SOP", TK: "Tenaga Kerja & Areal" };
+const MODULE_NAME: Record<ActivityLog["module"], string> = { BARANG: "Gudang", BBM: "BBM", PUPUK: "Pupuk", KLINIK: "Klinik", OLI: "Oli", KOPERASI: "Koperasi", KENDARAAN: "Kendaraan & Alat Berat", PRUNING: "Pruning PT.AKSS", SOP: "Daftar SOP", TK: "Tenaga Kerja & Areal", JUALBBM: "Penjualan BBM" };
 
 const formatWaktu = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

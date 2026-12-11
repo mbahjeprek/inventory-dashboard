@@ -221,6 +221,8 @@ function requiredPerms(req: express.Request): Need {
   if (is(/^\/stock-opname(\/|$)/)) return null;
   // Log Stok Opname: the route lists the modules / estates whose opnames the account may see.
   if (is(/^\/stock-opname-log$/)) return null;
+  // Penjualan BBM: each route checks the station's PT and jualbbm.view / input / keuangan (jualPt).
+  if (is(/^\/jual-bbm(\/|$)/)) return null;
   // Chat: any logged-in account; each route checks that the room is one of the account's.
   if (is(/^\/chat(\/|$)/)) return null;
   // Berita Acara Pemusnahan: each route checks the modul's permission (Klinik / Koperasi) and the unit itself.
@@ -562,7 +564,7 @@ function requireEstate(estate: string) {
 }
 
 // ---- Activity log (audit trail), see schema.sql's activity_log ----
-type LogModule = "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK";
+type LogModule = "BARANG" | "BBM" | "PUPUK" | "KLINIK" | "OLI" | "KOPERASI" | "KENDARAAN" | "PRUNING" | "SOP" | "TK" | "JUALBBM";
 // The record a log entry is about, so the log can open it (see src/lib/logRef.ts): a transaction of
 // pupuk_log / bbm_log / oli_log / gudang_stock_tx / klinik_stock_tx / stock_in_log / stock_out_log.
 type LogRef = { tabel: string; id: unknown };
@@ -6910,7 +6912,7 @@ app.get("/api/user-activity", requireSuperuser, async (req, res) => {
 app.get("/api/activity-log", async (req, res) => {
   const { module = "", estate = "", estates = "", aksi = "", search = "", dateFrom = "", dateTo = "", tz = "", page = "1", pageSize = "50" } =
     req.query as Record<string, string>;
-  if (!["BARANG", "BBM", "PUPUK", "KLINIK", "OLI", "KOPERASI", "KENDARAAN", "PRUNING", "SOP"].includes(module)) return res.status(400).json({ error: "Modul tidak valid" });
+  if (!["BARANG", "BBM", "PUPUK", "KLINIK", "OLI", "KOPERASI", "KENDARAAN", "PRUNING", "SOP", "JUALBBM"].includes(module)) return res.status(400).json({ error: "Modul tidak valid" });
 
   const conditions = ["module = @module"];
   const params: any = { module };
@@ -6919,6 +6921,10 @@ app.get("/api/activity-log", async (req, res) => {
   // belongs to no estate: its whole log is seen by whoever may see the list.
   if (module === "SOP") {
     // (no estate condition)
+  } else if (module === "JUALBBM") {
+    // Penjualan BBM: estate is the station's PT (AKSS / WJA / KNS) - the ones the account may open.
+    conditions.push("estate = ANY(@pts::text[])");
+    params.pts = Object.keys(JUAL_PT).filter((pt) => jualPtBoleh(req.user!, pt) && (!estate || estate === pt));
   } else if (estate && estateAllowed(req.user!, estate)) {
     conditions.push("estate = @estate");
     params.estate = estate;
@@ -6979,6 +6985,7 @@ const LOG_TAUT = [
   "klinik_permintaan",
   "klinik_kunjungan",
   "berita_acara",
+  "jual_bbm_nota",
 ];
 async function tautanLog(rows: any[]) {
   // Entries written without a ref, found from what they say: a Permintaan Obat by its nomor (objek "nomor · n item"),
@@ -14375,3 +14382,358 @@ const nilamEvidenceRows = (table: "stock_in_log" | "stock_out_log", id: unknown)
     params: { t: table, id },
   },
 ];
+
+
+// ---- Penjualan BBM ke kontraktor (see schema.sql jual_bbm_*) ----
+// One station per PT, each with its own tank. Lihat: jualbbm.view; catat nota / BBM masuk / kontraktor baru:
+// jualbbm.input; harga, pembayaran, batal nota, koreksi stok and editing a kontraktor: jualbbm.keuangan. A station
+// opens for the accounts with one of its PT's estates (Super User: all).
+const JUAL_PT: Record<string, string[]> = { AKSS: ["NILAM", "FIRUS", "ZAMRUD"], WJA: ["WJA"], KNS: ["KNS"] };
+const JUAL_JENIS = ["SOLAR", "BENSIN"];
+const jualPtBoleh = (u: SessionUser, pt: string) => !!JUAL_PT[pt] && (u.role === "superuser" || JUAL_PT[pt].some((e) => u.estates.includes(e)));
+const jualBisa = (u: SessionUser, p: "view" | "input" | "keuangan") =>
+  u.role === "superuser" || u.perms.includes(`jualbbm.${p}`) || (p === "view" && ["jualbbm.input", "jualbbm.keuangan"].some((x) => u.perms.includes(x)));
+// The station of the request (:pt), or null after answering why not.
+function jualPt(req: express.Request, res: express.Response, perlu: "view" | "input" | "keuangan"): string | null {
+  const pt = String(req.params.pt ?? "").toUpperCase();
+  if (!JUAL_PT[pt]) {
+    res.status(400).json({ error: "Station tidak valid" });
+    return null;
+  }
+  if (!jualPtBoleh(req.user!, pt)) {
+    res.status(403).json({ error: `Akun ini tidak punya akses ke station PT ${pt}` });
+    return null;
+  }
+  if (!jualBisa(req.user!, perlu)) {
+    res.status(403).json({ error: perlu === "keuangan" ? "Hanya Admin Keuangan / Super User" : "Akun ini tidak punya hak Penjualan BBM" });
+    return null;
+  }
+  return pt;
+}
+const rp = (n: number) => `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+const literTeks = (n: number) => `${round3(n).toLocaleString("id-ID")} L`;
+async function jualStok(pt: string, jenis: string, client?: PoolClient): Promise<number> {
+  const r = await queryOne<{ s: number }>(
+    `SELECT COALESCE((SELECT SUM(liter) FROM jual_bbm_stok WHERE pt = @pt AND jenis_bbm = @jenis), 0)::float8
+          - COALESCE((SELECT SUM(liter) FROM jual_bbm_nota WHERE pt = @pt AND jenis_bbm = @jenis AND status <> 'BATAL'), 0)::float8 AS s`,
+    { pt, jenis },
+    client
+  );
+  return round3(r?.s ?? 0);
+}
+// The price of a jenis on a day: the newest set on or before it.
+async function jualHarga(pt: string, jenis: string, tanggal: string, client?: PoolClient): Promise<number | null> {
+  const r = await queryOne<{ harga: number }>(
+    "SELECT harga::float8 harga FROM jual_bbm_harga WHERE pt = @pt AND jenis_bbm = @jenis AND berlaku_mulai <= @tanggal ORDER BY berlaku_mulai DESC, id DESC LIMIT 1",
+    { pt, jenis, tanggal },
+    client
+  );
+  return r ? Number(r.harga) : null;
+}
+const jualLog = (req: express.Request, pt: string, aksi: string, objek: string, detail: string, ref?: number) =>
+  logActivity(req, { module: "JUALBBM", estate: pt, aksi, objek, detail, ...(ref ? { ref: { tabel: "jual_bbm_nota", id: ref } } : {}) });
+
+// Everything the page shows for a station: stock, this month's sales, what is owed, prices, kontraktor, the notas of the
+// month (or ?id= one nota), the tank's movements of the month.
+app.get("/api/jual-bbm/:pt", async (req, res) => {
+  const pt = jualPt(req, res, "view");
+  if (!pt) return;
+  const bulan = /^\d{4}-\d{2}$/.test(String(req.query.bulan ?? "")) ? String(req.query.bulan) : jakartaToday().slice(0, 7);
+  const satu = /^\d+$/.test(String(req.query.id ?? "")) ? Number(req.query.id) : null;
+  const p = { pt, bulan };
+  const [stok, bulanIni, piutang, hargaNow, hargaRiwayat, kontraktor, nota, stokLog] = await Promise.all([
+    Promise.all(JUAL_JENIS.map(async (j) => ({ jenis_bbm: j, liter: await jualStok(pt, j) }))),
+    queryMany<{ jenis_bbm: string; liter: number; rupiah: number; nota: number }>(
+      `SELECT jenis_bbm, SUM(liter)::float8 liter, SUM(total)::float8 rupiah, count(*)::int nota FROM jual_bbm_nota
+       WHERE pt = @pt AND status <> 'BATAL' AND left(tanggal_iso, 7) = @bulan GROUP BY 1`,
+      p
+    ),
+    queryMany<{ kontraktor_id: number; nama: string; perusahaan: string; nota: number; sisa: number; tertua: string }>(
+      `SELECT k.id kontraktor_id, k.nama, k.perusahaan, count(*)::int nota, SUM(n.total - n.dibayar)::float8 sisa, min(n.tanggal_iso) tertua
+       FROM jual_bbm_nota n JOIN jual_bbm_kontraktor k ON k.id = n.kontraktor_id
+       WHERE n.pt = @pt AND n.status = 'BELUM' GROUP BY 1, 2, 3 ORDER BY 5 DESC`,
+      p
+    ),
+    Promise.all(JUAL_JENIS.map(async (j) => ({ jenis_bbm: j, harga: await jualHarga(pt, j, jakartaToday()) }))),
+    queryMany(
+      "SELECT id, jenis_bbm, harga::float8 harga, berlaku_mulai, oleh, created_at FROM jual_bbm_harga WHERE pt = @pt ORDER BY berlaku_mulai DESC, id DESC LIMIT 50",
+      p
+    ),
+    queryMany(
+      `SELECT k.*, COALESCE((SELECT SUM(n.total - n.dibayar) FROM jual_bbm_nota n WHERE n.kontraktor_id = k.id AND n.status = 'BELUM'), 0)::float8 sisa
+       FROM jual_bbm_kontraktor k WHERE k.pt = @pt ORDER BY k.aktif DESC, k.nama`,
+      p
+    ),
+    queryMany(
+      `SELECT n.id, n.nomor, n.tanggal_iso, n.kontraktor_id, k.nama kontraktor, k.perusahaan, n.unit, n.jenis_bbm, n.liter::float8 liter, n.hm_km,
+              n.harga::float8 harga, n.total::float8 total, n.metode, n.dibayar::float8 dibayar, n.status, n.catatan, n.batal_alasan, n.oleh, n.created_at,
+              COALESCE((SELECT json_agg(json_build_object('tanggal_iso', b.tanggal_iso, 'jumlah', b.jumlah::float8, 'cara', b.cara, 'catatan', b.catatan, 'oleh', b.oleh) ORDER BY b.id)
+                        FROM jual_bbm_bayar b WHERE b.nota_id = n.id), '[]') bayar
+       FROM jual_bbm_nota n JOIN jual_bbm_kontraktor k ON k.id = n.kontraktor_id
+       WHERE n.pt = @pt AND ${satu !== null ? `n.id = ${satu}` : "(left(n.tanggal_iso, 7) = @bulan OR n.status = 'BELUM')"}
+       ORDER BY n.tanggal_iso DESC, n.id DESC`,
+      p
+    ),
+    queryMany(
+      "SELECT id, jenis_bbm, tanggal_iso, tipe, liter::float8 liter, no_do, keterangan, oleh, created_at FROM jual_bbm_stok WHERE pt = @pt AND left(tanggal_iso, 7) = @bulan ORDER BY tanggal_iso DESC, id DESC",
+      p
+    ),
+  ]);
+  const u = req.user!;
+  res.json({
+    pt,
+    bulan,
+    jenis: JUAL_JENIS,
+    stok,
+    bulanIni,
+    piutang,
+    harga: hargaNow,
+    hargaRiwayat,
+    kontraktor,
+    nota,
+    stokLog,
+    hak: { input: jualBisa(u, "input"), keuangan: jualBisa(u, "keuangan") },
+  });
+});
+
+// The stations the account may open (the page's PT picker).
+app.get("/api/jual-bbm", async (req, res) => {
+  const u = req.user!;
+  if (!jualBisa(u, "view")) return res.json({ pt: [] });
+  res.json({ pt: Object.keys(JUAL_PT).filter((pt) => jualPtBoleh(u, pt)) });
+});
+
+// A sale: harga from the station's price list, refused when the tank hasn't enough. TUNAI is paid at once.
+app.post("/api/jual-bbm/:pt/nota", async (req, res) => {
+  const pt = jualPt(req, res, "input");
+  if (!pt) return;
+  const b = req.body ?? {};
+  const tanggal = String(b.tanggal_iso ?? "");
+  const jenis = String(b.jenis_bbm ?? "").toUpperCase();
+  const liter = round3(Number(b.liter));
+  const metode = b.metode === "TEMPO" ? "TEMPO" : b.metode === "TUNAI" ? "TUNAI" : "";
+  const kontraktorId = Number(b.kontraktor_id) || 0;
+  if (!isRealDate(tanggal) || tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid" });
+  if (!JUAL_JENIS.includes(jenis)) return res.status(400).json({ error: "Jenis BBM tidak valid" });
+  if (!(liter > 0)) return res.status(400).json({ error: "Liter harus lebih dari 0" });
+  if (!metode) return res.status(400).json({ error: "Pilih cara bayar: Tunai atau Tempo" });
+  const u = req.user!;
+  let nota: { id: number; nomor: string; total: number; harga: number; kontraktor: string } | null = null;
+  try {
+    nota = await withTransaction(async (client) => {
+      await execute("SELECT pg_advisory_xact_lock(hashtext(@k))", { k: `jualbbm:${pt}` }, client);
+      const k = await queryOne<{ id: number; nama: string; aktif: boolean }>("SELECT id, nama, aktif FROM jual_bbm_kontraktor WHERE id = @id AND pt = @pt", { id: kontraktorId, pt }, client);
+      if (!k || !k.aktif) throw new StockError("Pilih kontraktor yang aktif");
+      const harga = await jualHarga(pt, jenis, tanggal, client);
+      if (harga === null) throw new StockError(`Harga ${jenis} station ${pt} belum diatur - minta Admin / Super User mengisinya di tab Harga`);
+      const stok = await jualStok(pt, jenis, client);
+      if (liter > stok) throw new StockError(`Stok ${jenis} di tangki tinggal ${literTeks(stok)}`);
+      const total = Math.round(harga * liter * 100) / 100;
+      const urut = (await queryOne<{ n: number }>(`SELECT count(*)::int + 1 n FROM jual_bbm_nota WHERE pt = @pt AND left(tanggal_iso, 7) = @b`, { pt, b: tanggal.slice(0, 7) }, client))!.n;
+      const nomor = `JB-${pt}/${tanggal.slice(0, 4)}/${tanggal.slice(5, 7)}/${String(urut).padStart(4, "0")}`;
+      const n = (await queryOne<{ id: number }>(
+        `INSERT INTO jual_bbm_nota (pt, nomor, tanggal_iso, kontraktor_id, unit, jenis_bbm, liter, hm_km, harga, total, metode, dibayar, status, catatan, user_id, oleh)
+         VALUES (@pt, @nomor, @tanggal, @kid, @unit, @jenis, @liter, @hm, @harga, @total, @metode, @dibayar, @status, @catatan, @uid, @oleh) RETURNING id`,
+        {
+          pt,
+          nomor,
+          tanggal,
+          kid: k.id,
+          unit: String(b.unit ?? "").trim().slice(0, 60),
+          jenis,
+          liter,
+          hm: String(b.hm_km ?? "").trim().slice(0, 30),
+          harga,
+          total,
+          metode,
+          dibayar: metode === "TUNAI" ? total : 0,
+          status: metode === "TUNAI" ? "LUNAS" : "BELUM",
+          catatan: String(b.catatan ?? "").trim().slice(0, 300),
+          uid: u.id,
+          oleh: u.nama,
+        },
+        client
+      ))!;
+      if (metode === "TUNAI")
+        await execute(
+          "INSERT INTO jual_bbm_bayar (nota_id, tanggal_iso, jumlah, cara, catatan, user_id, oleh) VALUES (@id, @tanggal, @total, 'TUNAI', 'Tunai saat pengisian', @uid, @oleh)",
+          { id: n.id, tanggal, total, uid: u.id, oleh: u.nama },
+          client
+        );
+      return { id: n.id, nomor, total, harga, kontraktor: k.nama };
+    });
+  } catch (e) {
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  await jualLog(req, pt, "Nota Penjualan", `${nota!.nomor} · ${nota!.kontraktor}`, `${jenis} ${literTeks(liter)} × ${rp(nota!.harga)} = ${rp(nota!.total)}; ${metode === "TUNAI" ? "Tunai (lunas)" : "Tempo"}`, nota!.id);
+  res.json({ success: true, id: nota!.id, nomor: nota!.nomor });
+});
+
+// A payment of a TEMPO nota (part or all of what is left).
+app.post("/api/jual-bbm/:pt/nota/:id/bayar", async (req, res) => {
+  const pt = jualPt(req, res, "keuangan");
+  if (!pt) return;
+  const b = req.body ?? {};
+  const tanggal = String(b.tanggal_iso ?? "");
+  const jumlah = Math.round(Number(b.jumlah) * 100) / 100;
+  if (!isRealDate(tanggal) || tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid" });
+  if (!(jumlah > 0)) return res.status(400).json({ error: "Jumlah harus lebih dari 0" });
+  const u = req.user!;
+  let r: { nomor: string; sisa: number } | null = null;
+  try {
+    r = await withTransaction(async (client) => {
+      const n = await queryOne<{ id: number; nomor: string; total: number; dibayar: number; status: string }>(
+        "SELECT id, nomor, total::float8 total, dibayar::float8 dibayar, status FROM jual_bbm_nota WHERE id = @id AND pt = @pt FOR UPDATE",
+        { id: Number(req.params.id) || 0, pt },
+        client
+      );
+      if (!n) throw new StockError("Nota tidak ditemukan");
+      if (n.status !== "BELUM") throw new StockError(n.status === "LUNAS" ? "Nota ini sudah lunas" : "Nota ini sudah dibatalkan");
+      const sisa = Math.round((n.total - n.dibayar) * 100) / 100;
+      if (jumlah > sisa + 0.001) throw new StockError(`Sisa tagihan nota ini ${rp(sisa)}`);
+      await execute(
+        "INSERT INTO jual_bbm_bayar (nota_id, tanggal_iso, jumlah, cara, catatan, user_id, oleh) VALUES (@id, @tanggal, @jumlah, @cara, @catatan, @uid, @oleh)",
+        { id: n.id, tanggal, jumlah, cara: b.cara === "TUNAI" ? "TUNAI" : "TRANSFER", catatan: String(b.catatan ?? "").trim().slice(0, 300), uid: u.id, oleh: u.nama },
+        client
+      );
+      const sisaBaru = Math.round((sisa - jumlah) * 100) / 100;
+      await execute(
+        "UPDATE jual_bbm_nota SET dibayar = dibayar + @jumlah, status = CASE WHEN @lunas THEN 'LUNAS' ELSE status END WHERE id = @id",
+        { id: n.id, jumlah, lunas: sisaBaru <= 0.001 },
+        client
+      );
+      return { nomor: n.nomor, sisa: sisaBaru };
+    });
+  } catch (e) {
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  await jualLog(req, pt, "Pembayaran", r!.nomor, `${rp(jumlah)} (${b.cara === "TUNAI" ? "tunai" : "transfer"}); sisa ${rp(r!.sisa)}`, Number(req.params.id));
+  res.json({ success: true });
+});
+
+// Batal: the liters go back to the tank; a nota with payments is refused (they are returned first, outside the app).
+app.post("/api/jual-bbm/:pt/nota/:id/batal", async (req, res) => {
+  const pt = jualPt(req, res, "keuangan");
+  if (!pt) return;
+  const alasan = String(req.body?.alasan ?? "").trim().slice(0, 300);
+  if (!alasan) return res.status(400).json({ error: "Alasan pembatalan wajib diisi" });
+  const n = await queryOne<{ id: number; nomor: string; status: string; metode: string; dibayar: number }>(
+    "SELECT id, nomor, status, metode, dibayar::float8 dibayar FROM jual_bbm_nota WHERE id = @id AND pt = @pt",
+    { id: Number(req.params.id) || 0, pt }
+  );
+  if (!n) return res.status(404).json({ error: "Nota tidak ditemukan" });
+  if (n.status === "BATAL") return res.status(400).json({ error: "Nota ini sudah dibatalkan" });
+  if (n.metode === "TEMPO" && n.dibayar > 0) return res.status(400).json({ error: "Nota tempo ini sudah ada pembayarannya - tidak bisa dibatalkan" });
+  await withTransaction(async (client) => {
+    await execute("UPDATE jual_bbm_nota SET status = 'BATAL', batal_alasan = @alasan WHERE id = @id", { id: n.id, alasan }, client);
+    if (n.metode === "TUNAI") await execute("DELETE FROM jual_bbm_bayar WHERE nota_id = @id", { id: n.id }, client);
+  });
+  await jualLog(req, pt, "Batal Nota", n.nomor, `Alasan: ${alasan}; BBM kembali ke tangki`, n.id);
+  res.json({ success: true });
+});
+
+// The tank: BBM masuk (input), or a koreksi to the counted stock (keuangan; e.g. after sounding).
+app.post("/api/jual-bbm/:pt/stok", async (req, res) => {
+  const b = req.body ?? {};
+  const koreksi = b.tipe === "KOREKSI";
+  const pt = jualPt(req, res, koreksi ? "keuangan" : "input");
+  if (!pt) return;
+  const tanggal = String(b.tanggal_iso ?? "");
+  const jenis = String(b.jenis_bbm ?? "").toUpperCase();
+  if (!isRealDate(tanggal) || tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid" });
+  if (!JUAL_JENIS.includes(jenis)) return res.status(400).json({ error: "Jenis BBM tidak valid" });
+  const u = req.user!;
+  const ket = String(b.keterangan ?? "").trim().slice(0, 300);
+  if (koreksi && !ket) return res.status(400).json({ error: "Alasan koreksi wajib diisi" });
+  const hasil = await withTransaction(async (client) => {
+    await execute("SELECT pg_advisory_xact_lock(hashtext(@k))", { k: `jualbbm:${pt}` }, client);
+    const sebelum = await jualStok(pt, jenis, client);
+    const liter = koreksi ? round3(Number(b.stok_fisik) - sebelum) : round3(Number(b.liter));
+    if (!Number.isFinite(liter) || (koreksi ? Number(b.stok_fisik) < 0 : liter <= 0)) return null;
+    if (koreksi && liter === 0) return { sebelum, liter };
+    await execute(
+      `INSERT INTO jual_bbm_stok (pt, jenis_bbm, tanggal_iso, tipe, liter, no_do, keterangan, user_id, oleh)
+       VALUES (@pt, @jenis, @tanggal, @tipe, @liter, @do, @ket, @uid, @oleh)`,
+      { pt, jenis, tanggal, tipe: koreksi ? "KOREKSI" : "MASUK", liter, do: String(b.no_do ?? "").trim().slice(0, 60), ket, uid: u.id, oleh: u.nama },
+      client
+    );
+    return { sebelum, liter };
+  });
+  if (!hasil) return res.status(400).json({ error: koreksi ? "Stok fisik tidak valid" : "Liter harus lebih dari 0" });
+  await jualLog(
+    req,
+    pt,
+    koreksi ? "Koreksi Stok Tangki" : "BBM Masuk Tangki",
+    `${jenis} · ${tanggal.split("-").reverse().join("/")}`,
+    koreksi
+      ? `Stok ${literTeks(hasil.sebelum)} → ${literTeks(hasil.sebelum + hasil.liter)} (selisih ${hasil.liter > 0 ? "+" : ""}${literTeks(hasil.liter)}); Alasan: ${ket}`
+      : `${literTeks(hasil.liter)}${b.no_do ? `; DO ${b.no_do}` : ""}${ket ? `; ${ket}` : ""}`
+  );
+  res.json({ success: true });
+});
+
+// Kontraktor: added by input, changed / set inactive by keuangan.
+app.post("/api/jual-bbm/:pt/kontraktor", async (req, res) => {
+  const pt = jualPt(req, res, "input");
+  if (!pt) return;
+  const b = req.body ?? {};
+  const nama = String(b.nama ?? "").trim().slice(0, 100);
+  if (!nama) return res.status(400).json({ error: "Nama kontraktor wajib diisi" });
+  if (await queryOne("SELECT 1 FROM jual_bbm_kontraktor WHERE pt = @pt AND lower(nama) = lower(@nama)", { pt, nama }))
+    return res.status(400).json({ error: `Kontraktor ${nama} sudah ada` });
+  const k = await queryOne<{ id: number }>(
+    "INSERT INTO jual_bbm_kontraktor (pt, nama, perusahaan, kontak, catatan) VALUES (@pt, @nama, @perusahaan, @kontak, @catatan) RETURNING id",
+    { pt, nama, perusahaan: String(b.perusahaan ?? "").trim().slice(0, 100), kontak: String(b.kontak ?? "").trim().slice(0, 100), catatan: String(b.catatan ?? "").trim().slice(0, 300) }
+  );
+  await jualLog(req, pt, "Tambah Kontraktor", nama, [b.perusahaan, b.kontak].filter(Boolean).join("; "));
+  res.json({ success: true, id: k!.id });
+});
+app.put("/api/jual-bbm/:pt/kontraktor/:id", async (req, res) => {
+  const pt = jualPt(req, res, "keuangan");
+  if (!pt) return;
+  const b = req.body ?? {};
+  const nama = String(b.nama ?? "").trim().slice(0, 100);
+  if (!nama) return res.status(400).json({ error: "Nama kontraktor wajib diisi" });
+  const r = await queryOne<{ id: number }>(
+    "UPDATE jual_bbm_kontraktor SET nama = @nama, perusahaan = @perusahaan, kontak = @kontak, catatan = @catatan, aktif = @aktif WHERE id = @id AND pt = @pt RETURNING id",
+    {
+      id: Number(req.params.id) || 0,
+      pt,
+      nama,
+      perusahaan: String(b.perusahaan ?? "").trim().slice(0, 100),
+      kontak: String(b.kontak ?? "").trim().slice(0, 100),
+      catatan: String(b.catatan ?? "").trim().slice(0, 300),
+      aktif: b.aktif !== false,
+    }
+  );
+  if (!r) return res.status(404).json({ error: "Kontraktor tidak ditemukan" });
+  await jualLog(req, pt, "Ubah Kontraktor", nama, b.aktif === false ? "Dinonaktifkan" : "");
+  res.json({ success: true });
+});
+
+// Harga per liter from a day on (admin keuangan / Super User); earlier notas keep the price of their day.
+app.post("/api/jual-bbm/:pt/harga", async (req, res) => {
+  const pt = jualPt(req, res, "keuangan");
+  if (!pt) return;
+  const b = req.body ?? {};
+  const jenis = String(b.jenis_bbm ?? "").toUpperCase();
+  const harga = Math.round(Number(b.harga) * 100) / 100;
+  const mulai = String(b.berlaku_mulai ?? "");
+  if (!JUAL_JENIS.includes(jenis)) return res.status(400).json({ error: "Jenis BBM tidak valid" });
+  if (!(harga > 0)) return res.status(400).json({ error: "Harga harus lebih dari 0" });
+  if (!isRealDate(mulai)) return res.status(400).json({ error: "Tanggal berlaku tidak valid" });
+  const u = req.user!;
+  const lama = await jualHarga(pt, jenis, mulai);
+  await execute("INSERT INTO jual_bbm_harga (pt, jenis_bbm, harga, berlaku_mulai, user_id, oleh) VALUES (@pt, @jenis, @harga, @mulai, @uid, @oleh)", {
+    pt,
+    jenis,
+    harga,
+    mulai,
+    uid: u.id,
+    oleh: u.nama,
+  });
+  await jualLog(req, pt, "Ubah Harga", `${jenis} mulai ${mulai.split("-").reverse().join("/")}`, `${lama === null ? "Belum ada" : `${rp(lama)}/L`} → ${rp(harga)}/L`);
+  res.json({ success: true });
+});

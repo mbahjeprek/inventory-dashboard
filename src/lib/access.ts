@@ -91,6 +91,14 @@ export const OTHER_PERMS: { group: string; items: { key: string; label: string }
     ],
   },
   {
+    group: "Penjualan BBM ke Kontraktor (station AKSS / WJA / KNS)",
+    items: [
+      { key: "jualbbm.view", label: "Lihat Penjualan BBM (station PT dari estate yang dicentang)" },
+      { key: "jualbbm.input", label: "Petugas Station: buat nota penjualan, catat BBM masuk tangki, tambah kontraktor" },
+      { key: "jualbbm.keuangan", label: "Admin Keuangan: atur harga, catat pembayaran, batalkan nota, koreksi stok tangki, ubah kontraktor" },
+    ],
+  },
+  {
     group: "Kendaraan & Alat Berat",
     items: [
       { key: "kendaraan.view", label: "Lihat Kendaraan & Alat Berat" },
@@ -222,6 +230,9 @@ export const PASIEN_PATH = "/master-pasien";
 export const KOPERASI_PATH = "/koperasi";
 // Kendaraan & Alat Berat (PT.AKSS): seen with Lihat Kendaraan.
 export const KENDARAAN_PATH = "/kendaraan";
+// Penjualan BBM ke kontraktor: one station per PT; a PT opens with one of its estates (AKSS = Nilam / Firus / Zamrud).
+export const PENJUALAN_BBM_PATH = "/penjualan-bbm";
+export const JUAL_PT: Record<string, string[]> = { AKSS: ["NILAM", "FIRUS", "ZAMRUD"], WJA: ["WJA"], KNS: ["KNS"] };
 // Tenaga Kerja & Areal: one page per estate of PT WJA / KNS (each has its own BKM, Data Karyawan and Data Blok, never
 // mixed), seen with Lihat / Ubah Tenaga Kerja by an account with that PT (users.estates has WJA / KNS).
 // kebun = the estate as its BKM's Estate column writes it. Mirrors TK_KEBUN in server/src/app.ts.
@@ -292,6 +303,8 @@ export function pageAllowed(user: AuthUser | null, path: string): boolean {
   if (path === SOP_PATH || path.startsWith(`${SOP_PATH}/`)) return ["sop.view", "sop.edit", "sop.kunci"].some((p) => can(user, p));
   if (path === KOPERASI_PATH) return can(user, "koperasi.view") && userEstates(user).includes(KOPERASI_ESTATE);
   if (path === KENDARAAN_PATH) return can(user, "kendaraan.view");
+  if (path === PENJUALAN_BBM_PATH)
+    return ["jualbbm.view", "jualbbm.input", "jualbbm.keuangan"].some((p) => can(user, p)) && Object.values(JUAL_PT).some((es) => es.some((e) => userEstates(user).includes(e)));
   {
     const tk = TK_KEBUN.find((k) => k.path === path);
     if (tk) return ["tk.view", "tk.edit"].some((p) => can(user, p)) && userEstates(user).includes(tk.pt);

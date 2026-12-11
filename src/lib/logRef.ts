@@ -10,6 +10,7 @@ export function tautanLog(r: ActivityLog): string | null {
   if (!r.ref_ada || !r.ref_id || !r.ref_tabel) return null;
   if (r.ref_tabel === "opname") return `/stok-opname/${r.ref_id}`;
   if (r.ref_tabel === "sop") return `/sop/${r.ref_id}`;
+  if (r.ref_tabel === "jual_bbm_nota") return `/penjualan-bbm?pt=${r.estate}&tx=${r.ref_id}`;
   const sfx = SUFFIX[r.estate ?? ""];
   if (sfx === undefined) return null;
   const tab = r.ref_tipe === "IN" ? "in" : "out";

@@ -82,6 +82,11 @@ export const ALL_PERMS: string[] = [
   // Tenaga Kerja & Areal KNS / WJA: Lihat the dashboard; Ubah = upload a BKM, delete a month of it.
   "tk.view",
   "tk.edit",
+  // Penjualan BBM ke kontraktor: Lihat; Input = nota, BBM masuk tangki, kontraktor baru; Keuangan = harga, pembayaran,
+  // batal nota, koreksi stok tangki, ubah kontraktor.
+  "jualbbm.view",
+  "jualbbm.input",
+  "jualbbm.keuangan",
 ];
 
 // Session: the token only identifies the account; estates and perms are re-read from the users
