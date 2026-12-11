@@ -3,46 +3,41 @@ import type { LucideIcon } from "lucide-react";
 
 type Tone = "blue" | "green" | "amber" | "red";
 
-const toneClasses: Record<Tone, string> = {
-  blue: "bg-[var(--accent-blue-bg)] border-[var(--accent-blue-border)] text-[var(--accent-blue)]",
-  green: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]",
-  amber: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]",
-  red: "bg-[var(--accent-red-bg)] border-[var(--accent-red-border)] text-[var(--accent-red)]",
-};
-
-// The card's strong colour (left edge, icon badge, value) and its soft tint (label band) - the same look as the
-// Tenaga Kerja & Areal headline tiles.
+// Clean and firm: a white card, the figure big, bold and dark; colour only in the small icon circle (what kind) and in
+// the in / out lines (green in, red out).
 const TONE: Record<Tone, { main: string; soft: string }> = {
-  blue: { main: "#1e5bb5", soft: "#e8f0fc" },
-  green: { main: "#15803d", soft: "#e7f6ec" },
-  amber: { main: "#b45309", soft: "#fdf1e2" },
-  red: { main: "#b91c1c", soft: "#fdecec" },
+  blue: { main: "#1e5bb5", soft: "#eaf1fc" },
+  green: { main: "#15803d", soft: "#e8f6ed" },
+  amber: { main: "#b45309", soft: "#fdf2e4" },
+  red: { main: "#b91c1c", soft: "#fdeded" },
 };
 
-// A pill in the card's colour, for the word of a label that should stand out (e.g. the BBM jenis).
+// The word of a label that should stand out (e.g. the BBM jenis): bold, in the card's colour.
 export const StatSorot = ({ tone = "blue", children }: { tone?: Tone; children: ReactNode }) => (
-  <span className={`inline-block px-1.5 py-px rounded border font-bold text-[13px] leading-tight ${toneClasses[tone]}`}>{children}</span>
+  <span className="font-bold" style={{ color: TONE[tone].main }}>
+    {children}
+  </span>
 );
 
-// A card's in / out over a period, as two tinted boxes with the numbers in bold (Stock In green, Stock Out red).
+// A card's in / out over a period: two short lines, the numbers bold (in green, out red).
 export function StatArus({ periode, masuk, keluar, satuan }: { periode?: ReactNode; masuk: number; keluar: number; satuan: string }) {
   const n = (x: number) => x.toLocaleString("id-ID");
   return (
-    <div>
-      {periode && <div className="text-[11px] font-medium text-[var(--text-muted)] mb-1.5">{periode}</div>}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-lg px-2.5 py-1.5 bg-[#e7f6ec] border border-[#bfe5cc]">
-          <div className="text-[11px] font-semibold text-[#15803d]">▲ Stock In</div>
-          <div className="text-[15px] font-extrabold tabular-nums text-[#15803d]">
-            {n(masuk)} <span className="text-[11px] font-semibold">{satuan}</span>
-          </div>
-        </div>
-        <div className="rounded-lg px-2.5 py-1.5 bg-[#fdecec] border border-[#f5c6c6]">
-          <div className="text-[11px] font-semibold text-[#b91c1c]">▼ Stock Out</div>
-          <div className="text-[15px] font-extrabold tabular-nums text-[#b91c1c]">
-            {n(keluar)} <span className="text-[11px] font-semibold">{satuan}</span>
-          </div>
-        </div>
+    <div className="space-y-1">
+      {periode && <div className="text-[11px] text-[var(--text-muted)]">{periode}</div>}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[13px]">
+        <span className="text-[var(--text-secondary)]">
+          <span className="text-[#15803d]">▲</span> Masuk{" "}
+          <b className="tabular-nums text-[#15803d]">
+            {n(masuk)} {satuan}
+          </b>
+        </span>
+        <span className="text-[var(--text-secondary)]">
+          <span className="text-[#b91c1c]">▼</span> Keluar{" "}
+          <b className="tabular-nums text-[#b91c1c]">
+            {n(keluar)} {satuan}
+          </b>
+        </span>
       </div>
     </div>
   );
@@ -78,27 +73,25 @@ export function StatCard({
   return (
     <Tag
       {...(onClick ? { type: "button" as const, onClick, title: title ?? (active ? "Tampilkan semua barang" : `Lihat daftar ${label}`) } : {})}
-      className={`bg-[var(--bg-card)] border rounded-xl overflow-hidden text-left w-full min-w-0 shadow-sm ${
-        active ? "ring-2 ring-offset-1" : "border-[var(--border)]"
-      } ${onClick ? "cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition" : ""}`}
-      style={{ borderLeft: `5px solid ${t.main}`, ...(active ? { borderColor: t.main, ["--tw-ring-color" as string]: t.main } : {}) }}
+      className={`bg-white border rounded-xl p-4 text-left w-full min-w-0 transition ${
+        active ? "border-[#1f6b45] ring-2 ring-[#1f6b45]/25 shadow-sm" : "border-[var(--border-soft)] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+      } ${onClick ? "cursor-pointer hover:border-[var(--border)] hover:shadow-md" : ""}`}
     >
-      <div className="flex items-center gap-3 px-3 sm:px-4 py-2.5" style={{ background: t.soft }}>
-        <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0 text-white shadow-sm" style={{ background: t.main }}>
-          <Icon size={20} />
+      <div className="flex items-center gap-2.5">
+        <span className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ background: t.soft, color: t.main }}>
+          <Icon size={16} />
         </span>
-        <div className="min-w-0 text-[13px] font-semibold leading-snug text-[var(--text-primary)]">{labelNode ?? label}</div>
+        <div className="min-w-0 text-[13px] font-medium leading-snug text-[var(--text-secondary)]">{labelNode ?? label}</div>
       </div>
-      <div className="px-3 sm:px-4 pt-2 pb-3">
-        <div
-          className={`leading-tight font-extrabold tabular-nums break-words ${String(value).length > 11 ? "text-[20px] sm:text-[22px]" : "text-[26px] sm:text-[30px]"}`}
-          style={{ color: t.main }}
-        >
-          {value}
-          {suffix && <span className="text-sm font-semibold text-[var(--text-secondary)] ml-1.5">{suffix}</span>}
-        </div>
-        {footer && <div className="mt-2 pt-2 border-t border-[var(--border)]">{footer}</div>}
+      <div
+        className={`mt-2.5 leading-tight font-bold tracking-tight tabular-nums text-[var(--text-primary)] break-words ${
+          String(value).length > 11 ? "text-[20px] sm:text-[22px]" : "text-[26px] sm:text-[28px]"
+        }`}
+      >
+        {value}
+        {suffix && <span className="text-sm font-medium text-[var(--text-muted)] ml-1.5">{suffix}</span>}
       </div>
+      {footer && <div className="mt-3 pt-3 border-t border-[var(--border-soft)]">{footer}</div>}
     </Tag>
   );
 }

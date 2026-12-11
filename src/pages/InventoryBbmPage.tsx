@@ -24,6 +24,8 @@ import { EvidenceLink, AttachEvidenceButton } from "../components/EvidenceInput"
 import { tanggalWaktu } from "../lib/datetime";
 import { loanLink, loanTag } from "../lib/opname";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { MenuLainnya } from "../components/MenuLainnya";
+import { btnBiasa, btnUtama } from "../lib/ui";
 import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
 import { SorotTxBanner } from "../components/SorotTxBanner";
 
@@ -244,47 +246,45 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
             Inventory BBM{lokasiLock ? ` - ${lokasiLock}` : ""}
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">Monitoring stok & histori pemakaian Solar, Bensin dan Bensin Campur per lokasi</p>
         </div>
+        {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
         <div className="flex flex-wrap items-center gap-2">
-          {(lokasiLock || lokasi) && <ActivityLogButton key={lokasiLock || lokasi} module="BBM" estate={lokasiLock || lokasi} />}
-          {(lokasiLock || lokasi) && <LengkapiDataButton kind="bbm" estate={lokasiLock || lokasi} onDone={load} />}
           {(lokasiLock || lokasi) && <DokumenButton modul="BBM" estate={lokasiLock || lokasi} />}
-          <button
-            onClick={() => printDocument(formDoBbmHtml(lokasiLock || lokasi))}
-            title="Cetak form kosong Bukti Penerimaan BBM (DO) untuk diisi tangan saat BBM datang"
-            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[#f1f5f9]"
-          >
-            <FileText size={16} /> Form DO Kosong
-          </button>
-          {(lokasiLock || lokasi) && <PemakaianButton key={`p-${lokasiLock || lokasi}`} module="BBM" estate={lokasiLock || lokasi} />}
-          {canInput && (
+          <MenuLainnya>
+            {canInput && (
+              <button
+                onClick={() => setShowPribadi(true)}
+                title="Pinjam BBM pribadi karyawan saat stok habis; dikembalikan dalam liter yang sama saat stok datang"
+                className={btnBiasa}
+              >
+                <UserRound size={16} /> Pinjam BBM Karyawan
+              </button>
+            )}
+            {(lokasiLock || lokasi) && <PemakaianButton key={`p-${lokasiLock || lokasi}`} module="BBM" estate={lokasiLock || lokasi} />}
             <button
-              onClick={() => setShowBatch(true)}
-              title="Banyak transaksi satu tanggal sekaligus"
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+              onClick={() => printDocument(formDoBbmHtml(lokasiLock || lokasi))}
+              title="Cetak form kosong Bukti Penerimaan BBM (DO) untuk diisi tangan saat BBM datang"
+              className={btnBiasa}
             >
+              <FileText size={16} /> Form DO Kosong
+            </button>
+            {(lokasiLock || lokasi) && <LengkapiDataButton kind="bbm" estate={lokasiLock || lokasi} onDone={load} />}
+            {(lokasiLock || lokasi) && <ActivityLogButton key={lokasiLock || lokasi} module="BBM" estate={lokasiLock || lokasi} />}
+          </MenuLainnya>
+          {canInput && (
+            <button onClick={() => setShowBatch(true)} title="Banyak transaksi satu tanggal sekaligus" className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak
             </button>
           )}
-          {canInput && (
-            <button
-              onClick={() => setShowPribadi(true)}
-              title="Pinjam BBM pribadi karyawan saat stok habis; dikembalikan dalam liter yang sama saat stok datang"
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-            >
-              <UserRound size={16} /> Pinjam BBM Karyawan
+          {canTx && (
+            <button onClick={() => setShowTransaksi(true)} className={btnUtama}>
+              <PackagePlus size={16} /> Catat Transaksi
             </button>
           )}
-          {canTx && (<button
-            onClick={() => setShowTransaksi(true)}
-            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-          >
-            <PackagePlus size={16} /> Transaksi
-          </button>)}
         </div>
       </div>
 

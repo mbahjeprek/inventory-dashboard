@@ -42,37 +42,33 @@ body {
   min-height: 100vh;
 }
 
-/* Spreadsheet-style grid for the inventory tables: cell borders, green header, zebra rows. */
+/* The inventory tables, clean: a light grey header in small capitals, lines between rows only, a faint zebra, and the
+   row under the pointer marked. */
 .grid-table {
   border-collapse: collapse;
 }
 .grid-table th,
 .grid-table td {
-  border: 1px solid #d5dde6;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
 }
 .grid-table thead th {
-  background: #cfeab5;
-  color: #1f3d12;
+  background: #f4f6f9;
+  color: #475467;
   font-weight: 600;
-  border-color: #b3d698;
-}
-.grid-table tr > :first-child {
-  border-left: 0;
-}
-.grid-table tr > :last-child {
-  border-right: 0;
-}
-.grid-table thead tr:first-child th {
-  border-top: 0;
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--border);
 }
 .grid-table tbody tr:last-child td {
   border-bottom: 0;
 }
 .grid-table tbody tr:nth-child(even) {
-  background: #f7faf5;
+  background: #fafbfc;
 }
 .grid-table tbody tr:hover {
-  background: #eaf5e1;
+  background: #f1f7f3;
 }
 
 /* iOS Safari zooms the page when focusing an input under 16px; keep phones at 16px. */

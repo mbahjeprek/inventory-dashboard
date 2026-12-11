@@ -59,7 +59,7 @@ export function useSorotTx(): [number | null, () => void] {
 }
 
 // The marked row's look.
-export const SOROT_ROW = "bg-[#fff3c4] outline outline-2 outline-[#f5c542] -outline-offset-2";
+export const SOROT_ROW = "!bg-[#fff3c4] outline outline-2 outline-[#f5c542] -outline-offset-2";
 
 // Brings the marked row (id="tx-<id>") into view once the list has it.
 export function useGulirKeTx(tx: number | null, rows: unknown[]) {

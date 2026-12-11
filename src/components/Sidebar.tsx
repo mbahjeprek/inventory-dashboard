@@ -129,8 +129,8 @@ const navSections: NavSection[] = [
   },
 ];
 
-// Each section has its own accent - the icon tiles and the mark before its title - so a section is found by
-// colour at a glance; the active menu stays the gold card.
+// Clean: one colour for every section (white icons on the green); only the active menu stands out, as a white pill.
+// The tones stay listed for a section mark that may come back, but toneOf gives the one quiet colour.
 const SECTION_TONE: Record<string, string> = {
   Inventory: "#2dd4bf",
   Koperasi: "#f472b6",
@@ -140,7 +140,9 @@ const SECTION_TONE: Record<string, string> = {
   Monitoring: "#fb7185",
 };
 const ITEM_TONE: Record<string, string> = { "/": "#7dd3fc", [PERSETUJUAN_PATH]: "#fbbf24" };
-const toneOf = (section: string | undefined, to?: string) => (to && ITEM_TONE[to]) || (section && SECTION_TONE[section]) || "#b9f0c9";
+void SECTION_TONE;
+void ITEM_TONE;
+const toneOf = (_section?: string, _to?: string) => "#ffffff";
 
 const isPathActive = (to: string, pathname: string) => to === pathname || (to !== "/" && pathname.startsWith(`${to}/`));
 
@@ -163,17 +165,16 @@ function NavRow({
       title={minimized ? label : undefined}
       className={`group relative flex items-center rounded-xl transition-all duration-200 ease-out ${
         minimized ? "justify-center p-1.5" : `gap-3 px-2 ${active ? "py-2.5" : "py-1.5"}`
-      } ${active ? "bg-gradient-to-r from-[#f8d25c] to-[#f2b92e] text-[#1f3d12] shadow-lg shadow-black/20 ring-1 ring-white/40" : "text-white/85 hover:bg-white/[0.08] hover:text-white"}`}
+      } ${active ? "bg-white text-[#17573a] shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
     >
       <span
         className={`relative shrink-0 flex items-center justify-center rounded-lg transition-all duration-200 ${
-          active ? "w-9 h-9 bg-[#1f3d12] shadow-inner" : "w-8 h-8 ring-1 ring-white/10 group-hover:scale-105"
+          active ? "w-8 h-8 bg-[#e8f3ec]" : "w-8 h-8"
         }`}
-        style={active ? undefined : { background: `${tone}2e` }}
       >
-        <Icon size={17} className="transition-colors duration-200" style={{ color: active ? "#f8d25c" : tone }} />
+        <Icon size={17} className="transition-colors duration-200" style={{ color: active ? "#1f6b45" : tone, opacity: active ? 1 : 0.85 }} />
         {minimized && !!badge && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#ef4444] text-[10px] font-bold leading-4 text-center text-white ring-2 ring-[var(--bg-sidebar)]">
+          <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#ef4444] text-[10px] font-bold leading-4 text-center text-white">
             {badge}
           </span>
         )}
@@ -186,17 +187,14 @@ function NavRow({
           {subtitle && (
             <span className={`grid transition-all duration-200 ease-out ${active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
               <span className="overflow-hidden">
-                <span className="block text-[11px] leading-tight mt-0.5 text-[#1f3d12]/75">{subtitle}</span>
+                <span className="block text-[11px] leading-tight mt-0.5 text-[#17573a]/70 font-normal">{subtitle}</span>
               </span>
             </span>
           )}
         </span>
       )}
       {!minimized && !!badge && (
-        <span className="relative shrink-0">
-          {!active && <span className="absolute inset-0 rounded-full bg-[#ef4444] animate-ping opacity-40" />}
-          <span className="relative block min-w-5 h-5 px-1.5 rounded-full bg-[#ef4444] text-[11px] font-bold leading-5 text-center text-white shadow">{badge}</span>
-        </span>
+        <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-[#ef4444] text-[11px] font-bold leading-5 text-center text-white">{badge}</span>
       )}
     </NavLink>
   );
@@ -319,7 +317,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
     <aside
       className={`${
         minimized ? "w-[68px]" : "w-[260px] md:w-[220px]"
-      } shrink-0 bg-[var(--bg-sidebar)] bg-[linear-gradient(180deg,#1f6b45_0%,#195a3a_55%,#134a2f_100%)] text-white flex flex-col shadow-xl h-screen top-0 z-50 fixed left-0 md:sticky transition-[width,transform] duration-200 ${
+      } shrink-0 bg-[var(--bg-sidebar)] text-white flex flex-col h-screen top-0 z-50 fixed left-0 md:sticky transition-[width,transform] duration-200 ${
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       } md:translate-x-0`}
     >
@@ -329,12 +327,12 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
         }`}
       >
         <div className={`flex items-center gap-2.5 min-w-0 ${minimized ? "flex-col" : ""}`}>
-          <span className="w-9 h-9 shrink-0 rounded-xl bg-white shadow-md ring-2 ring-[#f5c542]/60 flex items-center justify-center">
+          <span className="w-9 h-9 shrink-0 rounded-xl bg-white flex items-center justify-center">
             <img src="/logo-agro.png" alt="Agro" className="w-6 h-6 object-contain" />
           </span>
           {!minimized && (
             <div className="min-w-0 leading-tight">
-              <div className="text-[10px] font-bold tracking-[0.18em] text-[#f5c542] uppercase">Management</div>
+              <div className="text-[10px] font-semibold tracking-[0.16em] text-white/60 uppercase">Management</div>
               <div className="font-bold text-[15px] truncate">Inventory Agro</div>
             </div>
           )}
@@ -366,8 +364,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
           return (
             <div key={section.title ?? i} className="space-y-1">
               {section.title && !minimized && !section.collapsible && (
-                <div className="flex items-center gap-2 px-2 pt-1 pb-1 text-[10px] font-bold tracking-[0.14em] text-white/75 uppercase">
-                  <span className="w-1 h-3.5 rounded-full" style={{ background: toneOf(section.title) }} />
+                <div className="flex items-center gap-2 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.14em] text-white/50 uppercase">
                   <span className="shrink-0">{section.title}</span>
                   <span className="flex-1 h-px bg-white/10" />
                 </div>
@@ -378,12 +375,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                   onClick={() =>
                     setGroupCollapsed((c) => ({ ...c, [section.title!]: isOpen }))
                   }
-                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-[10px] font-bold tracking-[0.14em] text-white/75 uppercase hover:text-white hover:bg-white/5"
+                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-[10px] font-semibold tracking-[0.14em] text-white/50 uppercase hover:text-white hover:bg-white/5"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="w-1 h-3.5 rounded-full" style={{ background: toneOf(section.title) }} />
-                    {section.title}
-                    {!isOpen && hasActive && <span className="w-1.5 h-1.5 rounded-full bg-[#f5c542]" />}
+                      {section.title}
+                    {!isOpen && hasActive && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                   </span>
                   <span className="flex-1 h-px bg-white/10" />
                   <ChevronDown size={12} className={`transition-transform ${isOpen ? "" : "-rotate-90"}`} />
@@ -467,20 +463,20 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                         <button
                           onClick={() => setSubOpen((o) => ({ ...o, [it.to]: !buka }))}
                           className={`group w-full flex items-center gap-3 px-2 py-1.5 rounded-xl text-sm font-semibold transition-colors ${
-                            anakAktif || buka ? "text-white bg-white/[0.06]" : "text-white/85 hover:bg-white/[0.08] hover:text-white"
+                            anakAktif || buka ? "text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
                           }`}
                         >
-                          <span className="w-8 h-8 shrink-0 rounded-lg ring-1 ring-white/10 flex items-center justify-center group-hover:scale-105 transition-transform" style={{ background: `${toneOf(section.title)}2e` }}>
-                            <it.icon size={17} style={{ color: toneOf(section.title) }} />
+                          <span className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center">
+                            <it.icon size={17} className="text-white/85" />
                           </span>
                           <span className="flex-1 text-left">{it.label}</span>
-                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/10 text-white/70">{it.children.length} estate</span>
-                          {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-[#f5c542]" />}
+                          <span className="text-[10px] text-white/50">{it.children.length} estate</span>
+                          {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           <ChevronDown size={14} className={`transition-transform ${buka ? "" : "-rotate-90"}`} />
                         </button>
                       )}
                       {buka && (
-                        <div className={minimized ? "space-y-1" : "ml-6 pl-2 mt-1 mb-1 border-l-2 space-y-0.5"} style={minimized ? undefined : { borderColor: `${toneOf(section.title)}55` }}>
+                        <div className={minimized ? "space-y-1" : "ml-6 pl-2 mt-1 mb-1 border-l-2 space-y-0.5"} style={minimized ? undefined : { borderColor: "rgba(255,255,255,0.18)" }}>
                           {it.children.map((c) => (
                             <NavRow
                               key={c.to}
@@ -513,10 +509,10 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
         })}
       </nav>
 
-      <div className={`px-3 py-3 border-t border-white/10 bg-black/10 ${minimized ? "flex flex-col items-center" : ""}`}>
+      <div className={`px-3 py-3 border-t border-white/10 ${minimized ? "flex flex-col items-center" : ""}`}>
         {!minimized && (
-          <div className="flex items-center gap-2.5 px-2 py-2 mb-1 rounded-xl bg-white/[0.07] ring-1 ring-white/10" title={user?.nama}>
-            <span className="w-8 h-8 shrink-0 rounded-full bg-[#f5c542] text-[#1f3d12] text-sm font-bold flex items-center justify-center">
+          <div className="flex items-center gap-2.5 px-2 py-2 mb-1" title={user?.nama}>
+            <span className="w-8 h-8 shrink-0 rounded-full bg-white/15 text-white text-sm font-semibold flex items-center justify-center">
               {(user?.nama ?? "?").trim().charAt(0).toUpperCase()}
             </span>
             <span className="min-w-0 leading-tight">
