@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../context/AuthContext";
 import { ExportButtons } from "../components/ExportButtons";
 import { fetchAllRows, type TableReport } from "../lib/printTable";
-import { accessSummary } from "../lib/access";
+import { accessSummary, aksesPerBagian } from "../lib/access";
 import { waktu } from "../lib/datetime";
 
 type SortKey = "username" | "nama" | "created_at";
@@ -188,13 +188,7 @@ export function UsersPage() {
                     </td>
                     <td className="px-4 py-2.5">{u.nama}</td>
                     <td className="col-grow px-4 py-2.5">
-                      {u.role === "superuser" ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full border bg-[var(--accent-blue-bg)] text-[var(--accent-blue)] border-[var(--accent-blue-border)]">
-                          Super User
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--text-secondary)]">{accessSummary(u)}</span>
-                      )}
+                      <AksesChips u={u} />
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-secondary)]">
                       {waktu(u.created_at)}
@@ -279,6 +273,42 @@ export function UsersPage() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+// An account's access at a glance: Super User, or its estates then one label per part ("Inventory 8") with the ticks
+// listed on hover, and any temporary opening in amber. The full sentence stays in the Cetak / Excel export.
+function AksesChips({ u }: { u: Parameters<typeof aksesPerBagian>[0] }) {
+  if (u.role === "superuser")
+    return <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e8f3ec] text-[var(--primary)]">Super User · semua akses</span>;
+  const a = aksesPerBagian(u);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {a.estates.length ? (
+        a.estates.map((e) => (
+          <span key={e} className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#f1f3f6] text-[var(--text-primary)]">
+            {e}
+          </span>
+        ))
+      ) : (
+        <span className="text-[11px] text-[var(--accent-red)]">tanpa estate</span>
+      )}
+      {a.estates.length > 0 && <span className="text-[var(--border)]">|</span>}
+      {a.bagian.length ? (
+        a.bagian.map((b) => (
+          <span key={b.label} title={b.isi.join(" · ")} className="text-[11px] px-2 py-0.5 rounded-full border border-[var(--border-soft)] bg-white text-[var(--text-secondary)] cursor-help">
+            {b.label} <b className="text-[var(--primary)]">{b.n}</b>
+          </span>
+        ))
+      ) : (
+        <span className="text-[11px] text-[var(--text-muted)]">tanpa hak akses</span>
+      )}
+      {a.catatan.map((c) => (
+        <span key={c} className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">
+          {c}
+        </span>
+      ))}
     </div>
   );
 }

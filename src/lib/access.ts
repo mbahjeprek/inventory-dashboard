@@ -384,3 +384,36 @@ export function accessSummary(u: { role: string; estates: string | null; perms: 
   const lampauNote = lampau ? ` · EDIT BULAN LALU s/d ${lampau.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" })}` : "";
   return `${estates} · ${parts.join(" · ") || "tanpa hak akses"}${tempNote}${lampauNote}`;
 }
+
+// An account's access by part (the tabs of the Pengguna form): its estates, then per part how many ticks and which
+// (for a label "Inventory 8" with the list on hover), and the temporary openings. Empty parts are left out.
+export const BAGIAN_AKSES: { tab: PermTab; label: string }[] = [
+  { tab: "inventory", label: "Inventory" },
+  { tab: "klinik", label: "Klinik & Persetujuan" },
+  { tab: "usaha", label: "Usaha" },
+  { tab: "operasional", label: "Operasional" },
+  { tab: "master", label: "Data Master" },
+  { tab: "admin", label: "Administrasi" },
+];
+export function aksesPerBagian(u: { role: string; estates: string | null; perms: string | null; temp_full_until?: string | null; edit_lampau_until?: string | null }) {
+  const perms = (u.perms ?? "").split(",").filter(Boolean);
+  const tgl = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
+  const bagian = BAGIAN_AKSES.map(({ tab, label }) => {
+    const isi: string[] = [];
+    if (tab === "inventory")
+      for (const m of MODULES) {
+        const acts = MODULE_ACTIONS[m].filter((a) => perms.includes(modulePerm(m, a)));
+        if (acts.length) isi.push(`${MODULE_LABELS[m]}: ${acts.map((a) => ACTIONS.find((x) => x.key === a)!.label).join(", ")}`);
+      }
+    for (const g of OTHER_PERMS.filter((x) => x.tab === tab)) for (const i of g.items) if (perms.includes(i.key)) isi.push(`${g.ringkas ?? ""}${i.label}`);
+    const n = perms.filter((p) => (tab === "inventory" && MODULES.some((m) => p.startsWith(`${m.toLowerCase()}.`))) || OTHER_PERMS.some((g) => g.tab === tab && g.items.some((i) => i.key === p))).length;
+    return { label, n, isi };
+  }).filter((b) => b.n > 0);
+  const temp = u.temp_full_until && new Date(u.temp_full_until) > new Date() ? new Date(u.temp_full_until) : null;
+  const lampau = u.edit_lampau_until && new Date(u.edit_lampau_until) > new Date() ? new Date(u.edit_lampau_until) : null;
+  return {
+    estates: (u.estates ?? "").split(",").filter(Boolean),
+    bagian,
+    catatan: [temp && `Akses penuh sementara s/d ${tgl(temp)}`, lampau && `Edit bulan lalu s/d ${tgl(lampau)}`].filter(Boolean) as string[],
+  };
+}
