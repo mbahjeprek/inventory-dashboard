@@ -239,6 +239,7 @@ export async function syncSumber(s: TkSumber, user: { id: number | null; nama: s
     const ringkas =
       `${hasil.n_bkm} baris BKM ${hasil.bulan.join(", ")}${hasil.terbaru ? `; ${hasil.n_karyawan} karyawan; ${hasil.n_blok} blok` : " (bulan lama: hanya BKM)"}` +
       (parse.lewati ? `; ${parse.lewati.toLocaleString("id-ID")} baris dilewati (NIK atau Tanggal BKM kosong / tidak terbaca)` : "") +
+      (parse.masaDepan ? `; ${parse.masaDepan.n} baris dilewati karena Tanggal BKM lewat dari hari ini, mis. ${parse.masaDepan.contoh} - cek tahunnya di sheet` : "") +
       (parse.afdelingKosong ? `; kolom Estate di BKM kosong (Data Karyawan rusak?) - dianggap ${s.afdeling}, jabatan dari data karyawan` : "");
     await execute(
       `UPDATE tk_sumber SET judul = @judul, bulan = @bulan, terakhir_sync = now(), sync_ok = true, hasil = @hasil, sync_oleh = @oleh WHERE id = @id`,

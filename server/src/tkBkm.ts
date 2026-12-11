@@ -24,7 +24,7 @@ export type TkBkmRow = {
 };
 export type TkKaryawanRow = { nik: string; nama: string; jabatan: string; divisi: string; gender: string; tmk: string | null; tgl_keluar: string | null; status: string };
 export type TkBlokRow = { kebun: string; divisi: string; blok: string; tahun_tanam: number | null; ha: number | null; pokok: number | null; sph: number | null; berat_ha: number | null; sedang_ha: number | null; ringan_ha: number | null };
-export type TkBkmParse = { afdeling: string; bulan: string[]; bkm: TkBkmRow[]; karyawan: TkKaryawanRow[]; blok: TkBlokRow[]; lewati: number; afdelingKosong?: boolean };
+export type TkBkmParse = { afdeling: string; bulan: string[]; bkm: TkBkmRow[]; karyawan: TkKaryawanRow[]; blok: TkBlokRow[]; lewati: number; afdelingKosong?: boolean; masaDepan?: { n: number; contoh: string } };
 
 // What's wrong with the file's contents, in words for the person who fills it in (shown as is).
 export class BkmError extends Error {}
@@ -188,11 +188,20 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
   const afdelingHitung = new Map<string, number>();
   const bkm: TkBkmRow[] = [];
   let lewati = 0;
+  // A Tanggal BKM after today is a typing slip (e.g. "05 Dec 45" for 2026): the row is left out and reported, or its
+  // far month would count as the newest and the real newest month would no longer update Data Karyawan / Blok.
+  const hariIni = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+  const masaDepan = { n: 0, contoh: "" };
   for (const r of bkmRows.slice(hi + 1)) {
     const nik = teks(v(r, c.nik)) || nikDariNama(teks(v(r, c.nama)));
     const tgl0 = tgl(v(r, c.tanggal));
     if (!nik || !tgl0) {
       if (nik || tgl0) lewati++;
+      continue;
+    }
+    if (tgl0 > hariIni) {
+      masaDepan.n++;
+      masaDepan.contoh ||= `${tgl0.split("-").reverse().join("/")} (${teks(v(r, c.nama)) || nik})`;
       continue;
     }
     const kar = dariKaryawan.get(nik.toUpperCase());
@@ -317,5 +326,5 @@ export function parseBkmTables(t: { bkm: Cell[][]; karyawan: Cell[][]; blok: Cel
       });
     }
   }
-  return { afdeling, bulan, bkm, karyawan, blok, lewati, afdelingKosong };
+  return { afdeling, bulan, bkm, karyawan, blok, lewati, afdelingKosong, masaDepan: masaDepan.n ? masaDepan : undefined };
 }
