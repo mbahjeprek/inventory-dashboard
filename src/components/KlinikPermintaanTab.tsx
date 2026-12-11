@@ -13,6 +13,7 @@ import {
   type PermintaanUrgensi,
 } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useSorotTx } from "../lib/logRef";
 import { can } from "../lib/access";
 import { localToday } from "../lib/opname";
 import { printDocument, type TableReport } from "../lib/printTable";
@@ -74,7 +75,9 @@ export function KlinikPermintaanTab({ klinik }: { klinik: string }) {
 }
 
 function PermintaanObat({ klinik }: { klinik: string }) {
-  const [view, setView] = useState<View>({ kind: "list" });
+  // Opened from the activity log (?tx=): that permintaan's detail.
+  const [tx] = useSorotTx();
+  const [view, setView] = useState<View>(() => (tx ? { kind: "detail", id: tx } : { kind: "list" }));
   if (view.kind === "edit") return <Editor klinik={klinik} id={view.id} onDone={(id) => setView(id ? { kind: "detail", id } : { kind: "list" })} onBack={() => setView({ kind: "list" })} />;
   if (view.kind === "detail") return <Detail id={view.id} onBack={() => setView({ kind: "list" })} onEdit={(id) => setView({ kind: "edit", id })} />;
   return <Daftar klinik={klinik} rekap={view.kind === "rekap"} setView={setView} />;

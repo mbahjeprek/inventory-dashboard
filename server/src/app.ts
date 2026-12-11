@@ -587,6 +587,13 @@ async function logActivity(
   }
 }
 
+// The row a Koreksi Stok just wrote (the newest correction of that item), for its log entry's link. pupuk_log /
+// bbm_log / oli_log mark a correction by koreksi, the movement tables by is_correction.
+async function idKoreksiTerakhir(tabel: "gudang_stock_tx" | "klinik_stock_tx" | "transactions" | "pupuk_log", where: string, params: Record<string, unknown>) {
+  const tanda = tabel === "pupuk_log" ? "koreksi IS NOT NULL" : "is_correction = 1";
+  return (await queryOne<{ id: number }>(`SELECT max(id) id FROM ${tabel} WHERE ${where} AND ${tanda}`, params))?.id ?? null;
+}
+
 // Many log entries in one statement (e.g. one Koreksi Stok per line of an approved opname).
 async function logActivities(
   req: express.Request,
@@ -1481,6 +1488,7 @@ app.post("/api/gudang-stock/correction", requireSuperuser, async (req, res) => {
     module: "BARANG",
     estate: gudang,
     aksi: "Koreksi Stok",
+    ref: { tabel: "gudang_stock_tx", id: await idKoreksiTerakhir("gudang_stock_tx", "gudang = @a AND item_kode = @b", { a: gudang, b: item_kode }) },
     objek: `${item.kode} - ${item.nama}`,
     detail: `Stock: ${before} → ${actual_qty} (selisih ${delta > 0 ? "+" : ""}${delta})${note ? `; Catatan: ${note}` : ""}`,
   });
@@ -1897,6 +1905,7 @@ app.post("/api/stock-correction", requireEstate("NILAM"), async (req, res) => {
     module: "BARANG",
     estate: "NILAM",
     aksi: "Koreksi Stok",
+    ref: { tabel: "transactions", id: await idKoreksiTerakhir("transactions", "item_id = @a", { a: item_id }) },
     objek: `${item.kode} - ${item.nama}`,
     detail: `Stock: ${item.stock_tersedia} → ${actual_qty} (selisih ${delta > 0 ? "+" : ""}${delta})${note ? `; Catatan: ${note}` : ""}`,
   });
@@ -4008,6 +4017,7 @@ app.post("/api/pupuk/koreksi", async (req, res) => {
     module: "PUPUK",
     estate,
     aksi: "Koreksi Stok",
+    ref: { tabel: "pupuk_log", id: await idKoreksiTerakhir("pupuk_log", "estate = @a AND jenis_pupuk = @b", { a: estate, b: jenis }) },
     objek: jenis,
     detail: `Stock: ${before} → ${actual} KG (selisih ${delta > 0 ? "+" : ""}${delta}); Catatan: ${alasan}`,
   });
@@ -4472,7 +4482,9 @@ app.get("/api/klinik-laporan/kunjungan", async (req, res) => {
   const kliniks = laporanKliniks(req, res, q.klinik ?? "");
   if (!kliniks) return;
   const { from, to } = laporanRange(q);
-  const conditions = ["k.klinik = ANY(@kliniks)", "k.tanggal_iso BETWEEN @from AND @to"];
+  // ?id=: just that kunjungan (opened from the activity log), whatever its day.
+  const satu = /^\d+$/.test(String(q.id ?? "")) ? Number(q.id) : null;
+  const conditions = ["k.klinik = ANY(@kliniks)", satu !== null ? `k.id = ${satu}` : "k.tanggal_iso BETWEEN @from AND @to"];
   const params: any = { kliniks, from, to };
   wordSearch(q.search ?? "", ["k.nama_pasien", "k.diagnosis", "k.divisi", "k.jabatan", "k.status_pasien", "k.jenis_kunjungan", "k.provider", "k.penanggung"], conditions, params);
   if (q.flag === "kecelakaan") conditions.push("k.kecelakaan_kerja");
@@ -6492,6 +6504,7 @@ app.post("/api/klinik-stock/correction", requireSuperuser, async (req, res) => {
     module: "KLINIK",
     estate: klinik,
     aksi: "Koreksi Stok",
+    ref: { tabel: "klinik_stock_tx", id: await idKoreksiTerakhir("klinik_stock_tx", "klinik = @a AND obat_kode = @b", { a: klinik, b: obat_kode }) },
     objek: `${obat.kode} - ${obat.nama}`,
     detail: `Batch ${expText(exp)}: ${before} → ${actual_qty} (selisih ${delta > 0 ? "+" : ""}${delta})${note ? `; Catatan: ${note}` : ""}`,
   });
@@ -6621,6 +6634,7 @@ app.put("/api/klinik-stock/:id/batches", requireSuperuser, async (req, res) => {
     module: "KLINIK",
     estate: row.klinik,
     aksi: "Koreksi Stok",
+    ref: { tabel: "klinik_stock_tx", id: await idKoreksiTerakhir("klinik_stock_tx", "klinik = @a AND obat_kode = @b", { a: row.klinik, b: row.obat_kode }) },
     objek,
     detail: `${text(have)} → ${text(want)} (total ${before} → ${after}); Catatan: ${note}`,
   });
@@ -6952,8 +6966,46 @@ app.get("/api/activity-log", async (req, res) => {
 // The record each log entry is about, if it is still there: ref_tabel / ref_id (a Nilam transaction as the Stock In /
 // Stock Out row it is mirrored to, which is what the Nilam page lists), ref_ada, and ref_tipe IN / OUT for the
 // gudang / klinik tab it is on. A record since deleted keeps no link (its log still says what it was).
-const LOG_TAUT = ["pupuk_log", "bbm_log", "oli_log", "gudang_stock_tx", "klinik_stock_tx", "stock_in_log", "stock_out_log"];
+const LOG_TAUT = [
+  "pupuk_log",
+  "bbm_log",
+  "oli_log",
+  "gudang_stock_tx",
+  "klinik_stock_tx",
+  "stock_in_log",
+  "stock_out_log",
+  "pinjaman",
+  "opname",
+  "klinik_permintaan",
+  "klinik_kunjungan",
+  "berita_acara",
+];
 async function tautanLog(rows: any[]) {
+  // Entries written without a ref, found from what they say: a Permintaan Obat by its nomor (objek "nomor · n item"),
+  // a Berita Acara by its nomor ("BA nomor"), a kunjungan by klinik, pasien and day ("nama · dd/mm/yyyy"), the one
+  // entered nearest the entry.
+  for (const r of rows) {
+    if (r.ref_id || r.module !== "KLINIK" || !r.objek) continue;
+    const objek = String(r.objek);
+    let found: { id: number; t?: string } | null | undefined = null;
+    if (/Permintaan Obat/.test(r.aksi)) {
+      found = await queryOne("SELECT id FROM klinik_permintaan WHERE nomor = @n AND klinik = @k", { n: objek.split(" · ")[0].trim(), k: r.estate });
+      if (found) r.ref_tabel = "klinik_permintaan";
+    } else if (/^BA /.test(objek)) {
+      found = await queryOne("SELECT id, modul AS t FROM berita_acara WHERE nomor = @n", { n: objek.slice(3).trim() });
+      if (found) r.ref_tabel = "berita_acara";
+    } else if (/Kunjungan$/.test(r.aksi)) {
+      const m = objek.match(/^(.*) · (\d{2})\/(\d{2})\/(\d{4})$/);
+      if (m)
+        found = await queryOne(
+          `SELECT id FROM klinik_kunjungan WHERE klinik = @k AND nama_pasien = @nama AND tanggal_iso = @tgl
+           ORDER BY abs(extract(epoch FROM COALESCE(created_at, now()) - @t::timestamptz)) LIMIT 1`,
+          { k: r.estate, nama: m[1], tgl: `${m[4]}-${m[3]}-${m[2]}`, t: r.created_at }
+        );
+      if (found) r.ref_tabel = "klinik_kunjungan";
+    }
+    if (found) r.ref_id = found.id;
+  }
   const nilam = rows.filter((r) => r.ref_tabel === "transactions" && r.ref_id).map((r) => r.ref_id);
   if (nilam.length) {
     const m = new Map(
@@ -6972,8 +7024,9 @@ async function tautanLog(rows: any[]) {
     const ids = rows.filter((r) => r.ref_tabel === tabel && r.ref_id).map((r) => r.ref_id);
     if (!ids.length) continue;
     const bertipe = tabel === "gudang_stock_tx" || tabel === "klinik_stock_tx";
+    const kolom = bertipe ? ", type" : tabel === "pinjaman" ? ", jenis AS type" : tabel === "berita_acara" ? ", modul AS type" : "";
     const ada = new Map(
-      (await queryMany<{ id: number; type?: string }>(`SELECT id${bertipe ? ", type" : ""} FROM ${tabel} WHERE id = ANY(@ids)`, { ids })).map((x) => [x.id, x])
+      (await queryMany<{ id: number; type?: string }>(`SELECT id${kolom} FROM ${tabel} WHERE id = ANY(@ids)`, { ids })).map((x) => [x.id, x])
     );
     for (const r of rows.filter((x) => x.ref_tabel === tabel)) {
       const x = ada.get(r.ref_id);
@@ -7611,7 +7664,7 @@ async function applyOpnameLines(client: PoolClient, req: express.Request, o: Opn
 }
 
 async function logOpname(req: express.Request, o: OpnameRow, aksi: string, detail = "") {
-  await logActivity(req, { module: OPNAME_LOG_MODULE[o.module], estate: o.estate, aksi, objek: `Stok Opname #${o.id} - ${opnameName(o)}`, detail });
+  await logActivity(req, { module: OPNAME_LOG_MODULE[o.module], estate: o.estate, aksi, objek: `Stok Opname #${o.id} - ${opnameName(o)}`, detail, ref: { tabel: "opname", id: o.id } });
 }
 
 // The team / witness names of an opname: one per line or comma, tidied.
@@ -8084,6 +8137,7 @@ async function logOpnameAdjust(req: express.Request, o: OpnameRow, changes: { li
       aksi: "Koreksi Stok",
       objek: isSaldoModule(o.module) ? line.kode : `${line.kode} - ${line.nama}`,
       detail: `${aksi} #${o.id}${o.module === "KLINIK" ? `; Batch ${expText(lineExp(line))}` : ""}: ${before} → ${after} (selisih ${signed(round3(after - before))})`,
+      ref: { tabel: "opname", id: o.id },
     }))
   );
 }
@@ -9475,7 +9529,9 @@ async function logLoan(req: express.Request, l: LoanRow, aksi: string, detail: s
   const module = OPNAME_LOG_MODULE[l.module];
   await logActivities(
     req,
-    [l.dari_estate, l.ke_estate].filter((e) => (ESTATES as readonly string[]).includes(e)).map((estate) => ({ module, estate, aksi, objek, detail }))
+    [l.dari_estate, l.ke_estate]
+      .filter((e) => (ESTATES as readonly string[]).includes(e))
+      .map((estate) => ({ module, estate, aksi, objek, detail, ref: { tabel: "pinjaman", id: l.id } }))
   );
 }
 
@@ -9498,12 +9554,14 @@ app.get("/api/pinjaman", async (req, res) => {
   const estates = listEstates(u, estate, picked);
   if (!modules.length || !estates.length) return res.json({ data: [], total: 0 });
   const conditions = ["p.module = ANY(@modules::text[])", "(p.dari_estate = ANY(@estates::text[]) OR p.ke_estate = ANY(@estates::text[]))"];
-  if (status === "OPEN") conditions.push("p.status = 'DIPINJAM'");
+  const satu = /^\d+$/.test(String(req.query.id ?? "")) ? Number(req.query.id) : null;
+  if (satu !== null) conditions.push(`p.id = ${satu}`);
+  else if (status === "OPEN") conditions.push("p.status = 'DIPINJAM'");
   else if (["LUNAS", "BATAL", "TRANSFER"].includes(status)) conditions.push("p.status = @status");
   // PINJAMAN: every loan whatever its status, without the transfers (they have their own list).
   else if (status === "PINJAMAN") conditions.push("p.status <> 'TRANSFER'");
   const params: Record<string, unknown> = { modules, estates, status };
-  conditions.push(...pinjamanCari(q, params));
+  if (satu === null) conditions.push(...pinjamanCari(q, params));
   const where = `WHERE ${conditions.join(" AND ")}`;
   const total = (await queryOne<{ c: number }>(`SELECT COUNT(*)::int c FROM pinjaman p ${where}`, params))!.c;
   const limit = Math.min(parseInt(pageSize) || 50, 200);
@@ -13886,6 +13944,7 @@ app.put("/api/evidence/attach", async (req, res) => {
     module: t.module === "gudang" ? "BARANG" : (t.module.toUpperCase() as LogModule),
     estate: row.lokasi_,
     aksi: "Tambah Foto Bukti",
+    ref: { tabel: t.table, id },
     objek: `${t.module.toUpperCase()} · ${row.tanggal ?? row.tanggal_iso ?? String(row.created_at ?? "").slice(0, 10)}${row.no_spb ? ` · SPB ${row.no_spb}` : ""}`,
     detail: [row.keterangan, row.note, row.jenis_bbm, row.jenis_oli, row.jenis_pupuk, row.item_kode, row.obat_kode].filter(Boolean).join(" · "),
   });

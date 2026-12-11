@@ -18,6 +18,8 @@ import { fetchAllRows, type ReportSection, type SectionReport, type TableReport 
 import { KOLOM_TERAPI_SHEET, hariOf, kodeTglOf, periodeOf, tglSheet, yaTidak } from "../lib/kunjungan";
 import { tanggalWaktu } from "../lib/datetime";
 import { useRefreshTick } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "./SorotTxBanner";
 
 const PAGE_SIZE = 50;
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -131,6 +133,8 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
   };
   const P = useMemo(presets, []);
   const [view, setView] = useState<View>("data");
+  // Opened from the activity log (?tx=): only that kunjungan, marked.
+  const [tx, lepasTx] = useSorotTx();
   const [preset, setPreset] = useState("bulan");
   const [dateFrom, setDateFrom] = useState(P[2].from);
   const [dateTo, setDateTo] = useState(P[2].to);
@@ -177,7 +181,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
   }, [view, klinik, dateFrom, dateTo, reloadKey, tick]);
   const jumlahFlag = (f: Flag) => (!jumlah ? null : f === "" ? jumlah.total : jumlah[f]);
 
-  const listQuery = (p: number, ps: number) => ({ ...range, search, flag, page: p, pageSize: ps });
+  const listQuery = (p: number, ps: number) => (tx ? { ...range, id: tx, page: 1, pageSize: ps } : { ...range, search, flag, page: p, pageSize: ps });
   useEffect(() => {
     if (view !== "data") return;
     const t = setTimeout(() => {
@@ -194,7 +198,8 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
     }, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, klinik, dateFrom, dateTo, search, flag, page, reloadKey, tick]);
+  }, [view, klinik, dateFrom, dateTo, search, flag, page, reloadKey, tick, tx]);
+  useGulirKeTx(tx, rows);
   useEffect(() => setPage(1), [klinik, dateFrom, dateTo, search, flag]);
 
   const pickPreset = (key: string) => {
@@ -837,6 +842,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
               )}
             </div>
           )}
+          {tx && <div className="p-3"><SorotTxBanner tx={tx} onLepas={lepasTx} ada={rows.length > 0} /></div>}
           <div className="md:hidden divide-y divide-[var(--border)]">
             {rows.length === 0 ? (
               <div className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">Belum ada kunjungan di periode ini</div>
@@ -908,7 +914,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                   </tr>
                 ) : (
                   rows.map((k) => (
-                    <tr key={k.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc] align-top">
+                    <tr key={k.id} id={`tx-${k.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] align-top ${k.id === tx ? SOROT_ROW : ""}`}>
                       <td className="px-3 py-2 text-right text-[var(--text-muted)]">{k.nomor}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {tanggalWaktu(k.tanggal_iso, k.created_at)}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, CheckCircle2, CircleDashed, Clock, FileText, FileWarning, MessageCircle, PenLine, Printer, ShieldCheck, UserCheck, X } from "lucide-react";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
 import { api, errorText, type BaBelum, type BaPeran, type BaTtd, type BeritaAcara, type KlinikTarik, type KopTx } from "../lib/api";
 import { SignaturePad } from "./SignaturePad";
 import { printDocument } from "../lib/printTable";
@@ -650,6 +651,9 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
   const canEdit = can(user, `${mod}.edit`);
   const [list, setList] = useState<{ data: BeritaAcara[]; terpakai: number[]; belum?: BaBelum } | null>(null);
   const [muat, setMuat] = useState(0);
+  // Opened from the activity log (?tx=): that BA marked.
+  const [tx] = useSorotTx();
+  useGulirKeTx(tx, list?.data ?? []);
   // The clock (useRefreshTick) reloads the list without F5; the rows stay on screen meanwhile.
   const tick = useRefreshTick();
   const [buat, setBuat] = useState<BaItem[] | null | false>(false);
@@ -741,7 +745,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
               </tr>
             ) : (
               list.data.map((b) => (
-                <tr key={b.id} className={`align-top ${b.status === "BATAL" ? "opacity-60" : ""}`}>
+                <tr key={b.id} id={`tx-${b.id}`} className={`align-top ${b.status === "BATAL" ? "opacity-60" : ""} ${b.id === tx ? SOROT_ROW : ""}`}>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="font-medium text-[var(--text-primary)]">{b.nomor}</div>
                     <div className="text-[11px] text-[var(--text-muted)]">

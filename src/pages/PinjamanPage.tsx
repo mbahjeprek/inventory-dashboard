@@ -13,6 +13,8 @@ import { tanggalWaktu } from "../lib/datetime";
 import { PinjamanBatchModal } from "../components/PinjamanBatchModal";
 import { parseNum } from "../components/BatchGrid";
 import { useRefreshTick } from "../hooks/useAutoRefresh";
+import { SOROT_ROW, useGulirKeTx, useSorotTx } from "../lib/logRef";
+import { SorotTxBanner } from "../components/SorotTxBanner";
 
 const ESTATES = ["NILAM", "FIRUS", "ZAMRUD", "KNS", "WJA"];
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2";
@@ -73,6 +75,8 @@ export function PinjamanPage() {
   const [deleting, setDeleting] = useState<Pinjaman | null>(null);
   const [editingTf, setEditingTf] = useState<Pinjaman | null>(null);
   const refreshOpen = useOpenPinjaman((s) => s.refresh);
+  // Opened from the activity log (?tx=): only that loan / transfer, marked.
+  const [tx, lepasTx] = useSorotTx();
   // Cari (both tabs): sent 300 ms after the last key.
   // ?q= (from a "Pinjaman #N" / "Transfer #N" link) starts the search with that number.
   const [cariKetik, setCariKetik] = useState(() => searchParams.get("q") ?? "");
@@ -90,14 +94,15 @@ export function PinjamanPage() {
     tickList.current = tick;
     if (!diam) setLoading(true);
     api
-      .pinjamanList({ module, status: transfer ? "TRANSFER" : status, estates: pickedEstates, q: cari, pageSize: 200 })
+      .pinjamanList(tx ? { id: tx, estates: pickedEstates, pageSize: 200 } : { module, status: transfer ? "TRANSFER" : status, estates: pickedEstates, q: cari, pageSize: 200 })
       .then((res) => {
         setRows(res.data);
         setTotal(res.total);
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [module, status, transfer, pickedEstates, reload, cari, tick]);
+  }, [module, status, transfer, pickedEstates, reload, cari, tick, tx]);
+  useGulirKeTx(tx, rows);
   useEffect(() => {
     api
       .pinjamanLog({ module, estates: pickedEstates, pageSize: 1 })
@@ -226,6 +231,7 @@ export function PinjamanPage() {
         {view !== "log" && <span className="text-xs text-[var(--text-muted)] ml-auto">{total.toLocaleString("id-ID")} {transfer ? "transfer" : "catatan"}</span>}
       </div>
 
+      {tx && view !== "log" && <SorotTxBanner tx={tx} onLepas={lepasTx} ada={loading || rows.length > 0} />}
       {view === "log" ? (
         <PinjamanLogTable module={module} aksi={aksi} estates={pickedEstates} cari={cari} reload={reload} tick={tick} />
       ) : (
@@ -267,7 +273,7 @@ export function PinjamanPage() {
               rows.map((l) => {
                 const sisa = round3(l.qty - l.qty_kembali);
                 return (
-                  <tr key={l.id} className="align-top">
+                  <tr key={l.id} id={`tx-${l.id}`} className={`align-top ${l.id === tx ? SOROT_ROW : ""}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap">
                       <div>{tanggalWaktu(l.tanggal_iso, l.created_at)}</div>
                       <div className="text-[11px] text-[var(--text-muted)]">

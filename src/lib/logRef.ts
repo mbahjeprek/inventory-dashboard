@@ -8,6 +8,8 @@ const SUFFIX: Record<string, string> = { NILAM: "", KNS: "-kns", WJA: "-wja", ZA
 
 export function tautanLog(r: ActivityLog): string | null {
   if (!r.ref_ada || !r.ref_id || !r.ref_tabel) return null;
+  if (r.ref_tabel === "opname") return `/stok-opname/${r.ref_id}`;
+  if (r.ref_tabel === "sop") return `/sop/${r.ref_id}`;
   const sfx = SUFFIX[r.estate ?? ""];
   if (sfx === undefined) return null;
   const tab = r.ref_tipe === "IN" ? "in" : "out";
@@ -26,6 +28,14 @@ export function tautanLog(r: ActivityLog): string | null {
       return `/inventory?tab=in&tx=${r.ref_id}`;
     case "stock_out_log":
       return `/inventory?tab=out&tx=${r.ref_id}`;
+    case "klinik_permintaan":
+      return `/inventory-klinik${sfx}?tab=permintaan&tx=${r.ref_id}`;
+    case "klinik_kunjungan":
+      return `/inventory-klinik${sfx}?tab=laporan&tx=${r.ref_id}`;
+    case "berita_acara":
+      return r.ref_tipe === "KLINIK" ? `/inventory-klinik${sfx}?tab=rusak&tx=${r.ref_id}` : null;
+    case "pinjaman":
+      return `/pinjaman?status=${r.ref_tipe === "TRANSFER" ? "TRANSFER" : ""}&tx=${r.ref_id}`;
     default:
       return null;
   }

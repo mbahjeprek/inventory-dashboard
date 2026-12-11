@@ -689,7 +689,8 @@ export type ActivityLog = {
   ref_tabel?: string | null;
   ref_id?: number | null;
   ref_ada?: boolean;
-  ref_tipe?: "IN" | "OUT" | null;
+  // IN / OUT (gudang / klinik), TRANSFER / PINJAM / PRIBADI (pinjaman).
+  ref_tipe?: string | null;
 };
 
 export type BbmSummary = {
