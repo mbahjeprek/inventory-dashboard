@@ -1,0 +1,26 @@
+# Every 30 minutes: sync the linked BKM Google Sheets (Tenaga Kerja) even when nobody has the app open.
+# Needs the repository secret CRON_SECRET, the same value as the CRON_SECRET environment variable on Vercel;
+# until both are set it only leaves a notice (no failed run).
+name: Sinkron GSheet Tenaga Kerja
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Sinkron
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::notice::Secret CRON_SECRET belum diisi di GitHub - sinkron dilewati"; exit 0; fi
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 90 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://agrobarokah.vercel.app/api/cron/tk-sync)
+          cat out.json; echo
+          if [ "$code" = "503" ]; then echo "::notice::CRON_SECRET belum diatur di Vercel - sinkron dilewati"; exit 0; fi
+          [ "$code" = "200" ] || { echo "::error::HTTP $code"; exit 1; }

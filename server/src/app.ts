@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import nodePath from "path";
 import cookieParser from "cookie-parser";
 import type { PoolClient } from "pg";
+import { timingSafeEqual } from "crypto";
 import { queryMany, queryOne, execute, withTransaction, txTime } from "./db.js";
 import { canonProvider, labelKey, splitDiagnosis } from "./klinikLaporan.js";
 import { namaKey, namaMirip, sameTahun } from "./pasien.js";
@@ -168,6 +169,42 @@ app.post("/api/auth/logout", (_req, res) => {
 
 // Whether foto bukti is switched on (photo storage configured); public, no secrets.
 app.get("/api/evidence-status", (_req, res) => res.json({ enabled: evidenceEnabled() }));
+
+// Scheduled sync (GitHub Actions every 30 minutes, with Authorization: Bearer CRON_SECRET): every linked BKM Google Sheet
+// not synced in the last TK_SYNC_MENIT minutes, oldest first, one claimed at a time (so it never runs twice with a viewer's
+// refresh), until the time budget runs out - the rest goes on the next run. Not logged; the outcome stays on the source.
+app.post("/api/cron/tk-sync", async (req, res) => {
+  const rahasia = process.env.CRON_SECRET ?? "";
+  const dikirim = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  if (rahasia.length < 16) return res.status(503).json({ error: "CRON_SECRET belum diatur di Vercel" });
+  const a = Buffer.from(dikirim);
+  const b = Buffer.from(rahasia);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return res.status(401).json({ error: "Not authenticated" });
+  const mulai = Date.now();
+  const hasil: { sumber: string; ok: boolean; teks: string }[] = [];
+  while (Date.now() - mulai < 40_000) {
+    const s = await queryOne<TkSumber>(
+      `UPDATE tk_sumber SET terakhir_sync = now() WHERE id = (
+         SELECT id FROM tk_sumber WHERE terakhir_sync IS NULL OR terakhir_sync < now() - make_interval(mins => @menit)
+         ORDER BY terakhir_sync NULLS FIRST LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING id, estate, afdeling, sheet_id, url, judul`,
+      { menit: TK_SYNC_MENIT }
+    );
+    if (!s) break;
+    const sumber = `${s.estate} ${s.afdeling} - ${s.judul || s.sheet_id}`;
+    try {
+      const h = await syncSumber(s, { id: null, nama: "Sinkron terjadwal" });
+      hasil.push({ sumber, ok: true, teks: `${h.n_bkm} baris BKM ${h.bulan.join(", ")}` });
+    } catch (e) {
+      hasil.push({ sumber, ok: false, teks: e instanceof Error ? e.message : "gagal" });
+    }
+  }
+  const sisa = await queryOne<{ n: number }>(
+    "SELECT count(*)::int AS n FROM tk_sumber WHERE terakhir_sync IS NULL OR terakhir_sync < now() - make_interval(mins => @menit)",
+    { menit: TK_SYNC_MENIT }
+  );
+  res.json({ disinkron: hasil.length, berhasil: hasil.filter((h) => h.ok).length, sisa: sisa?.n ?? 0, hasil });
+});
 
 app.get("/api/auth/me", async (req, res) => {
   const user = await sessionFromCookie(req, res);
