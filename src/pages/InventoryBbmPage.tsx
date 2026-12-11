@@ -87,7 +87,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
   const load = (diam = false) => {
     if (!diam) setLoading(true);
     const n = ++urutLoad.current;
-    api.bbm(tx ? { id: tx, ...(lokasiLock ? { lokasi: lokasiLock } : {}), page, pageSize } : { search, jenis_bbm: jenisBbm, lokasi, kode_kendaraan: alat, dateFrom, dateTo, page, pageSize }).then((res) => {
+    api.bbm(tx ? { id: tx, ...(lokasiLock ? { lokasi: lokasiLock } : {}), page: 1, pageSize } : { search, jenis_bbm: jenisBbm, lokasi, kode_kendaraan: alat, dateFrom, dateTo, page, pageSize }).then((res) => {
       // An older request (e.g. a background refresh with the filters before) answering late is ignored.
       if (n !== urutLoad.current) return;
       setRows(res.data);

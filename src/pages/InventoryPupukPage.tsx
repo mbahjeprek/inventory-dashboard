@@ -88,7 +88,7 @@ export function InventoryPupukPage({ estate }: { estate: string }) {
   const load = (diam = false) => {
     if (!diam) setLoading(true);
     const n = ++urutLoad.current;
-    api.pupuk({ ...filters(), page, pageSize }).then((res) => {
+    api.pupuk({ ...filters(), page: tx ? 1 : page, pageSize }).then((res) => {
       // An older request (e.g. a background refresh with the filters before) answering late is ignored.
       if (n !== urutLoad.current) return;
       setRows(res.data);

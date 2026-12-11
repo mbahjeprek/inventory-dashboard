@@ -48,7 +48,7 @@ export function StockInPage({ embedded = false }: { embedded?: boolean }) {
   const load = (diam = false) => {
     if (!diam) setLoading(true);
     const n = ++urutLoad.current;
-    api.stockIn(tx ? { id: tx, page, pageSize } : { search, tujuan, vendor, dateFrom, dateTo, page, pageSize }).then((res) => {
+    api.stockIn(tx ? { id: tx, page: 1, pageSize } : { search, tujuan, vendor, dateFrom, dateTo, page, pageSize }).then((res) => {
       // An older request (e.g. a background refresh with the filters before) answering late is ignored.
       if (n !== urutLoad.current) return;
       setItems(res.data);

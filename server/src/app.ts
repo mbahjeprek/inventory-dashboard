@@ -9940,13 +9940,19 @@ app.post("/api/pinjaman/:id/edit", async (req, res) => {
   if (!isRealDate(tanggal) || tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak valid" });
   if (!Number.isFinite(qty) || qty <= 0) return res.status(400).json({ error: "Jumlah harus lebih dari 0" });
   let hasil: { lama: LoanRow; baru: LoanRow } | null;
+  // Gudang / Klinik rows take their day from txTime (as the backdate middleware sets for a new transfer): the new
+  // tanggal, at the time of the edit. BBM / Pupuk / Oli rows get it from loanTransfer's tanggal.
+  const jam = new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour12: false });
+  const padaTanggal = <T,>(fn: () => Promise<T>) => (tanggal === jakartaToday() ? fn() : txTime.run(`${tanggal}T${jam}+07:00`, fn));
   try {
-    hasil = await withTransaction(async (client) => {
+    hasil = await padaTanggal(() => withTransaction(async (client) => {
       const l = await queryOne<LoanRow>("SELECT * FROM pinjaman WHERE id = @id FOR UPDATE", { id: Number(req.params.id) || 0 }, client);
       if (!l) return refuse(res, 404, "Transfer tidak ditemukan");
       if (l.jenis !== "TRANSFER") return refuse(res, 400, "Hanya transfer yang bisa diedit di sini");
       const boleh = req.user!.role === "superuser" || (l.user_id === req.user!.id && canLoan(req.user!, l.module, "input"));
       if (!boleh) return refuse(res, 403, "Hanya Super User atau yang mencatat transfer ini yang bisa mengeditnya");
+      if (req.user!.role !== "superuser" && !(estateAllowed(req.user!, l.dari_estate) && estateAllowed(req.user!, l.ke_estate)))
+        return refuse(res, 403, "Akun ini tidak lagi punya akses ke estate transfer ini");
       if (loanWhole(l.module, l.dari_estate, l.ke_estate) && !Number.isInteger(qty)) return refuse(res, 400, "Jumlah transfer harus bilangan bulat");
       const sejak = tanggal < l.tanggal_iso ? tanggal : l.tanggal_iso;
       await lepasBarisLoan(client, req, l, "Edit", catatan, sejak);
@@ -9970,7 +9976,7 @@ app.post("/api/pinjaman/:id/edit", async (req, res) => {
         tanggal
       );
       return { lama: l, baru };
-    });
+    }));
   } catch (e) {
     // e.g. the receiving estate already used the stock, or the sending estate hasn't enough: nothing was changed.
     if (e instanceof StockError) return res.status(400).json({ error: e.message });
