@@ -55,13 +55,48 @@ export function TkMasterGrafik() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
   const memuat = kebuns.some((k) => !(k.key in data));
+  // Sinkron otomatis: on opening, then every 30 minutes while the page is open, each estate's linked Google Sheets are
+  // refreshed (the server only takes the ones not synced in the last 30 minutes) and an estate that got new data is
+  // read again.
+  const [sinkronOto, setSinkronOto] = useState<{ jam: string; baru: number } | null>(null);
+  useEffect(() => {
+    let batal = false;
+    const jalan = async () => {
+      let baru = 0;
+      for (const k of kebuns) {
+        try {
+          const r = await api.tkRefresh(k.pt, k.kebun);
+          if (r.berhasil > 0 && !batal) {
+            baru += r.berhasil;
+            const d = await api.tk(k.pt, k.kebun);
+            if (!batal) setData((c) => ({ ...c, [k.key]: d }));
+          }
+        } catch {
+          // a sheet that can't be read keeps its last data; its reason shows on the estate's Sumber data tab
+        }
+      }
+      if (!batal) setSinkronOto({ jam: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), baru });
+    };
+    jalan();
+    const t = setInterval(jalan, 30 * 60_000);
+    return () => {
+      batal = true;
+      clearInterval(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const [pilihKebun, setPilihKebun] = useState(SEMUA);
-  const [pilihBulan, setPilihBulan] = useState(SEMUA);
+  // The newest month by default; the earlier ones (and Semua bulan) folded under "Bulan sebelumnya".
+  const TERBARU = "__terbaru";
+  const [pilihBulan, setPilihBulan] = useState(TERBARU);
+  const [lihatLama, setLihatLama] = useState(false);
   const dipilih = kebuns.filter((k) => (pilihKebun === SEMUA || k.key === pilihKebun) && (data[k.key]?.perBulan.length ?? 0) > 0);
   const sets = dipilih.map((k) => ({ k, d: data[k.key]! }));
   const semuaBulan = useMemo(() => [...new Set(sets.flatMap(({ d }) => d.perBulan.map((b) => b.bulan)))].sort(), [sets]);
-  const bulan = semuaBulan.includes(pilihBulan) ? pilihBulan : SEMUA;
+  const bulan = pilihBulan === TERBARU ? (semuaBulan.at(-1) ?? SEMUA) : semuaBulan.includes(pilihBulan) ? pilihBulan : SEMUA;
+  const bulanTerbaru = semuaBulan.at(-1) ?? "";
+  const bulanLama = semuaBulan.slice(0, -1);
   // Monthly charts run from the start to the picked month; daily ones show that month (or every day).
   const bulanSampai = bulan ? semuaBulan.filter((b) => b <= bulan) : semuaBulan;
   const diRentang = (t: string) => !bulan || t.startsWith(bulan);
@@ -380,14 +415,41 @@ export function TkMasterGrafik() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] w-16">Bulan</span>
-          <button className={pill(bulan === SEMUA)} onClick={() => setPilihBulan(SEMUA)}>
-            Semua bulan (sejak awal)
-          </button>
-          {semuaBulan.map((b) => (
-            <button key={b} className={pill(bulan === b)} onClick={() => setPilihBulan(b)}>
-              {bulanPendek(b)}
+          {bulanTerbaru && (
+            <button className={pill(bulan === bulanTerbaru)} onClick={() => setPilihBulan(TERBARU)}>
+              {bulanPendek(bulanTerbaru)} · terbaru
             </button>
-          ))}
+          )}
+          {(lihatLama || (bulan !== bulanTerbaru && bulan !== "")) && (
+            <>
+              {[...bulanLama].reverse().map((b) => (
+                <button key={b} className={pill(bulan === b)} onClick={() => setPilihBulan(b)}>
+                  {bulanPendek(b)}
+                </button>
+              ))}
+              <button className={pill(bulan === SEMUA)} onClick={() => setPilihBulan(SEMUA)}>
+                Semua bulan (sejak awal)
+              </button>
+            </>
+          )}
+          {bulanLama.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (lihatLama) setPilihBulan(TERBARU);
+                setLihatLama((x) => !x);
+              }}
+              className="text-xs font-medium text-[var(--primary)] hover:underline print:hidden"
+            >
+              {lihatLama ? "Sembunyikan bulan sebelumnya ▴" : `Bulan sebelumnya (${bulanLama.length}) ▾`}
+            </button>
+          )}
+          {sinkronOto && (
+            <span className="ml-auto text-[11px] text-[var(--text-muted)] print:hidden" title="Google Sheet tiap estate dicek otomatis saat halaman dibuka dan tiap 30 menit">
+              Sinkron otomatis tiap 30 menit · dicek {sinkronOto.jam}
+              {sinkronOto.baru ? ` · ${sinkronOto.baru} sheet diperbarui` : ""}
+            </span>
+          )}
         </div>
       </div>
 
