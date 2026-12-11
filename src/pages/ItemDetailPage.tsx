@@ -109,7 +109,7 @@ export function ItemDetailPage() {
           )}
           {canTx && (<button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+            className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
           >
             <PackagePlus size={16} /> Input Transaksi
           </button>)}

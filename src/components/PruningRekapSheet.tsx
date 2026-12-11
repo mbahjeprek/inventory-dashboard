@@ -415,7 +415,7 @@ function EditBaris({ b, onClose, onSaved }: { b: PruningRekapBaris; onClose: () 
           <button onClick={onClose} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
             Batal
           </button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
             <Save size={15} /> {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>

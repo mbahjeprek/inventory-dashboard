@@ -344,7 +344,7 @@ export function PemakaianPanel({ module, estate, onClose }: { module: PakaiModul
               <button
                 key={v}
                 onClick={() => setPer(v)}
-                className={`text-sm px-3 py-1.5 ${per === v ? "bg-[var(--accent-blue)] text-white" : "bg-white text-[var(--text-primary)] hover:bg-[#f1f5f9]"}`}
+                className={`text-sm px-3 py-1.5 ${per === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-primary)] hover:bg-[#f1f5f9]"}`}
               >
                 {v === "hari" ? "Harian" : v === "minggu" ? "Mingguan" : "Bulanan"}
               </button>

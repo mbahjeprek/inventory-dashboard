@@ -331,7 +331,7 @@ export function BbmTransactionModal({
           <button
             onClick={submit}
             disabled={submitting}
-            className="w-full py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Menyimpan..." : "Simpan Transaksi"}
           </button>

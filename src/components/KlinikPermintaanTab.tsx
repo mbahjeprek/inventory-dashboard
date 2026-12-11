@@ -38,7 +38,7 @@ const tgl = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const cellIn = "w-full rounded border border-[var(--border)] px-1.5 py-1 text-xs bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50";
-const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const URG_CLS: Record<PermintaanUrgensi, string> = {
   HIGH: "text-[var(--accent-red)] font-semibold",
   MEDIUM: "text-[var(--accent-amber)] font-medium",
@@ -58,7 +58,7 @@ export function KlinikPermintaanTab({ klinik }: { klinik: string }) {
   const pilih = (j: typeof jenis, label: string) => (
     <button
       onClick={() => setJenis(j)}
-      className={`px-3 py-1.5 text-sm border-b-2 -mb-px ${jenis === j ? "border-[var(--accent-blue)] text-[var(--accent-blue)] font-medium" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
+      className={`px-3 py-1.5 text-sm border-b-2 -mb-px ${jenis === j ? "border-[var(--primary)] text-[var(--primary)] font-medium" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
     >
       {label}
     </button>
@@ -108,7 +108,7 @@ function Daftar({ klinik, rekap, setView }: { klinik: string; rekap: boolean; se
     }
   };
   const tabBtn = (on: boolean, label: string, onClick: () => void) => (
-    <button onClick={onClick} className={`px-3 py-1.5 text-sm rounded-md border ${on ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)] font-medium" : "border-[var(--border)]"}`}>
+    <button onClick={onClick} className={`px-3 py-1.5 text-sm rounded-md border ${on ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)] font-medium" : "border-[var(--border)]"}`}>
       {label}
     </button>
   );
@@ -422,7 +422,7 @@ function Editor({ klinik, id, onDone, onBack }: { klinik: string; id: number | n
             <button
               key={k}
               onClick={() => setFilter(k)}
-              className={`px-2.5 py-1 text-xs rounded border ${filter === k ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
+              className={`px-2.5 py-1 text-xs rounded border ${filter === k ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
             >
               {l}
             </button>
@@ -431,7 +431,7 @@ function Editor({ klinik, id, onDone, onBack }: { klinik: string; id: number | n
             <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari obat" className="text-xs rounded-md border border-[var(--border)] pl-7 pr-2 py-1.5 w-44" />
           </div>
-          <button onClick={isiSaran} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]" title="Centang semua yang disarankan dengan jumlah saran">
+          <button onClick={isiSaran} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]" title="Centang semua yang disarankan dengan jumlah saran">
             <Wand2 size={13} /> Isi sesuai saran
           </button>
         </div>
@@ -1058,7 +1058,7 @@ function TtdPanel({ p, onDone }: { p: Permintaan; onDone: () => void }) {
                 </p>
               )}
               {now && bisa.length > 1 && (
-                <button onClick={() => (setYakin(k), setError(""))} disabled={busy} className="mt-1.5 inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+                <button onClick={() => (setYakin(k), setError(""))} disabled={busy} className="mt-1.5 inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
                   <Check size={12} /> Tandatangani
                 </button>
               )}

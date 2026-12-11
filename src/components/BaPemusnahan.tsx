@@ -176,7 +176,7 @@ function waLink(j: BaJenis, ba: BeritaAcara) {
 
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-1.5 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
-const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
 
 function Shell({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
@@ -765,7 +765,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
                       <Printer size={13} /> Cetak
                     </button>
                     {b.status === "MENUNGGU" && digital(b) && ttdLengkap(b) && canSetujui && (user?.role === "superuser" || b.ttd?.pj?.user_id !== user?.id) && (
-                      <button onClick={() => setPeriksa(b)} className="text-xs px-2 py-1 rounded bg-[var(--accent-blue)] text-white hover:opacity-90">
+                      <button onClick={() => setPeriksa(b)} className="text-xs px-2 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90">
                         Setujui / Tolak
                       </button>
                     )}
@@ -773,7 +773,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
                       <button
                         onClick={() => setTandaTangan(b)}
                         title="Pelaksana dan kedua saksi memeriksa barang lalu tanda tangan, sebelum BA diajukan ke manager"
-                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded ${ttdLengkap(b) ? "border border-[var(--border)] hover:bg-[#f1f5f9]" : "bg-[var(--accent-blue)] text-white hover:opacity-90"}`}
+                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded ${ttdLengkap(b) ? "border border-[var(--border)] hover:bg-[#f1f5f9]" : "bg-[var(--primary)] text-white hover:opacity-90"}`}
                       >
                         <PenLine size={13} /> Tanda tangan{ttdLengkap(b) ? "" : ` (${TTD_MUSNAH.filter((k) => b.ttd?.[k]).length}/3)`}
                       </button>

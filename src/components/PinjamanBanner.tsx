@@ -136,7 +136,7 @@ export function PinjamanNotif() {
         <button onClick={tutup} className="px-3 py-1.5 text-xs rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
           Tutup
         </button>
-        <button onClick={() => (tutup(), navigate("/pinjaman"))} className="px-3 py-1.5 text-xs rounded-md bg-[var(--accent-blue)] text-white">
+        <button onClick={() => (tutup(), navigate("/pinjaman"))} className="px-3 py-1.5 text-xs rounded-md bg-[var(--primary)] text-white">
           Lihat pinjaman
         </button>
       </div>

@@ -130,7 +130,7 @@ export function UsersPage() {
           <ExportButtons total={total} buildReport={buildReport} fileName="master-pengguna" />
           <button
             onClick={() => setCreating(true)}
-            className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90"
+            className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90"
           >
             <Plus size={16} />
             Tambah Akun

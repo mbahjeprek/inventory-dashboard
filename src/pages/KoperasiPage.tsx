@@ -47,9 +47,9 @@ import { useRefreshTick, useTickDiam } from "../hooks/useAutoRefresh";
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
 const selectCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
-const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const btnOutline =
-  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)] disabled:opacity-50";
+  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50";
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const periodeLabel = (p: string) => `${BULAN[Number(p.slice(5, 7)) - 1] ?? ""} ${p.slice(0, 4)}`;
@@ -751,7 +751,7 @@ function TxTable({
                         )}
                         {t.status === "MENUNGGU" &&
                           (canApprove && t.user_id !== user?.id ? (
-                            <button onClick={(e) => (e.stopPropagation(), setPeriksa(t))} className="mt-1 block text-[11px] px-2 py-0.5 rounded border border-[var(--accent-blue)] text-[var(--accent-blue)] hover:bg-[#eef4ff]">
+                            <button onClick={(e) => (e.stopPropagation(), setPeriksa(t))} className="mt-1 block text-[11px] px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[#eef4ff]">
                               Periksa
                             </button>
                           ) : (
@@ -1433,7 +1433,7 @@ function TunggakanBanner({ reload, canBayar, onChanged }: { reload: number; canB
                     <button
                       key={p}
                       onClick={() => setBayar({ kode: t.kode, nama: t.nama, periode: p })}
-                      className="text-xs px-2 py-0.5 rounded border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                      className="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
                       title={canBayar ? "Catat pembayaran tagihan bulan ini" : "Lihat tagihan bulan ini"}
                     >
                       {periodeLabel(p)}

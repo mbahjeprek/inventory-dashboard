@@ -208,7 +208,7 @@ export function SuratSakitModal({ k, onClose }: { k: Kunjungan; onClose: () => v
             <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
               Batal
             </button>
-            <button onClick={cetak} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90">
+            <button onClick={cetak} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90">
               <FileText size={15} /> Cetak surat
             </button>
           </div>

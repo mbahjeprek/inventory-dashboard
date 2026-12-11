@@ -60,7 +60,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => navigate(home, { replace: true })}
-                  className="w-full py-3 rounded-lg text-sm font-semibold bg-[var(--accent-blue)] text-white shadow-md hover:opacity-90 transition"
+                  className="w-full py-3 rounded-lg text-sm font-semibold bg-[var(--primary)] text-white shadow-md hover:opacity-90 transition"
                 >
                   Lanjutkan
                 </button>
@@ -112,7 +112,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-lg text-sm font-semibold bg-[var(--accent-blue)] text-white shadow-md hover:opacity-90 disabled:opacity-50 transition"
+              className="w-full py-3 rounded-lg text-sm font-semibold bg-[var(--primary)] text-white shadow-md hover:opacity-90 disabled:opacity-50 transition"
             >
               {submitting ? "Masuk..." : "Masuk"}
             </button>

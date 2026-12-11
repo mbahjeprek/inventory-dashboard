@@ -23,7 +23,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
-const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
 const hariLalu = (iso: string) => Math.round((Date.parse(localToday()) - Date.parse(iso)) / 86400000);
 const batchText = (t: KlinikTarik) => (t.alloc ?? []).map((a) => (a.exp ? isoDisplay(a.exp) : "tanpa tanggal")).join(", ") || "-";
@@ -586,7 +586,7 @@ export function KlinikRusakTab({ klinik, refreshKey, onChanged }: { klinik: stri
                         )}
                         {t.status === "MENUNGGU" &&
                           (canApprove && t.user_id !== user?.id ? (
-                            <button onClick={(e) => (e.stopPropagation(), setPeriksa(t))} className="mt-1 block text-[11px] px-2 py-0.5 rounded border border-[var(--accent-blue)] text-[var(--accent-blue)] hover:bg-[#eef4ff]">
+                            <button onClick={(e) => (e.stopPropagation(), setPeriksa(t))} className="mt-1 block text-[11px] px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] hover:bg-[#eef4ff]">
                               Periksa
                             </button>
                           ) : (

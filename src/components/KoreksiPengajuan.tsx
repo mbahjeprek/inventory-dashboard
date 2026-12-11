@@ -254,7 +254,7 @@ export function KoreksiDiajukan({ onClose }: { onClose: () => void }) {
           Stok belum berubah. Koreksi ini menunggu persetujuan orang yang punya hak <b>Setujui Koreksi Stok</b> (mis. HR / akunting) atau Super User, lalu
           selisihnya dibukukan. Pengajuannya terlihat di daftar "Koreksi Stok menunggu persetujuan" dan bisa dibatalkan selama belum diperiksa.
         </p>
-        <button onClick={onClose} className="w-full py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90">
+        <button onClick={onClose} className="w-full py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90">
           Mengerti
         </button>
       </div>

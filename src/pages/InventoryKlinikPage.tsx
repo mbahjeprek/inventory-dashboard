@@ -525,7 +525,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
                                   <button
                                     onClick={() => openTx(item)}
                                     title="Stock In / Stock Out / Koreksi obat ini"
-                                    className="p-1.5 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                                    className="p-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
                                   >
                                     <ArrowLeftRight size={14} />
                                   </button>

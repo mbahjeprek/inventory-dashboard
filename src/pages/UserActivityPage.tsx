@@ -222,7 +222,7 @@ export function UserActivityPage() {
   });
 
   const chip = (on: boolean) =>
-    `px-2.5 py-1 text-xs ${on ? "bg-[var(--accent-blue)] text-white" : "bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`;
+    `px-2.5 py-1 text-xs ${on ? "bg-[var(--primary)] text-white" : "bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`;
   const inputCls = "text-sm rounded-md border border-[var(--border)] px-2 py-1.5 bg-[var(--bg-card)]";
   const scrollTo = (ref: React.RefObject<HTMLDivElement | null>) => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 

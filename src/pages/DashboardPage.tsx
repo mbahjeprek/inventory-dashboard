@@ -694,7 +694,7 @@ export function DashboardPage() {
   const chip = (active: boolean) =>
     `text-sm px-3 py-1.5 rounded-full border ${
       active
-        ? "bg-[var(--accent-blue)] text-white border-[var(--accent-blue)]"
+        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
         : "bg-[var(--bg-card)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]"
     }`;
 
@@ -735,7 +735,7 @@ export function DashboardPage() {
               onClick={() => pickTab(key)}
               className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
                 tab === key
-                  ? "border-[var(--accent-blue)] text-[var(--accent-blue)]"
+                  ? "border-[var(--primary)] text-[var(--primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >

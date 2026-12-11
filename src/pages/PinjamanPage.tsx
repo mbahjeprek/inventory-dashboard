@@ -135,26 +135,26 @@ export function PinjamanPage() {
               <button
                 onClick={() => setCreating("PRIBADI")}
                 title="Estate meminjam BBM pribadi karyawan, dikembalikan dalam liter saat stok datang"
-                className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
               >
                 <UserRound size={16} /> Pinjam BBM Karyawan
               </button>
             )}
             <button
               onClick={() => setCreating("TRANSFER")}
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
             >
               <ArrowRight size={16} /> Catat Transfer
             </button>
             <button
               onClick={() => setCreating("BATCH")}
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
             >
               <ListPlus size={16} /> Input Banyak Pinjaman
             </button>
             <button
               onClick={() => setCreating("PINJAM")}
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
             >
               <Plus size={16} /> Catat Pinjaman
             </button>
@@ -188,7 +188,7 @@ export function PinjamanPage() {
             <button
               key={v}
               onClick={() => setView(v)}
-              className={`px-3.5 py-2 ${view === v ? "bg-[var(--accent-blue)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+              className={`px-3.5 py-2 ${view === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
             >
               {v === "daftar" ? "Daftar Pinjaman" : v === "transfer" ? "Daftar Transfer" : "Log Aktivitas"}
             </button>
@@ -327,7 +327,7 @@ export function PinjamanPage() {
                         <div className="inline-flex gap-1.5">
                           <button
                             onClick={() => setReturning({ loan: l, batal: false })}
-                            className="text-xs px-2.5 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+                            className="text-xs px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
                           >
                             Kembalikan
                           </button>
@@ -344,7 +344,7 @@ export function PinjamanPage() {
                       {l.jenis === "TRANSFER" && (user?.role === "superuser" || (!!user && l.user_id === user.id)) && (
                         <button
                           onClick={() => setEditingTf(l)}
-                          className="text-xs px-2.5 py-1.5 mr-1.5 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                          className="text-xs px-2.5 py-1.5 mr-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
                         >
                           Edit
                         </button>
@@ -762,7 +762,7 @@ export function CreatePinjamanModal({
       <button
         onClick={submit}
         disabled={submitting}
-        className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+        className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
       >
         {submitting ? "Menyimpan..." : transfer ? "Kirim (Simpan Transfer)" : "Simpan Pinjaman"}
       </button>
@@ -843,7 +843,7 @@ function KembaliModal({ loan, batal, onClose, onSuccess }: { loan: Pinjaman; bat
       <button
         onClick={submit}
         disabled={submitting}
-        className={`w-full py-2.5 rounded-md text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 ${batal ? "bg-[var(--accent-red)]" : "bg-[var(--accent-blue)]"}`}
+        className={`w-full py-2.5 rounded-md text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 ${batal ? "bg-[var(--accent-red)]" : "bg-[var(--primary)]"}`}
       >
         {submitting ? "Menyimpan..." : batal ? "Batalkan Pinjaman" : "Simpan Pengembalian"}
       </button>
@@ -909,7 +909,7 @@ function EditTransferModal({ loan, onClose, onSuccess }: { loan: Pinjaman; onClo
       <button
         onClick={submit}
         disabled={submitting}
-        className="w-full py-2.5 rounded-md text-sm font-medium text-white bg-[var(--accent-blue)] hover:opacity-90 disabled:opacity-50"
+        className="w-full py-2.5 rounded-md text-sm font-medium text-white bg-[var(--primary)] hover:opacity-90 disabled:opacity-50"
       >
         {submitting ? "Menyimpan..." : "Simpan Perubahan"}
       </button>

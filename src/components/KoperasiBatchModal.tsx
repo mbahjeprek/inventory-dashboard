@@ -475,7 +475,7 @@ function BarangBaru({ onBatal, onDibuat }: { onBatal: () => void; onDibuat: (kod
       <HeaderField label="Harga jual (Rp)">
         <input value={f.harga_jual} onChange={set("harga_jual")} inputMode="decimal" placeholder="= harga beli" className={`${cls} w-32 text-right`} />
       </HeaderField>
-      <button type="button" onClick={simpan} disabled={busy} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+      <button type="button" onClick={simpan} disabled={busy} className="inline-flex items-center gap-1 text-sm px-3 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
         <Plus size={14} /> {busy ? "Menyimpan..." : "Tambahkan"}
       </button>
       <button type="button" onClick={onBatal} disabled={busy} className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] bg-white">
@@ -565,7 +565,7 @@ export function KopDraftList({ onBuka, onClose, onChanged }: { onBuka: (d: KopDr
                       {waktu(d.updated_at)} · {d.diubah_oleh || d.dibuat_oleh}
                     </td>
                     <td className="py-2 text-right whitespace-nowrap">
-                      <button onClick={() => buka(d.id)} disabled={busy === d.id} className="text-xs px-2.5 py-1 rounded bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50 mr-1.5">
+                      <button onClick={() => buka(d.id)} disabled={busy === d.id} className="text-xs px-2.5 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50 mr-1.5">
                         Lanjutkan
                       </button>
                       <button onClick={() => hapus(d)} disabled={busy === d.id} title="Hapus draft" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[#f1f5f9] align-middle">

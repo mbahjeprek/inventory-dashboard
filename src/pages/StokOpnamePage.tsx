@@ -62,7 +62,7 @@ export function StokOpnamePage() {
         {createModules.length > 0 && (
           <button
             onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
           >
             <Plus size={16} /> Buat Opname
           </button>
@@ -298,7 +298,7 @@ function CreateOpnameModal({
           <button
             onClick={submit}
             disabled={submitting || !estate || !tanggal}
-            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Menyiapkan..." : "Mulai Opname"}
           </button>

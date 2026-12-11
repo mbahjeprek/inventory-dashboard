@@ -208,7 +208,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
                     if (changedIds.length && !window.confirm("Isian yang belum disimpan akan hilang. Lanjut?")) return;
                     setKind(k);
                   }}
-                  className={`text-sm px-3 py-1.5 rounded-md border ${k === kind ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)] font-medium" : "border-[var(--border)]"}`}
+                  className={`text-sm px-3 py-1.5 rounded-md border ${k === kind ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)] font-medium" : "border-[var(--border)]"}`}
                 >
                   {TITLE[k]}
                 </button>
@@ -239,12 +239,12 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
               )}
             </span>
             {data.rows.length > 0 && (
-              <button onClick={() => setOnly("")} className={`px-2 py-1 rounded border ${!only ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}>
+              <button onClick={() => setOnly("")} className={`px-2 py-1 rounded border ${!only ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}>
                 Semua {data.rows.length}
               </button>
             )}
             {belum > 0 && (
-              <button onClick={() => setOnly("kurang")} className={`px-2 py-1 rounded border ${only === "kurang" ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}>
+              <button onClick={() => setOnly("kurang")} className={`px-2 py-1 rounded border ${only === "kurang" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}>
                 Belum lengkap {belum}
               </button>
             )}
@@ -254,7 +254,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
                 <button
                   key={c.key}
                   onClick={() => setOnly(only === c.key ? "" : c.key)}
-                  className={`px-2 py-1 rounded border ${only === c.key ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
+                  className={`px-2 py-1 rounded border ${only === c.key ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
                 >
                   {c.label} kosong {kurangCount[c.key]}
                 </button>
@@ -412,7 +412,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
           <button
             onClick={save}
             disabled={saving || !changedIds.length || uploading !== null}
-            className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-50"
           >
             <Save size={15} /> {saving ? "Menyimpan..." : `Simpan ${bulanLabel(bulan)}`}
           </button>

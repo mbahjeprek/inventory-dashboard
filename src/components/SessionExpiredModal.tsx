@@ -73,7 +73,7 @@ export function SessionExpiredModal() {
           className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
         />
         {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
-        <button type="submit" disabled={busy} className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={busy} className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
           {busy ? "Masuk..." : "Login"}
         </button>
       </form>

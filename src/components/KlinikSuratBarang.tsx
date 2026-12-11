@@ -22,7 +22,7 @@ const tgl = (iso: string) => iso.split("-").reverse().join("/");
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const cellIn = "w-full rounded border border-[var(--border)] px-1.5 py-1 text-sm bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50";
-const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const cetak = async (id: number) => printDocument(suratBarangHtml(await api.sbGet(id)));
 
 // The addressees and signers of the klinik's letter template; a new letter copies the klinik's last one instead.

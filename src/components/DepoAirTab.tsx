@@ -197,7 +197,7 @@ function BiayaModal({ depoAwal, kategori, onClose, onSaved }: { depoAwal: string
             <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
               Batal
             </button>
-            <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+            <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
               {busy ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
@@ -306,7 +306,7 @@ export function DepoAirTab({ periode, reload, canInput, canEdit }: { periode: st
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden bg-white">
           {["NILAM", "FIRUS", ""].map((k) => (
-            <button key={k || "all"} onClick={() => setDepo(k)} className={`px-3.5 py-1.5 text-sm ${depo === k ? "bg-[var(--accent-blue)] text-white font-medium" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
+            <button key={k || "all"} onClick={() => setDepo(k)} className={`px-3.5 py-1.5 text-sm ${depo === k ? "bg-[var(--primary)] text-white font-medium" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
               {k ? DEPO_LABEL[k] : "Gabungan"}
             </button>
           ))}
@@ -344,7 +344,7 @@ export function DepoAirTab({ periode, reload, canInput, canEdit }: { periode: st
               onClick={() => setInputGalon(true)}
               disabled={!depo}
               title={depo ? `Penjualan galon ${DEPO_LABEL[depo]} (kasbon)` : "Pilih Depo Nilam atau Depo Firus dulu"}
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
             >
               <Droplets size={15} /> Input Galon{depo ? ` ${depo === "FIRUS" ? "Firus" : "Nilam"}` : ""}
             </button>
@@ -680,7 +680,7 @@ export function DepoAirTab({ periode, reload, canInput, canEdit }: { periode: st
                   printDocument(laporanHtml(d, ttd));
                   setCetak(false);
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white"
               >
                 <FileText size={15} /> Cetak
               </button>

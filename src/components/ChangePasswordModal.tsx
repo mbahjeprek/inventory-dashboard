@@ -43,7 +43,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
         {done ? (
           <div className="p-5 space-y-4">
             <p className="text-sm text-[var(--accent-green)]">Password berhasil diganti. Pakai password baru saat login berikutnya.</p>
-            <button onClick={onClose} className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90">
+            <button onClick={onClose} className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90">
               Tutup
             </button>
           </div>
@@ -67,7 +67,7 @@ export function ChangePasswordModal({ onClose }: { onClose: () => void }) {
             <button
               onClick={submit}
               disabled={submitting}
-              className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+              className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : "Simpan Password"}
             </button>

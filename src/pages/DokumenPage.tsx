@@ -128,7 +128,7 @@ export function DokumenPage() {
           </p>
         </div>
         {canEdit && (
-          <button onClick={tambah} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90">
+          <button onClick={tambah} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90">
             <Plus size={16} /> Tambah baris
           </button>
         )}

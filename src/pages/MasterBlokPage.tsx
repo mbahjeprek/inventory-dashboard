@@ -142,7 +142,7 @@ export function MasterBlokPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons total={total} buildReport={buildReport} fileName="master-blok" />
-          <button onClick={() => setCreating(true)} className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90">
+          <button onClick={() => setCreating(true)} className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90">
             <Plus size={16} />
             Tambah Blok
           </button>
@@ -434,7 +434,7 @@ function BlokModal({
           <button
             onClick={submit}
             disabled={saving}
-            className="col-span-2 w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="col-span-2 w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {saving ? "Menyimpan..." : blok ? "Simpan Perubahan" : "Simpan Blok"}
           </button>

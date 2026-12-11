@@ -568,7 +568,7 @@ export function AttachEvidenceButton({ kind, id, onDone }: { kind: "bbm" | "oli"
         type="button"
         onClick={() => setOpen(true)}
         title="Tambahkan foto bukti untuk transaksi ini"
-        className="text-xs font-medium px-1.5 py-0.5 rounded border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)] whitespace-nowrap"
+        className="text-xs font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] whitespace-nowrap"
       >
         + Bukti
       </button>
@@ -586,7 +586,7 @@ export function AttachEvidenceButton({ kind, id, onDone }: { kind: "bbm" | "oli"
                 <button onClick={() => setOpen(false)} disabled={busy} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
                   Batal
                 </button>
-                <button onClick={save} disabled={busy || !ev} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+                <button onClick={save} disabled={busy || !ev} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
                   {busy ? "Menyimpan..." : "Simpan Bukti"}
                 </button>
               </div>

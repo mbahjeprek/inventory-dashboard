@@ -83,7 +83,7 @@ export function BaTtdSaya() {
                         key={k}
                         disabled={!!busy}
                         onClick={() => tandaTangan(ba, k)}
-                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
                       >
                         <PenLine size={13} /> {busy === `${ba.id}:${k}` ? "Menyimpan..." : `Tanda tangan sebagai ${PERAN_LABEL[k]}`}
                       </button>

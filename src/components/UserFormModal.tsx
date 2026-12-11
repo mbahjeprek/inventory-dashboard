@@ -161,7 +161,7 @@ export function UserFormModal({
                         key={t.label}
                         type="button"
                         onClick={() => setPerms((cur) => [...cur.filter((p) => !MODULES.some((m) => p.startsWith(`${m.toLowerCase()}.`))), ...t.perms])}
-                        className="text-[11px] px-2 py-1 rounded border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
+                        className="text-[11px] px-2 py-1 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
                       >
                         {t.label}
                       </button>
@@ -274,7 +274,7 @@ export function UserFormModal({
           <button
             onClick={submit}
             disabled={submitting}
-            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Menyimpan..." : "Simpan"}
           </button>

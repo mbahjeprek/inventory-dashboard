@@ -90,7 +90,7 @@ function PasienModal({ estate, pasien, onClose, onSaved }: { estate: string; pas
           {field("Asal Pasien Non PT AKSS", <input value={f.asal_pasien} onChange={(e) => set("asal_pasien", e.target.value)} className={inputCls} />)}
           {field("Catatan", <textarea value={f.catatan} onChange={(e) => set("catatan", e.target.value)} rows={2} placeholder="cth. alergi obat" className={inputCls} />, true)}
           {error && <p className="col-span-2 text-xs text-[var(--accent-red)]">{error}</p>}
-          <button onClick={save} disabled={saving} className="col-span-2 py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="col-span-2 py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
             {saving ? "Menyimpan..." : pasien ? "Simpan Perubahan" : "Simpan Pasien"}
           </button>
         </div>
@@ -207,7 +207,7 @@ export function MasterPasienPage() {
         <div className="flex flex-wrap gap-2">
           <ExportButtons total={total} buildReport={buildReport} fileName={`master-pasien${estate ? `-${estate.toLowerCase()}` : ""}`} />
           {canInput && estate && (
-            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--accent-blue)] text-white hover:opacity-90">
+            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--primary)] text-white hover:opacity-90">
               <Plus size={16} /> Tambah Pasien
             </button>
           )}

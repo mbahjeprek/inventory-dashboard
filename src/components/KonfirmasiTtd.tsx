@@ -57,7 +57,7 @@ export function KonfirmasiTtd({
           autoFocus={!beda}
           onClick={onYa}
           disabled={busy}
-          className={`inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md text-white hover:opacity-90 disabled:opacity-50 ${beda ? "bg-[var(--accent-red)]" : "bg-[var(--accent-blue)]"}`}
+          className={`inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md text-white hover:opacity-90 disabled:opacity-50 ${beda ? "bg-[var(--accent-red)]" : "bg-[var(--primary)]"}`}
         >
           <Check size={15} /> {busy ? "Menyimpan..." : "Ya, sudah benar, tandatangani"}
         </button>

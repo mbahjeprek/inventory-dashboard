@@ -85,7 +85,7 @@ export function KopPermintaanTab({ canInput, canEdit }: { canInput: boolean; can
           <div className="text-xs text-[var(--text-muted)]">Daftar order barang koperasi, dicetak dengan kop surat. Setelah disimpan, Tgl Masuk tiap barang terisi sendiri saat Stock In-nya dicatat.</div>
         </div>
         {canInput && (
-          <button onClick={() => setBuka("baru")} className="ml-auto inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90">
+          <button onClick={() => setBuka("baru")} className="ml-auto inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90">
             <Plus size={15} /> Permintaan Baru
           </button>
         )}
@@ -585,7 +585,7 @@ export function PermintaanForm({
                     onClick={() => simpan(true)}
                     disabled={saving}
                     title="Tanda tangan Dibuat oleh secara elektronik dan kirim ke HR untuk disetujui"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50"
                   >
                     <Send size={15} /> Ajukan ke HR
                   </button>
@@ -594,7 +594,7 @@ export function PermintaanForm({
                 sign.status === "DISETUJUI" &&
                 bolehMasuk &&
                 rows.some((r) => r.manual || r.tgl_masuk) && (
-                  <button onClick={simpanMasuk} disabled={saving} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+                  <button onClick={simpanMasuk} disabled={saving} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
                     {saving ? "Menyimpan..." : "Simpan Tgl Masuk"}
                   </button>
                 )

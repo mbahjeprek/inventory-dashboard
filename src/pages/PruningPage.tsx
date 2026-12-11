@@ -43,7 +43,7 @@ export function PruningPage() {
   const tabBtn = (t: Tab, label: string) => (
     <button
       onClick={() => setTab(t)}
-      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === t ? "border-[var(--accent-blue)] text-[var(--accent-blue)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
+      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === t ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
     >
       {label}
     </button>
@@ -280,7 +280,7 @@ function InputRiwayat({
             <button
               onClick={simpan}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
             >
               <Save size={15} /> {saving ? "Menyimpan..." : "Simpan"}
             </button>
@@ -562,7 +562,7 @@ function UploadPreview({
             <button
               key={k}
               onClick={() => setOnly(k)}
-              className={`px-2.5 py-1 rounded-md border text-xs ${only === k ? "border-[var(--accent-blue)] text-[var(--accent-blue)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
+              className={`px-2.5 py-1 rounded-md border text-xs ${only === k ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--accent-blue-bg)]" : "border-[var(--border)]"}`}
             >
               {l}
             </button>
@@ -614,7 +614,7 @@ function UploadPreview({
           <button
             onClick={save}
             disabled={saving || !check.ok}
-            className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-50"
           >
             <Save size={15} /> {saving ? "Menyimpan..." : `Simpan ${check.ok} baris`}
           </button>
@@ -689,7 +689,7 @@ function EditModal({ row, blokList, onClose, onSaved }: { row: PruningLog; blokL
           <button onClick={onClose} className={btnCls}>
             Batal
           </button>
-          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+          <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
             <Save size={15} /> {saving ? "Menyimpan..." : "Simpan"}
           </button>
         </div>

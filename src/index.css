@@ -13,6 +13,8 @@
   --border: #cbd5e1;
   --border-soft: #e2e8f0;
 
+  /* The app's main colour (main buttons, the open tab, the picked option): Agro green. Blue stays for links and info. */
+  --primary: #1f6b45;
   --accent-blue: #1e5bb5;
   --accent-blue-bg: #e8f0fc;
   --accent-blue-border: #bcd6f5;

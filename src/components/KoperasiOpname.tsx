@@ -89,7 +89,7 @@ export function KoperasiOpname({ canInput, canEdit, isSuperuser, onChanged }: { 
           Hitung stok fisik koperasi, lalu selisihnya dikoreksi ke stok. Stok opname ini khusus koperasi, terpisah dari menu Stok Opname inventory.
         </p>
         {canInput && !draft && !starting && (
-          <button onClick={() => setStarting(true)} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90">
+          <button onClick={() => setStarting(true)} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90">
             <Plus size={16} /> Mulai Stok Opname
           </button>
         )}
@@ -112,7 +112,7 @@ export function KoperasiOpname({ canInput, canEdit, isSuperuser, onChanged }: { 
             <button onClick={() => setStarting(false)} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
               Batal
             </button>
-            <button onClick={mulai} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white">
+            <button onClick={mulai} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white">
               Mulai
             </button>
           </div>
@@ -435,7 +435,7 @@ function OpnameDetail({
             <button onClick={() => (setEditMode(false), load())} disabled={busy} className="px-3.5 py-1.5 text-sm rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)]">
               Batal edit
             </button>
-            <button onClick={() => setConfirm("simpanEdit")} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+            <button onClick={() => setConfirm("simpanEdit")} disabled={busy} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
               <Save size={15} /> {busy ? "Menyimpan..." : "Simpan perubahan"}
             </button>
           </div>
@@ -545,12 +545,12 @@ function OpnameDetail({
                 </button>
               )}
               {canInput && (
-                <button onClick={simpan} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)] disabled:opacity-50">
+                <button onClick={simpan} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50">
                   <Save size={16} /> Simpan hitungan
                 </button>
               )}
               {canSelesai && head.user_id !== user?.id && (
-                <button onClick={() => setConfirm("selesai")} disabled={busy || !counted} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+                <button onClick={() => setConfirm("selesai")} disabled={busy || !counted} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
                   <CheckCircle2 size={16} /> Selesai & Koreksi Stok
                 </button>
               )}

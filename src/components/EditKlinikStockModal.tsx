@@ -212,7 +212,7 @@ export function EditKlinikStockModal({
           <button
             onClick={submit}
             disabled={submitting}
-            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Menyimpan..." : selisih !== 0 && koreksiDiajukan ? "Simpan & Ajukan Koreksi" : "Simpan Perubahan"}
           </button>

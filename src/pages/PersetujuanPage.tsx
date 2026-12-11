@@ -132,7 +132,7 @@ export function PersetujuanPage() {
                       <td className="px-3 py-2 text-right">
                         <button
                           onClick={() => setBukaKop(r.id)}
-                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
                         >
                           <Signature size={15} /> Periksa & setujui
                         </button>
@@ -203,7 +203,7 @@ export function PersetujuanPage() {
                       <td className="px-3 py-2 text-right">
                         <button
                           onClick={() => setPeriksa(b)}
-                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
                         >
                           <Signature size={15} /> Periksa & setujui
                         </button>
@@ -265,7 +265,7 @@ export function PersetujuanPage() {
                       </span>
                     </td>
                     <td className="px-3 py-2 text-right">
-                      <button onClick={() => setOpenSb(r.id)} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90">
+                      <button onClick={() => setOpenSb(r.id)} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90">
                         <Signature size={15} /> Periksa & tandatangani
                       </button>
                     </td>
@@ -339,7 +339,7 @@ export function PersetujuanPage() {
                       <td className="px-3 py-2 text-right">
                         <button
                           onClick={() => setOpen(r.id)}
-                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+                          className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
                         >
                           <Signature size={15} /> Periksa & tandatangani
                         </button>

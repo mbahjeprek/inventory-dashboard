@@ -148,12 +148,12 @@ function Kotak({
         {t?.gambar && <img src={t.gambar} alt="" className="h-9 max-w-[120px] object-contain" />}
         <div className="flex flex-wrap gap-1.5">
           {s.bisa.akun && (
-            <button onClick={akun} disabled={busy} className={`${btnSm} bg-[var(--accent-blue)] text-white hover:opacity-90`}>
+            <button onClick={akun} disabled={busy} className={`${btnSm} bg-[var(--primary)] text-white hover:opacity-90`}>
               <UserCheck size={14} /> {busy ? "Menyimpan..." : "Tanda tangan dengan akun saya"}
             </button>
           )}
           {s.bisa.layar && (
-            <button onClick={onBuka} disabled={busy} className={`${btnSm} border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]`}>
+            <button onClick={onBuka} disabled={busy} className={`${btnSm} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}>
               <PenLine size={14} /> {buka ? "Tutup" : "Tanda tangan di layar"}
             </button>
           )}
@@ -171,7 +171,7 @@ function Kotak({
           </p>
           <SignaturePad onChange={setGambar} />
           <div className="flex justify-end">
-            <button onClick={layar} disabled={busy || !gambar} className={`${btnSm} bg-[var(--accent-blue)] text-white hover:opacity-90`}>
+            <button onClick={layar} disabled={busy || !gambar} className={`${btnSm} bg-[var(--primary)] text-white hover:opacity-90`}>
               <PenLine size={14} /> {busy ? "Menyimpan..." : "Simpan tanda tangan"}
             </button>
           </div>
@@ -268,7 +268,7 @@ function KertasModal({ opnameId, slots, onClose, onDone }: { opnameId: number; s
             <button onClick={onClose} className={`${btnSm} border border-[var(--border)] text-[var(--text-secondary)]`}>
               Batal
             </button>
-            <button onClick={simpan} disabled={busy || !fotoAktif} className={`${btnSm} bg-[var(--accent-blue)] text-white hover:opacity-90`}>
+            <button onClick={simpan} disabled={busy || !fotoAktif} className={`${btnSm} bg-[var(--primary)] text-white hover:opacity-90`}>
               {busy ? "Menyimpan..." : "Simpan"}
             </button>
           </div>
@@ -349,7 +349,7 @@ export function OpnameTtdSaya() {
                         key={s.kunci}
                         disabled={!!busy}
                         onClick={() => tandaTangan(o.id, s.kunci)}
-                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
                       >
                         <PenLine size={13} /> {busy === `${o.id}:${s.kunci}` ? "Menyimpan..." : `Tanda tangan sebagai ${s.label}`}
                       </button>

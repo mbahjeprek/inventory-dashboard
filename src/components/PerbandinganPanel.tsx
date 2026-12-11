@@ -84,7 +84,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
           key={o.key}
           onClick={() => onChange(o.key)}
           className={`px-2.5 py-1 ${
-            value === o.key ? "bg-[var(--accent-blue)] text-white" : "bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            value === o.key ? "bg-[var(--primary)] text-white" : "bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           }`}
         >
           {o.label}

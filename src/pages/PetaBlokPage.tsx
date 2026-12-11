@@ -289,7 +289,7 @@ export function PetaBlokPage() {
   const tab = (m: Mode, label: string) => (
     <button
       onClick={() => pickMode(m)}
-      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${mode === m ? "border-[var(--accent-blue)] text-[var(--accent-blue)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
+      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${mode === m ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
     >
       {label}
     </button>
@@ -709,7 +709,7 @@ export function PetaBlokPage() {
                 <button
                   onClick={saveLegend}
                   disabled={!legendDirty || saving}
-                  className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-40"
+                  className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-white disabled:opacity-40"
                 >
                   <Save size={13} /> {saving ? "Menyimpan..." : "Simpan legenda"}
                 </button>
@@ -777,7 +777,7 @@ export function PetaBlokPage() {
                 </span>
                 <button
                   onClick={() => setPaint(null)}
-                  className={`ml-auto inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border ${paint === null ? "border-[var(--accent-blue)] text-[var(--accent-blue)]" : "border-[var(--border)]"}`}
+                  className={`ml-auto inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border ${paint === null ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--border)]"}`}
                 >
                   <Eraser size={13} /> Penghapus
                 </button>

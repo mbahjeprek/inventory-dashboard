@@ -36,7 +36,7 @@ const bulanLabel = (b: string) => `${BULAN[Number(b.slice(5, 7)) - 1] ?? ""} ${b
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const selectCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
-const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50";
+const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 const hariAntara = (dari: string, sampai: string) => Math.max(0, Math.round((Date.parse(sampai) - Date.parse(dari)) / 86400000));
@@ -101,7 +101,7 @@ export function KendaraanPage() {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm -mb-px border-b-2 ${
-              tab === t.key ? "border-[var(--accent-blue)] text-[var(--accent-blue)] font-medium" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              tab === t.key ? "border-[var(--primary)] text-[var(--primary)] font-medium" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}
           >
             <t.icon size={15} /> {t.label}
@@ -796,7 +796,7 @@ function HarianTab({ units, canInput }: { units: KdUnit[]; canInput: boolean }) 
                   ["detail", "Klik: lokasi & pekerjaan"],
                 ] as const
               ).map(([v, l]) => (
-                <button key={v} onClick={() => setMode(v)} className={`px-2.5 py-1.5 ${mode === v ? "bg-[var(--accent-blue)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
+                <button key={v} onClick={() => setMode(v)} className={`px-2.5 py-1.5 ${mode === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
                   {l}
                 </button>
               ))}

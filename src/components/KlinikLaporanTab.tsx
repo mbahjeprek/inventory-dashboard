@@ -517,7 +517,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
             <button
               key={p.key}
               onClick={() => pickPreset(p.key)}
-              className={`text-xs px-3 py-2 border-r last:border-r-0 border-[var(--border)] font-medium ${preset === p.key ? "bg-[var(--accent-blue)] text-white" : "text-[var(--text-primary)] hover:bg-[var(--accent-blue-bg)]"}`}
+              className={`text-xs px-3 py-2 border-r last:border-r-0 border-[var(--border)] font-medium ${preset === p.key ? "bg-[var(--primary)] text-white" : "text-[var(--text-primary)] hover:bg-[var(--accent-blue-bg)]"}`}
             >
               {p.label}
             </button>
@@ -550,7 +550,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
           {view === "data" && <ExportButtons total={total} buildReport={buildReport} fileName={`laporan-harian-klinik-${klinik.toLowerCase()}`} />}
           {view === "ringkasan" && summary && <ExportButtons total={0} buildReport={buildKpiReport} fileName={`ringkasan-kpi-klinik-${klinik.toLowerCase()}`} />}
           {canInput && (
-            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--accent-blue)] text-white hover:opacity-90">
+            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--primary)] text-white hover:opacity-90">
               <Plus size={16} /> Input Kunjungan
             </button>
           )}
@@ -829,7 +829,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                     </ul>
                     <div className="flex gap-2 pt-1">
                       {sinkron.dryRun && sinkron.results.some(sinkronMoves) && (
-                        <button onClick={() => runSinkron(false)} disabled={sinkronBusy} className="px-3 py-1 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+                        <button onClick={() => runSinkron(false)} disabled={sinkronBusy} className="px-3 py-1 rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
                           {sinkronBusy ? "Menyimpan..." : "Jalankan sinkron"}
                         </button>
                       )}

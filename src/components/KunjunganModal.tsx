@@ -67,7 +67,7 @@ function Toggle<T extends string | boolean>({ value, options, onChange }: { valu
           key={String(o.v)}
           type="button"
           onClick={() => onChange(o.v)}
-          className={`text-sm py-2 ${value === o.v ? "bg-[var(--accent-blue)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+          className={`text-sm py-2 ${value === o.v ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
         >
           {o.label}
         </button>
@@ -214,7 +214,7 @@ export function KunjunganModal({ klinik, kunjungan, onClose, onSaved }: { klinik
                     key={j}
                     type="button"
                     onClick={() => set("jenis_kunjungan", j)}
-                    className={`text-sm py-2 ${f.jenis_kunjungan === j ? "bg-[var(--accent-blue)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+                    className={`text-sm py-2 ${f.jenis_kunjungan === j ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
                   >
                     {j}
                   </button>
@@ -428,11 +428,11 @@ export function KunjunganModal({ klinik, kunjungan, onClose, onSaved }: { klinik
               Batal
             </button>
             {!isEdit && (
-              <button onClick={() => save(true)} disabled={saving} className="px-4 py-2 text-sm rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)] disabled:opacity-50">
+              <button onClick={() => save(true)} disabled={saving} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50">
                 Simpan & input pasien berikutnya
               </button>
             )}
-            <button onClick={() => save(false)} disabled={saving} className="px-4 py-2 text-sm rounded-md font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50">
+            <button onClick={() => save(false)} disabled={saving} className="px-4 py-2 text-sm rounded-md font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </div>

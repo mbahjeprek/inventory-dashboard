@@ -148,7 +148,7 @@ export function SopDokumenPage() {
                 <button
                   onClick={simpan}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
                 >
                   {saving ? "Menyimpan..." : "Simpan"}
                 </button>
@@ -292,7 +292,7 @@ function TabBtn({ on, onClick, children }: { on: boolean; onClick: () => void; c
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm -mb-px border-b-2 ${
         on
-          ? "border-[var(--accent-blue)] text-[var(--accent-blue)] font-medium"
+          ? "border-[var(--primary)] text-[var(--primary)] font-medium"
           : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
       }`}
     >

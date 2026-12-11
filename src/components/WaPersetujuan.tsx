@@ -154,7 +154,7 @@ export function CatatJawabanWa({
         <button
           onClick={simpan}
           disabled={busy || !fotoAktif}
-          className={`inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md text-white hover:opacity-90 disabled:opacity-50 ${aksi === "TOLAK" ? "bg-[var(--accent-red)]" : "bg-[var(--accent-blue)]"}`}
+          className={`inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md text-white hover:opacity-90 disabled:opacity-50 ${aksi === "TOLAK" ? "bg-[var(--accent-red)]" : "bg-[var(--primary)]"}`}
         >
           <Check size={15} /> {busy ? "Menyimpan..." : aksi === "TOLAK" ? "Simpan penolakan" : "Simpan persetujuan"}
         </button>

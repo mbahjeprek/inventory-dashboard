@@ -24,7 +24,7 @@ const errText = (e: unknown, def: string) => (e instanceof ApiError && e.message
 const CETAK_W = 1000;
 const input = "text-sm rounded-md border border-[var(--border)] px-2.5 py-1.5 bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border";
-const btnBiru = `${btn} bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50`;
+const btnBiru = `${btn} bg-[var(--primary)] border-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50`;
 const btnPutih = `${btn} bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50`;
 const th = "px-2 py-1.5 font-medium whitespace-nowrap";
 

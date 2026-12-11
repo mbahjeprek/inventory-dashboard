@@ -216,7 +216,7 @@ export function ChatWidget() {
         onClick={() => !takeDrag() && (setOpen((o) => !o), setView(roomId ? view : "list"))}
         title="Chat (tahan & geser untuk memindahkan)"
         style={btnStyle}
-        className={`fixed z-40 w-13 h-13 p-3.5 rounded-full shadow-lg bg-[var(--accent-blue)] text-white hover:opacity-90 touch-none select-none ${dragging ? "cursor-grabbing opacity-80" : "cursor-pointer"}`}
+        className={`fixed z-40 w-13 h-13 p-3.5 rounded-full shadow-lg bg-[var(--primary)] text-white hover:opacity-90 touch-none select-none ${dragging ? "cursor-grabbing opacity-80" : "cursor-pointer"}`}
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}
         {!open && total > 0 && (
@@ -245,7 +245,7 @@ export function ChatWidget() {
 
 function Header({ title, sub, onBack, children }: { title: string; sub?: string; onBack?: () => void; children?: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--border)] bg-[var(--accent-blue)] text-white">
+    <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--border)] bg-[var(--primary)] text-white">
       {onBack && (
         <button onClick={onBack} title="Kembali" className="p-1 rounded hover:bg-white/15">
           <ArrowLeft size={18} />
@@ -322,7 +322,7 @@ function DaftarRoom({ onPilih, onBaru, onGrup, onClose }: { onPilih: (id: number
                         ? "Grup semua pengguna estate ini"
                         : "Belum ada pesan"}
                   </span>
-                  {r.unread > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-[var(--accent-blue)] text-white text-[11px] font-semibold flex items-center justify-center">{r.unread}</span>}
+                  {r.unread > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-[var(--primary)] text-white text-[11px] font-semibold flex items-center justify-center">{r.unread}</span>}
                 </div>
               </div>
             </button>
@@ -545,7 +545,7 @@ function Percakapan({ roomId, onBack, onRead }: { roomId: number; onBack: () => 
           placeholder="Tulis pesan... (Enter kirim, Shift+Enter baris baru)"
           className="flex-1 resize-none text-sm rounded-md border border-[var(--border)] px-3 py-2 max-h-28"
         />
-        <button onClick={kirim} disabled={busy || (!teks.trim() && !foto && !lampirHalaman)} title="Kirim" className="p-2 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-40">
+        <button onClick={kirim} disabled={busy || (!teks.trim() && !foto && !lampirHalaman)} title="Kirim" className="p-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-40">
           <Send size={17} />
         </button>
       </div>
@@ -647,7 +647,7 @@ function GrupBaru({ onBack, onDibuat }: { onBack: () => void; onDibuat: (id: num
         ))}
       </div>
       <div className="p-2 border-t border-[var(--border)]">
-        <button onClick={buat} className="w-full py-2 rounded-md bg-[var(--accent-blue)] text-white text-sm font-medium hover:opacity-90">
+        <button onClick={buat} className="w-full py-2 rounded-md bg-[var(--primary)] text-white text-sm font-medium hover:opacity-90">
           Buat grup
         </button>
       </div>

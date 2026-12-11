@@ -114,7 +114,7 @@ export function CocokkanObatModal({ klinik, onClose, onChanged }: { klinik: stri
                         <button
                           onClick={() => save(r)}
                           disabled={busy === r.key || !byNama.has(pick[r.key] ?? "")}
-                          className="text-xs px-3 py-1.5 rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-40"
+                          className="text-xs px-3 py-1.5 rounded-md bg-[var(--primary)] text-white disabled:opacity-40"
                         >
                           {busy === r.key ? "..." : "Simpan"}
                         </button>

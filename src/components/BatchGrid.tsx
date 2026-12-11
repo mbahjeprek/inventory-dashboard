@@ -526,7 +526,7 @@ export function BatchGrid({
             <button
               onClick={save}
               disabled={submitting || !filled.length}
-              className="flex-1 min-w-[200px] py-2 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+              className="flex-1 min-w-[200px] py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : `Simpan ${filled.length || ""} Transaksi`}
             </button>

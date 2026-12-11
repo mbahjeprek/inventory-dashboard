@@ -145,7 +145,7 @@ export function PinjamPribadiModal({ estates, estate: awal, onClose, onSuccess }
             <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
               Batal
             </button>
-            <button onClick={submit} disabled={submitting} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+            <button onClick={submit} disabled={submitting} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
               {submitting ? "Menyimpan..." : "Simpan pinjaman"}
             </button>
           </div>

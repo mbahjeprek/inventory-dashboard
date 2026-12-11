@@ -19,7 +19,7 @@ const TABS: { key: InventoryTab; label: string; icon: typeof Boxes; warna: strin
 export const TAB_BAR = "flex flex-wrap gap-1 p-1 rounded-lg border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] shadow-sm";
 export const tabCls = (active: boolean) =>
   `inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-md transition ${
-    active ? "bg-[var(--accent-blue)] text-white shadow" : "bg-[var(--bg-card)] text-[var(--text-primary)] hover:ring-1 hover:ring-[var(--accent-blue)]"
+    active ? "bg-[var(--primary)] text-white shadow" : "bg-[var(--bg-card)] text-[var(--text-primary)] hover:ring-1 hover:ring-[var(--accent-blue)]"
   }`;
 
 // The active tab lives in the URL (?tab=in / ?tab=out) so a tab can be linked and survives a reload.

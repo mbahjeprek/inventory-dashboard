@@ -491,7 +491,7 @@ export function StokOpnameDetailPage() {
               <button onClick={unduhExcel} disabled={excelBusy} title="File isian: isi kolom Stok Fisik lalu upload kembali" className={`${btn} border border-[var(--accent-green-border)] text-[var(--accent-green)] hover:bg-[var(--accent-green-bg)]`}>
                 <FileDown size={16} /> Unduh Excel SO
               </button>
-              <button onClick={() => uploadRef.current?.click()} disabled={excelBusy} title="Upload file Excel yang Stok Fisik-nya sudah diisi" className={`${btn} border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]`}>
+              <button onClick={() => uploadRef.current?.click()} disabled={excelBusy} title="Upload file Excel yang Stok Fisik-nya sudah diisi" className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}>
                 <FileUp size={16} /> {excelBusy ? "Memproses..." : "Upload hasil SO"}
               </button>
               <input ref={uploadRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && uploadExcel(e.target.files[0])} />
@@ -567,7 +567,7 @@ export function StokOpnameDetailPage() {
               <button
                 onClick={save}
                 disabled={!dirty || saving}
-                className={`${btn} border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]`}
+                className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}
               >
                 <Save size={16} /> {saving ? "Menyimpan..." : dirty ? `Simpan (${dirtyIds.length})` : "Tersimpan"}
               </button>
@@ -584,7 +584,7 @@ export function StokOpnameDetailPage() {
                   })
                 }
                 disabled={saving || stats.dihitung === 0}
-                className={`${btn} bg-[var(--accent-blue)] text-white hover:opacity-90`}
+                className={`${btn} bg-[var(--primary)] text-white hover:opacity-90`}
               >
                 <Send size={16} /> Ajukan
               </button>
@@ -693,7 +693,7 @@ export function StokOpnameDetailPage() {
             <b>Hitung buta.</b> {hidden ? "Stok sistem disembunyikan: isi Stok Fisik sesuai hitungan nyata." : "Penghitung tidak melihat stok sistem (Anda melihatnya sebagai approver)."} Setelah semua item dihitung, klik <b>Selesai hitung</b> untuk membuka stok sistem dan mengisi alasan selisih.
           </div>
           {canCount && (
-            <button onClick={selesaiHitung} disabled={saving || stats.dihitung === 0} className={`${btn} bg-[var(--accent-blue)] text-white hover:opacity-90`}>
+            <button onClick={selesaiHitung} disabled={saving || stats.dihitung === 0} className={`${btn} bg-[var(--primary)] text-white hover:opacity-90`}>
               <Eye size={16} /> Selesai hitung
             </button>
           )}
@@ -1174,7 +1174,7 @@ function SmallFormModal({
               setBusy(false);
             }}
             disabled={busy || (type === "text" && !value.trim())}
-            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {busy ? "Menyimpan..." : confirmLabel}
           </button>
@@ -1224,7 +1224,7 @@ function TimModal({ opname, onClose, onSaved }: { opname: Opname; onClose: () =>
           <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)]">
             Batal
           </button>
-          <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-md bg-[var(--accent-blue)] text-white disabled:opacity-50">
+          <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-md bg-[var(--primary)] text-white disabled:opacity-50">
             {busy ? "Menyimpan..." : "Simpan"}
           </button>
         </div>

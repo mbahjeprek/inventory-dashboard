@@ -45,7 +45,7 @@ export function MasterOliPage() {
         </div>
         <button
           onClick={() => setEditing("new")}
-          className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--accent-blue)] text-white hover:opacity-90"
+          className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90"
         >
           <Plus size={16} /> Tambah Jenis Oli
         </button>
@@ -251,7 +251,7 @@ function MasterOliModal({ record, onClose, onSuccess }: { record: MasterOli | nu
           <button
             onClick={submit}
             disabled={submitting}
-            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--accent-blue)] text-white hover:opacity-90 disabled:opacity-50"
+            className="w-full py-2.5 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Menyimpan..." : "Simpan"}
           </button>
