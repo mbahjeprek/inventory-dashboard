@@ -40,7 +40,7 @@ export function MasterPupukPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Master Data Pupuk</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Master Data Pupuk</h1>
           <p className="text-sm text-[var(--text-secondary)]">Jenis pupuk (satuan KG) yang bisa dipakai di Inventory Pupuk dan Stok Opname, untuk semua estate atau estate tertentu</p>
         </div>
         <button

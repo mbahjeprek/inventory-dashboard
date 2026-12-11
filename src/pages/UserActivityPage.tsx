@@ -229,7 +229,7 @@ export function UserActivityPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">Log Aktivitas User</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Log Aktivitas User</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Siapa yang aktif mengisi data (tambah, edit, hapus, transaksi di semua modul) dan siapa yang login, per periode.
         </p>

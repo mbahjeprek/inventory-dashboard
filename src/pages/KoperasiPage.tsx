@@ -37,6 +37,8 @@ import { printKopSlips } from "../lib/kopSlip";
 import { parseNum } from "../components/BatchGrid";
 import { ActivityLogButton } from "../components/ActivityLogButton";
 import { DokumenButton } from "../components/DokumenButton";
+import { MenuLainnya } from "../components/MenuLainnya";
+import { btnBiasa, btnUtama } from "../lib/ui";
 import { useRefreshTick, useTickDiam } from "../hooks/useAutoRefresh";
 
 // Koperasi karyawan Nilam: anggota (karyawan) take goods, deducted from the salary of the month taken
@@ -185,29 +187,32 @@ export function KoperasiPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Koperasi PT.AKSS</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Koperasi PT.AKSS</h1>
           <p className="text-sm text-[var(--text-secondary)]">Stock Out barang ke karyawan, dipotong dari gaji bulan itu (limit Rp 1.500.000 per bulan)</p>
         </div>
         {canInput && (
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => (setRusakAlasan("RUSAK"), setModal("rusak"))} className={btnOutline}>
-              <PackageX size={16} /> Barang Rusak / Expired
-            </button>
-            <button onClick={() => setModal("beli")} className={btnOutline}>
-              <Truck size={16} /> Input Stock In
-            </button>
-            <button onClick={() => (setDraftBuka(null), setModal("beliBatch"))} className={btnOutline}>
-              <ListPlus size={16} /> Input Banyak Stock In
-            </button>
+          // One main action (Input Stock Out); the less used one under Lainnya.
+          <div className="flex flex-wrap items-center gap-2">
+            <MenuLainnya>
+              <button onClick={() => (setRusakAlasan("RUSAK"), setModal("rusak"))} className={btnBiasa}>
+                <PackageX size={16} /> Barang Rusak / Expired
+              </button>
+            </MenuLainnya>
             {nDraft > 0 && (
-              <button onClick={() => setModal("draftBeli")} title="Input Banyak Stock In yang disimpan sebagai draft: lanjutkan" className={btnOutline}>
+              <button onClick={() => setModal("draftBeli")} title="Input Banyak Stock In yang disimpan sebagai draft: lanjutkan" className={btnBiasa}>
                 <FileClock size={16} /> Draft Stock In <span className="ml-0.5 px-1.5 rounded-full text-xs bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">{nDraft}</span>
               </button>
             )}
-            <button onClick={() => setModal("jualBatch")} className={btnOutline}>
+            <button onClick={() => (setDraftBuka(null), setModal("beliBatch"))} className={btnBiasa}>
+              <ListPlus size={16} /> Input Banyak Stock In
+            </button>
+            <button onClick={() => setModal("beli")} className={btnBiasa}>
+              <Truck size={16} /> Input Stock In
+            </button>
+            <button onClick={() => setModal("jualBatch")} className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak Stock Out
             </button>
-            <button onClick={() => setModal("jual")} className={btnPrimary}>
+            <button onClick={() => setModal("jual")} className={btnUtama}>
               <Plus size={16} /> Input Stock Out
             </button>
           </div>

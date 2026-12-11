@@ -146,7 +146,7 @@ export function ActivityLogPage({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">{title}</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Riwayat perubahan data {module === "KOPERASI" || module === "KENDARAAN" || module === "PRUNING" || module === "SOP" || module === "TK" ? MODULE_NAME[module] : `Inventory ${MODULE_NAME[module]}`} (tambah, edit, hapus, transaksi) beserta
             siapa yang melakukannya

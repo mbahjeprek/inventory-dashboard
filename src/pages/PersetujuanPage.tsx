@@ -81,7 +81,7 @@ export function PersetujuanPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">Persetujuan</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Persetujuan</h1>
         <p className="text-sm text-[var(--text-secondary)]">Dokumen yang menunggu tanda tangan / persetujuan Anda.</p>
       </div>
       {error && <p className="text-sm text-[var(--accent-red)]">{error}</p>}

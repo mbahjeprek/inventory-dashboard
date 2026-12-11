@@ -88,7 +88,7 @@ export function SopDokumenPage() {
           </span>
           <div className="flex-1 min-w-[220px]">
             <p className="text-xs text-[var(--text-muted)]">{bagian ? `${bagian.no}. ${bagian.label}` : sop.bagian}</p>
-            <h1 className="text-lg font-semibold text-[var(--text-primary)] flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex flex-wrap items-center gap-2">
               {sop.judul}
               {sop.audit && (
                 <span

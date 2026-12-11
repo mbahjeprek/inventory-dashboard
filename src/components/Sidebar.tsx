@@ -92,20 +92,23 @@ const navSections: NavSection[] = [
       { to: PINJAMAN_PATH, label: "Pinjaman & Transfer", icon: ArrowLeftRight, subtitle: "Antar estate" },
     ],
   },
-  { title: "Koperasi", items: [{ to: KOPERASI_PATH, label: "Koperasi PT.AKSS", icon: ShoppingBasket, subtitle: "Stock Out & Potong Gaji" }] },
+  // Usaha: what the company sells (Koperasi; Penjualan BBM later).
+  { title: "Usaha", items: [{ to: KOPERASI_PATH, label: "Koperasi PT.AKSS", icon: ShoppingBasket, subtitle: "Stock Out & Potong Gaji" }] },
   {
-    title: "Tenaga Kerja & Areal",
-    // One menu per PT; clicked, it shows its estates.
-    items: (["WJA", "KNS"] as const).map((pt) => ({
-      to: `#tk-${pt}`,
-      label: pt,
-      icon: HardHat,
-      children: TK_KEBUN.filter((k) => k.pt === pt).map((k) => ({ to: k.path, label: k.kebun, icon: MapPin, subtitle: `${pt} · Pekerja & areal sejak awal` })),
-    })),
+    title: "Operasional",
+    // Tenaga Kerja & Areal: one menu per PT that opens its estates; then the vehicles.
+    items: [
+      ...(["WJA", "KNS"] as const).map((pt) => ({
+        to: `#tk-${pt}`,
+        label: `Tenaga Kerja ${pt}`,
+        icon: HardHat,
+        children: TK_KEBUN.filter((k) => k.pt === pt).map((k) => ({ to: k.path, label: k.kebun, icon: MapPin, subtitle: `${pt} · Pekerja & areal sejak awal` })),
+      })),
+      { to: KENDARAAN_PATH, label: "Kendaraan & Alat Berat", icon: Truck, subtitle: "Unit, kondisi & downtime PT.AKSS" },
+    ],
   },
-  { title: "Kendaraan", items: [{ to: KENDARAAN_PATH, label: "Kendaraan & Alat Berat", icon: Truck, subtitle: "Unit, kondisi & downtime PT.AKSS" }] },
   {
-    title: "Master Data",
+    title: "Data Master",
     collapsible: true,
     items: [
       { to: "/master-barang", label: "Barang", icon: Package, subtitle: "Daftar barang gudang" },
@@ -117,15 +120,17 @@ const navSections: NavSection[] = [
       { to: "/alat-berat", label: "Alat Berat", icon: Truck, subtitle: "Unit & kendaraan" },
       { to: "/master-blok", label: "Blok", icon: Grid3x3, subtitle: "Blok kebun" },
       { to: "/peta-blok", label: "Peta Blok", icon: MapIcon, subtitle: "Peta kebun" },
-      { to: DOKUMEN_PATH, label: "Dokumen & Link", icon: FolderOpen, subtitle: "No, nama, PIC & link" },
-      { to: SOP_PATH, label: "Daftar SOP", icon: ClipboardCheck, subtitle: "SOP per bagian & status" },
-      { to: "/users", label: "Pengguna", icon: KeyRound, subtitle: "Akun & hak akses" },
     ],
   },
   {
-    title: "Monitoring",
+    title: "Administrasi",
     collapsible: true,
-    items: [{ to: "/log-user", label: "Log Aktivitas User", icon: Activity, subtitle: "Riwayat aksi pengguna" }],
+    items: [
+      { to: "/users", label: "Pengguna", icon: KeyRound, subtitle: "Akun & hak akses" },
+      { to: "/log-user", label: "Log Aktivitas User", icon: Activity, subtitle: "Riwayat aksi pengguna" },
+      { to: DOKUMEN_PATH, label: "Dokumen & Link", icon: FolderOpen, subtitle: "No, nama, PIC & link" },
+      { to: SOP_PATH, label: "Daftar SOP", icon: ClipboardCheck, subtitle: "SOP per bagian & status" },
+    ],
   },
 ];
 

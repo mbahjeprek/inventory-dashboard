@@ -307,7 +307,7 @@ export function PetaBlokPage() {
     <div ref={rootRef} className={full ? "fixed inset-0 z-50 overflow-auto bg-[var(--bg-page)] p-3 sm:p-4 space-y-3" : "space-y-4"}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Peta Blok AKSS</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Peta Blok AKSS</h1>
           <p className="text-sm text-[var(--text-secondary)]">Mapping pemupukan NPK dan pruning per blok, atau warnai blok sesuai kebutuhan</p>
         </div>
         <div className="flex flex-wrap gap-2">

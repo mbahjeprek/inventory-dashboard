@@ -9,6 +9,8 @@ import { ActivityLogButton } from "../components/ActivityLogButton";
 import { LengkapiDataButton } from "../components/LengkapiData";
 import { DokumenButton } from "../components/DokumenButton";
 import { PemakaianButton } from "../components/PemakaianPanel";
+import { MenuLainnya } from "../components/MenuLainnya";
+import { btnBiasa, btnUtama } from "../lib/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { OliTransactionModal } from "../components/OliTransactionModal";
 import { EditOliModal } from "../components/EditOliModal";
@@ -163,29 +165,25 @@ export function InventoryOliPage({ estate }: { estate: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Inventory Oli - {estate}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Oli - {estate}</h1>
           <p className="text-sm text-[var(--text-secondary)]">Monitoring stok, penerimaan & pemakaian oli per unit</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ActivityLogButton module="OLI" estate={estate} />
-          <LengkapiDataButton kind="oli" estate={estate} onDone={load} />
+          {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
           <DokumenButton modul="OLI" estate={estate} />
-          <PemakaianButton module="OLI" estate={estate} />
+          <MenuLainnya>
+            <PemakaianButton module="OLI" estate={estate} />
+            <LengkapiDataButton kind="oli" estate={estate} onDone={load} />
+            <ActivityLogButton module="OLI" estate={estate} />
+          </MenuLainnya>
           {canInput && (
-            <button
-              onClick={() => setShowBatch(true)}
-              title="Banyak transaksi sekaligus"
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-            >
+            <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak
             </button>
           )}
           {canInput && (
-            <button
-              onClick={() => setShowTransaksi(true)}
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-            >
-              <PackagePlus size={16} /> Transaksi
+            <button onClick={() => setShowTransaksi(true)} className={btnUtama}>
+              <PackagePlus size={16} /> Catat Transaksi
             </button>
           )}
         </div>

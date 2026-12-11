@@ -86,7 +86,7 @@ export function SemuaEstatePage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">{menu.label} · Semua Estate</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">{menu.label} · Semua Estate</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           {estates.map((e) => e.label).join(", ")} · klik nama estate untuk membuka halamannya
         </p>

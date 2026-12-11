@@ -95,7 +95,7 @@ export function ItemDetailPage() {
 
       <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">{item.nama}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">{item.nama}</h1>
           <p className="text-sm text-[var(--text-secondary)] font-mono">{item.kode}</p>
         </div>
         <div className="flex gap-2">

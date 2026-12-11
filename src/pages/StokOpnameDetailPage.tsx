@@ -471,7 +471,7 @@ export function StokOpnameDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-[var(--text-primary)]">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               Stok Opname #{opname.id} · {locName}
             </h1>
             <OpnameStatusBadge status={opname.status} />

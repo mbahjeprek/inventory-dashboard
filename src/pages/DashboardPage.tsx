@@ -702,7 +702,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Dashboard{single && !multiEstate ? ` - Estate ${single.label}` : ""}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Dashboard{single && !multiEstate ? ` - Estate ${single.label}` : ""}</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Selamat datang, {user?.nama || user?.username} ·{" "}
             {now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}

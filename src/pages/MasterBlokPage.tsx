@@ -137,7 +137,7 @@ export function MasterBlokPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Master Data Blok</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Master Data Blok</h1>
           <p className="text-sm text-[var(--text-secondary)]">Block detail per estate & divisi: planting material, tahun tanam, luas, SPH dan jumlah pokok</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

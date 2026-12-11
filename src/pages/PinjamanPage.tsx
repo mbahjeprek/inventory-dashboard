@@ -124,7 +124,7 @@ export function PinjamanPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Pinjaman &amp; Transfer Antar Estate</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Pinjaman &amp; Transfer Antar Estate</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Pinjaman: dipinjamkan sampai dikembalikan · Transfer: dikirim ke estate lain, stok tujuan langsung bertambah
           </p>

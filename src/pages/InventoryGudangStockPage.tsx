@@ -38,6 +38,8 @@ import { LedgerHistory } from "../components/LedgerHistory";
 import { ItemRiwayatButton } from "../components/ItemRiwayat";
 import { StockBatchModal } from "../components/StockBatchModal";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import { MenuLainnya } from "../components/MenuLainnya";
+import { btnBiasa, btnUtama } from "../lib/ui";
 
 const STATUSES = ["AMAN", "BUFFER STOCK"];
 
@@ -248,30 +250,28 @@ export function InventoryGudangStockPage({ gudang }: { gudang: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Inventory Gudang - {gudang}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Gudang - {gudang}</h1>
           <p className="text-sm text-[var(--text-secondary)]">{total.toLocaleString("id-ID")} item barang</p>
         </div>
+        {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
         <div className="flex flex-wrap items-center gap-2">
-          <ActivityLogButton module="BARANG" estate={gudang} />
-          <LengkapiDataButton kind="gudang" estate={gudang} />
           <DokumenButton modul="GUDANG" estate={gudang} />
-          <PemakaianButton module="GUDANG" estate={gudang} />
           {tab === "stok" && <ExportButtons total={total} buildReport={buildReport} fileName={`inventory-gudang-${gudang.toLowerCase()}`} />}
+          <MenuLainnya>
+            <PemakaianButton module="GUDANG" estate={gudang} />
+            <LengkapiDataButton kind="gudang" estate={gudang} />
+            <ActivityLogButton module="BARANG" estate={gudang} />
+          </MenuLainnya>
           {canInput && (
-            <button
-              onClick={() => setShowBatch(true)}
-              title="Banyak transaksi sekaligus"
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-            >
+            <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak
             </button>
           )}
-          {canTx && (<button
-            onClick={() => setShowPicker(true)}
-            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-          >
-            <PackagePlus size={16} /> Transaksi
-          </button>)}
+          {canTx && (
+            <button onClick={() => setShowPicker(true)} className={btnUtama}>
+              <PackagePlus size={16} /> Catat Transaksi
+            </button>
+          )}
         </div>
       </div>
 

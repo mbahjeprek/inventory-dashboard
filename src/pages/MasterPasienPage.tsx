@@ -201,7 +201,7 @@ export function MasterPasienPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Master Pasien</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Master Pasien</h1>
           <p className="text-sm text-[var(--text-secondary)]">Pasien klinik per estate · {total.toLocaleString("id-ID")} pasien</p>
         </div>
         <div className="flex flex-wrap gap-2">

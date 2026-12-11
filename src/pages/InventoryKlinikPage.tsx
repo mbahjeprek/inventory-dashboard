@@ -25,6 +25,8 @@ import { ExportButtons } from "../components/ExportButtons";
 import { ActivityLogButton } from "../components/ActivityLogButton";
 import { LengkapiDataButton } from "../components/LengkapiData";
 import { DokumenButton } from "../components/DokumenButton";
+import { MenuLainnya } from "../components/MenuLainnya";
+import { btnBiasa, btnUtama } from "../lib/ui";
 import { fetchAllRows, type TableReport } from "../lib/printTable";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditKlinikStockModal } from "../components/EditKlinikStockModal";
@@ -296,31 +298,29 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Inventory Klinik - {klinik}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Klinik - {klinik}</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             {tab === "laporan" ? "Laporan harian pasien klinik" : `${total.toLocaleString("id-ID")} item obat & alat medis`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ActivityLogButton module="KLINIK" estate={klinik} />
-          <LengkapiDataButton kind="klinik" estate={klinik} />
+          {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
           <DokumenButton modul="KLINIK" estate={klinik} />
           {tab === "stok" && <ExportButtons total={total} buildReport={buildReport} fileName={`inventory-klinik-${klinik.toLowerCase()}`} />}
+          <MenuLainnya>
+            <LengkapiDataButton kind="klinik" estate={klinik} />
+            <ActivityLogButton module="KLINIK" estate={klinik} />
+          </MenuLainnya>
           {canInput && tab !== "laporan" && tab !== "permintaan" && (
-            <button
-              onClick={() => setShowBatch(true)}
-              title="Banyak transaksi sekaligus"
-              className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-            >
+            <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak
             </button>
           )}
-          {canTx && tab !== "laporan" && tab !== "permintaan" && (<button
-            onClick={() => setShowPicker(true)}
-            className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--accent-blue-border)] text-[var(--accent-blue)] hover:bg-[var(--accent-blue-bg)]"
-          >
-            <PackagePlus size={16} /> Transaksi
-          </button>)}
+          {canTx && tab !== "laporan" && tab !== "permintaan" && (
+            <button onClick={() => setShowPicker(true)} className={btnUtama}>
+              <PackagePlus size={16} /> Catat Transaksi
+            </button>
+          )}
         </div>
       </div>
 

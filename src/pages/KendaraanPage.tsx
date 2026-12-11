@@ -89,7 +89,7 @@ export function KendaraanPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Kendaraan & Alat Berat PT.AKSS</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Kendaraan & Alat Berat PT.AKSS</h1>
           <p className="text-sm text-[var(--text-secondary)]">Unit internal (milik AKSS) dan eksternal (sewa), kondisi, downtime dan kesiapan harian</p>
         </div>
         <ActivityLogButton module="KENDARAAN" estate="" />

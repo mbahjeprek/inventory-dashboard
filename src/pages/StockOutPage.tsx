@@ -115,7 +115,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
       <div>
         <div>
           {!embedded && (
-            <h1 className="text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
               <ArrowUpCircle size={20} className="text-[var(--accent-red)]" /> Stock Out
             </h1>
           )}
