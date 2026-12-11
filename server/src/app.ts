@@ -14492,7 +14492,7 @@ app.get("/api/jual-bbm/:pt", async (req, res) => {
     kontraktor,
     nota,
     stokLog,
-    hak: { input: jualBisa(u, "input"), keuangan: jualBisa(u, "keuangan") },
+    hak: { input: jualBisa(u, "input"), keuangan: jualBisa(u, "keuangan"), hapus: u.role === "superuser" },
   });
 });
 
@@ -14735,5 +14735,82 @@ app.post("/api/jual-bbm/:pt/harga", async (req, res) => {
     oleh: u.nama,
   });
   await jualLog(req, pt, "Ubah Harga", `${jenis} mulai ${mulai.split("-").reverse().join("/")}`, `${lama === null ? "Belum ada" : `${rp(lama)}/L`} → ${rp(harga)}/L`);
+  res.json({ success: true });
+});
+
+// Super User: delete any Penjualan BBM record. A nota goes with its payments; a kontraktor only without notas; a
+// tank row only when the stock it leaves is not below zero (its liters were sold since).
+const jualHapusSU = (req: express.Request, res: express.Response) => {
+  const pt = jualPt(req, res, "view");
+  if (!pt) return null;
+  if (req.user!.role !== "superuser") {
+    res.status(403).json({ error: "Hanya Super User yang bisa menghapus data Penjualan BBM" });
+    return null;
+  }
+  return pt;
+};
+app.delete("/api/jual-bbm/:pt/nota/:id", async (req, res) => {
+  const pt = jualHapusSU(req, res);
+  if (!pt) return;
+  const n = await queryOne<{ id: number; nomor: string; kontraktor: string; jenis_bbm: string; liter: number; total: number; status: string }>(
+    `SELECT n.id, n.nomor, k.nama kontraktor, n.jenis_bbm, n.liter::float8 liter, n.total::float8 total, n.status
+     FROM jual_bbm_nota n JOIN jual_bbm_kontraktor k ON k.id = n.kontraktor_id WHERE n.id = @id AND n.pt = @pt`,
+    { id: Number(req.params.id) || 0, pt }
+  );
+  if (!n) return res.status(404).json({ error: "Nota tidak ditemukan" });
+  await withTransaction(async (client) => {
+    await execute("DELETE FROM jual_bbm_bayar WHERE nota_id = @id", { id: n.id }, client);
+    await execute("DELETE FROM jual_bbm_nota WHERE id = @id", { id: n.id }, client);
+  });
+  await jualLog(req, pt, "Hapus Nota", `${n.nomor} · ${n.kontraktor}`, `${n.jenis_bbm} ${literTeks(n.liter)}, ${rp(n.total)} (${n.status}); pembayarannya ikut dihapus`);
+  res.json({ success: true });
+});
+app.delete("/api/jual-bbm/:pt/stok/:id", async (req, res) => {
+  const pt = jualHapusSU(req, res);
+  if (!pt) return;
+  let r: { jenis_bbm: string; tanggal_iso: string; tipe: string; liter: number } | null = null;
+  try {
+    r = await withTransaction(async (client) => {
+      await execute("SELECT pg_advisory_xact_lock(hashtext(@k))", { k: `jualbbm:${pt}` }, client);
+      const s = await queryOne<{ jenis_bbm: string; tanggal_iso: string; tipe: string; liter: number }>(
+        "SELECT jenis_bbm, tanggal_iso, tipe, liter::float8 liter FROM jual_bbm_stok WHERE id = @id AND pt = @pt",
+        { id: Number(req.params.id) || 0, pt },
+        client
+      );
+      if (!s) throw new StockError("Data stok tidak ditemukan");
+      const sisa = round3((await jualStok(pt, s.jenis_bbm, client)) - s.liter);
+      if (sisa < 0) throw new StockError(`Tidak bisa dihapus: stok ${s.jenis_bbm} di tangki jadi ${literTeks(sisa)} (liternya sudah terjual). Hapus / batalkan notanya dulu.`);
+      await execute("DELETE FROM jual_bbm_stok WHERE id = @id", { id: Number(req.params.id) }, client);
+      return s;
+    });
+  } catch (e) {
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  await jualLog(req, pt, "Hapus Stok Tangki", `${r!.jenis_bbm} · ${r!.tanggal_iso.split("-").reverse().join("/")}`, `${r!.tipe === "MASUK" ? "BBM Masuk" : "Koreksi"} ${literTeks(r!.liter)}`);
+  res.json({ success: true });
+});
+app.delete("/api/jual-bbm/:pt/kontraktor/:id", async (req, res) => {
+  const pt = jualHapusSU(req, res);
+  if (!pt) return;
+  const k = await queryOne<{ id: number; nama: string; nota: number }>(
+    "SELECT k.id, k.nama, (SELECT count(*) FROM jual_bbm_nota n WHERE n.kontraktor_id = k.id)::int nota FROM jual_bbm_kontraktor k WHERE k.id = @id AND k.pt = @pt",
+    { id: Number(req.params.id) || 0, pt }
+  );
+  if (!k) return res.status(404).json({ error: "Kontraktor tidak ditemukan" });
+  if (k.nota) return res.status(400).json({ error: `${k.nama} masih punya ${k.nota} nota - hapus notanya dulu, atau nonaktifkan kontraktornya` });
+  await execute("DELETE FROM jual_bbm_kontraktor WHERE id = @id", { id: k.id });
+  await jualLog(req, pt, "Hapus Kontraktor", k.nama, "");
+  res.json({ success: true });
+});
+app.delete("/api/jual-bbm/:pt/harga/:id", async (req, res) => {
+  const pt = jualHapusSU(req, res);
+  if (!pt) return;
+  const h = await queryOne<{ jenis_bbm: string; harga: number; berlaku_mulai: string }>(
+    "DELETE FROM jual_bbm_harga WHERE id = @id AND pt = @pt RETURNING jenis_bbm, harga::float8 harga, berlaku_mulai",
+    { id: Number(req.params.id) || 0, pt }
+  );
+  if (!h) return res.status(404).json({ error: "Harga tidak ditemukan" });
+  await jualLog(req, pt, "Hapus Harga", `${h.jenis_bbm} mulai ${h.berlaku_mulai.split("-").reverse().join("/")}`, `${rp(h.harga)}/L; nota yang sudah dibuat tetap memakai harganya`);
   res.json({ success: true });
 });

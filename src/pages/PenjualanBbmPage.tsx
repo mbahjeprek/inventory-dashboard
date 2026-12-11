@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Banknote, Droplet, Fuel, PackagePlus, Plus, Printer, Receipt, Users, X } from "lucide-react";
+import { Banknote, Droplet, Fuel, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
 import { api, errorText, type JualData, type JualKontraktor, type JualNota } from "../lib/api";
 import { StatCard } from "../components/StatCard";
 import { ActivityLogButton } from "../components/ActivityLogButton";
@@ -73,7 +73,23 @@ export function PenjualanBbmPage() {
   const notaTampil = useMemo(() => (data?.nota ?? []).filter((n) => filterK === null || n.kontraktor_id === filterK), [data, filterK]);
   const penjualan = (data?.bulanIni ?? []).reduce((a, b) => ({ liter: a.liter + b.liter, rupiah: a.rupiah + b.rupiah, nota: a.nota + b.nota }), { liter: 0, rupiah: 0, nota: 0 });
   const piutang = (data?.piutang ?? []).reduce((a, p) => a + p.sisa, 0);
-  const hak = data?.hak ?? { input: false, keuangan: false };
+  const hak = data?.hak ?? { input: false, keuangan: false, hapus: false };
+  // Super User: delete, after a confirm; the server says why when it refuses.
+  const hapus = async (jenis: "nota" | "stok" | "kontraktor" | "harga", id: number, apa: string) => {
+    if (!window.confirm(`Hapus ${apa}? Data ini dihapus permanen dan tidak bisa dikembalikan.`)) return;
+    try {
+      await api.jualHapus(pt, jenis, id);
+      setMuat((n) => n + 1);
+    } catch (e) {
+      window.alert(errorText(e, "Gagal menghapus"));
+    }
+  };
+  const tHapus = (jenis: "nota" | "stok" | "kontraktor" | "harga", id: number, apa: string) =>
+    hak.hapus ? (
+      <button onClick={() => hapus(jenis, id, apa)} className={`${btnHalus} text-[var(--accent-red)]`} title="Hapus (Super User)">
+        <Trash2 size={14} />
+      </button>
+    ) : null;
 
   if (pts && !pts.length) return <div className="text-sm text-[var(--text-secondary)]">Akun ini belum punya akses ke station Penjualan BBM.</div>;
 
@@ -216,6 +232,7 @@ export function PenjualanBbmPage() {
                           Batal
                         </button>
                       )}
+                      {tHapus("nota", n.id, `nota ${n.nomor} (beserta pembayarannya)`)}
                     </td>
                   </tr>
                 ))}
@@ -256,7 +273,7 @@ export function PenjualanBbmPage() {
 
           {tab === "stok" && (
             <Kartu>
-              <Tabel head={["Tanggal", "BBM", "Jenis", "Liter", "No. DO", "Keterangan", "Oleh"]} kanan={[3]}>
+              <Tabel head={["Tanggal", "BBM", "Jenis", "Liter", "No. DO", "Keterangan", "Oleh", ""]} kanan={[3]}>
                 {data.stokLog.map((s) => (
                   <tr key={s.id}>
                     <td className="whitespace-nowrap">{tgl(s.tanggal_iso)}</td>
@@ -269,9 +286,10 @@ export function PenjualanBbmPage() {
                     <td>{s.no_do || "-"}</td>
                     <td>{s.keterangan || "-"}</td>
                     <td className="text-[var(--text-secondary)]">{s.oleh}</td>
+                    <td className="text-right">{tHapus("stok", s.id, `${s.tipe === "MASUK" ? "BBM masuk" : "koreksi"} ${lt(s.liter)} ${s.jenis_bbm} tanggal ${tgl(s.tanggal_iso)}`)}</td>
                   </tr>
                 ))}
-                {!data.stokLog.length && <Kosong kolom={7} teks={`Belum ada BBM masuk / koreksi di ${bulanTeks(bulan)}.`} />}
+                {!data.stokLog.length && <Kosong kolom={8} teks={`Belum ada BBM masuk / koreksi di ${bulanTeks(bulan)}.`} />}
               </Tabel>
               <p className="px-4 py-2 text-[11px] text-[var(--text-muted)]">Stok tangki = BBM masuk + koreksi − liter terjual (nota yang batal tidak dihitung).</p>
             </Kartu>
@@ -301,6 +319,7 @@ export function PenjualanBbmPage() {
                           Ubah
                         </button>
                       )}
+                      {tHapus("kontraktor", k.id, `kontraktor ${k.nama}`)}
                     </td>
                   </tr>
                 ))}
@@ -327,16 +346,17 @@ export function PenjualanBbmPage() {
                   </div>
                 ))}
               </div>
-              <Tabel head={["Berlaku mulai", "BBM", "Harga / liter", "Diatur oleh"]} kanan={[2]}>
+              <Tabel head={["Berlaku mulai", "BBM", "Harga / liter", "Diatur oleh", ""]} kanan={[2]}>
                 {data.hargaRiwayat.map((h) => (
                   <tr key={h.id}>
                     <td>{tgl(h.berlaku_mulai)}</td>
                     <td>{h.jenis_bbm}</td>
                     <td className="text-right tabular-nums font-semibold">{rp(h.harga)}</td>
                     <td className="text-[var(--text-secondary)]">{h.oleh}</td>
+                    <td className="text-right">{tHapus("harga", h.id, `harga ${h.jenis_bbm} ${rp(h.harga)} mulai ${tgl(h.berlaku_mulai)}`)}</td>
                   </tr>
                 ))}
-                {!data.hargaRiwayat.length && <Kosong kolom={4} teks="Harga belum diatur - nota belum bisa dibuat sampai harga diisi." />}
+                {!data.hargaRiwayat.length && <Kosong kolom={5} teks="Harga belum diatur - nota belum bisa dibuat sampai harga diisi." />}
               </Tabel>
             </Kartu>
           )}

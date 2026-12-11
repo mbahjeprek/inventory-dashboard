@@ -729,7 +729,7 @@ export type JualData = {
   kontraktor: JualKontraktor[];
   nota: JualNota[];
   stokLog: { id: number; jenis_bbm: string; tanggal_iso: string; tipe: "MASUK" | "KOREKSI"; liter: number; no_do: string; keterangan: string; oleh: string; created_at: string }[];
-  hak: { input: boolean; keuangan: boolean };
+  hak: { input: boolean; keuangan: boolean; hapus?: boolean };
 };
 
 export type BbmSummary = {
@@ -2047,6 +2047,9 @@ export const api = {
   jualKontraktor: (pt: string, body: Record<string, unknown>) => req<{ success: boolean; id: number }>(`/api/jual-bbm/${pt}/kontraktor`, { method: "POST", body: JSON.stringify(body) }),
   jualKontraktorUbah: (pt: string, id: number, body: Record<string, unknown>) =>
     req<{ success: boolean }>(`/api/jual-bbm/${pt}/kontraktor/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  // Super User: delete a nota (with its payments), a tank row, a kontraktor or a price.
+  jualHapus: (pt: string, jenis: "nota" | "stok" | "kontraktor" | "harga", id: number) =>
+    req<{ success: boolean }>(`/api/jual-bbm/${pt}/${jenis}/${id}`, { method: "DELETE" }),
   jualHarga: (pt: string, body: Record<string, unknown>) => req<{ success: boolean }>(`/api/jual-bbm/${pt}/harga`, { method: "POST", body: JSON.stringify(body) }),
   pinjamanList: (params: Record<string, string | number>) =>
     req<{ data: Pinjaman[]; total: number }>(`/api/pinjaman?${new URLSearchParams(params as any)}`),
