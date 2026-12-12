@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { create } from "zustand";
 import { BellRing, ChevronRight, ClipboardCheck, X } from "lucide-react";
@@ -78,7 +78,7 @@ export function StatusUpdatePanel({ estates }: { estates: string[] }) {
           {nLate ? `${nLate} terlambat update` : "semua up to date"}
         </span>
         <span className="ml-auto text-[11px] text-[var(--text-muted)]">
-          Batas: {cols.map((c) => `${c.label} ${status.limits[c.modul]} hr`).join(" · ")}
+          Batas: {cols.map((c) => `${c.label} ${status.limits[c.modul]} hr`).join(" Â· ")}
         </span>
       </div>
       <div className="table-scroll">
@@ -149,6 +149,7 @@ export function StatusUpdateBanner() {
       return "";
     }
   });
+  const [open, setOpen] = useState(false);
   if (!status || !user) return null;
   const superuser = user.role === "superuser";
   // The Dashboard shows the whole table already.
@@ -169,40 +170,45 @@ export function StatusUpdateBanner() {
     }
   };
   const parah = mine.some((r) => updateLevel(r) === "parah");
-  const cls = parah
-    ? "bg-[var(--accent-red-bg)] border-[var(--accent-red-border)] text-[var(--accent-red)]"
-    : "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]";
+  const tone = parah ? "text-[var(--accent-red)]" : "text-[var(--accent-amber)]";
+  const dot = parah ? "bg-[var(--accent-red)]" : "bg-[var(--accent-amber)]";
 
+  // A small chip at the top right: only its dot and bell carry the colour. An admin opens the list from it.
   return (
-    <div className={`mb-4 flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${cls}`}>
-      <BellRing size={18} className="shrink-0 mt-0.5" />
-      <div className="flex-1 min-w-0">
+    <div className="relative mb-3 flex justify-end">
+      <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-card)] pl-3 pr-1 py-1 text-xs text-[var(--text-secondary)] shadow-sm">
+        <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+        <BellRing size={13} className={tone} />
         {superuser ? (
-          <>
-            <div className="font-semibold">{mine.length} data estate terlambat update</div>
-            <Link to="/" className="text-xs underline">
-              Lihat Status Update Data di Dashboard
-            </Link>
-          </>
+          <Link to="/" className="hover:underline">
+            {mine.length} data estate terlambat update
+          </Link>
         ) : (
-          <>
-            <div className="font-semibold">Mohon update data berikut:</div>
-            <ul className="mt-0.5 text-xs space-y-0.5">
-              {mine.map((r) => (
-                <li key={`${r.modul}-${r.estate}`}>
-                  <Link to={updatePath(r.modul, r.estate)} className="hover:underline">
-                    {LABEL[r.modul]} {ESTATE_LABEL[r.estate] ?? r.estate}: terakhir diisi {fmtTgl(r.terakhir!)} ({ago(r.hari!)}, batas {r.batas} hari)
-                    <ChevronRight size={12} className="inline" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
+          <button onClick={() => setOpen((o) => !o)} className="hover:underline">
+            {mine.length} data perlu diupdate
+            <ChevronRight size={12} className={`inline ml-0.5 transition-transform ${open ? "rotate-90" : ""}`} />
+          </button>
         )}
+        <button onClick={hide} title="Sembunyikan untuk sesi ini" className="p-0.5 rounded-full opacity-50 hover:opacity-100">
+          <X size={13} />
+        </button>
       </div>
-      <button onClick={hide} title="Sembunyikan untuk sesi ini" className="p-1 rounded-md opacity-70 hover:opacity-100">
-        <X size={16} />
-      </button>
+      {open && !superuser && (
+        <div className="absolute right-0 top-full mt-1 z-20 w-max max-w-[min(32rem,90vw)] rounded-lg border border-[var(--border)] bg-[var(--bg-card)] p-3 text-xs shadow-lg">
+          <div className="font-semibold mb-1">Mohon update data berikut:</div>
+          <ul className="space-y-1">
+            {mine.map((r) => (
+              <li key={`${r.modul}-${r.estate}`}>
+                <Link to={updatePath(r.modul, r.estate)} onClick={() => setOpen(false)} className="hover:underline">
+                  <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle ${updateLevel(r) === "parah" ? "bg-[var(--accent-red)]" : "bg-[var(--accent-amber)]"}`} />
+                  {LABEL[r.modul]} {ESTATE_LABEL[r.estate] ?? r.estate}: terakhir diisi {fmtTgl(r.terakhir!)} ({ago(r.hari!)}, batas {r.batas} hari)
+                  <ChevronRight size={12} className="inline" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
