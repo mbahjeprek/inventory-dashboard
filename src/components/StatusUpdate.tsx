@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { create } from "zustand";
 import { BellRing, ChevronRight, ClipboardCheck, X } from "lucide-react";
@@ -78,7 +78,7 @@ export function StatusUpdatePanel({ estates }: { estates: string[] }) {
           {nLate ? `${nLate} terlambat update` : "semua up to date"}
         </span>
         <span className="ml-auto text-[11px] text-[var(--text-muted)]">
-          Batas: {cols.map((c) => `${c.label} ${status.limits[c.modul]} hr`).join(" Â· ")}
+          Batas: {cols.map((c) => `${c.label} ${status.limits[c.modul]} hr`).join(" · ")}
         </span>
       </div>
       <div className="table-scroll">

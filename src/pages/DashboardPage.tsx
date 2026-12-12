@@ -70,7 +70,7 @@ function Figure({ label, value, suffix, tone }: { label: string; value: string; 
   return (
     <div className="min-w-0">
       <div className="text-[11px] text-[var(--text-secondary)]">{label}</div>
-      <div className={`font-semibold ${color}`}>
+      <div className={`font-semibold tabular-nums wrap-anywhere ${color}`}>
         {value}
         {suffix && <span className="text-[11px] font-normal text-[var(--text-muted)] ml-1">{suffix}</span>}
       </div>
@@ -132,7 +132,8 @@ function EstateRow({ e, d, monthLabel }: { e: EstateInfo; d: EstateData; monthLa
   const oliJenis = d.oli ? Array.from(new Set([...d.oli.saldoTerakhir.map((x) => x.jenis_oli), ...d.oli.perJenis.map((x) => x.jenis_oli)])).sort() : [];
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+    // At most three cards a row: six side by side left too little room for figures like 12.304,835.
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {can("GUDANG") && (
       <Panel to={e.gudang} title="Gudang" icon={<Package size={16} className="text-[var(--accent-blue)]" />}>
         {loading(d.gudang) ? (
