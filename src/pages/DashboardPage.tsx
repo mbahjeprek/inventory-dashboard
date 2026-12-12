@@ -78,6 +78,52 @@ function Figure({ label, value, suffix, tone }: { label: string; value: string; 
   );
 }
 
+// BBM / Pupuk / Oli: one line per jenis under one header (Stok · Masuk · Keluar), a 0 in grey so the
+// movements stand out. Jenis with nothing at all (no stock, no movement this month) are left out and counted.
+type FlowRow = { label: string; saldo: number; suffix: string; masuk: number; keluar: number };
+function FlowTable({ rows, keluarLabel, footer }: { rows: FlowRow[]; keluarLabel: string; footer: string }) {
+  const shown = rows.filter((r) => r.saldo || r.masuk || r.keluar);
+  const hidden = rows.length - shown.length;
+  const num = (v: number, tone: string) => (
+    <td className={`py-1 pl-2 text-right font-semibold whitespace-nowrap ${v ? tone : "text-[var(--text-muted)] font-normal"}`}>{fmt(v)}</td>
+  );
+  return (
+    <div>
+      {shown.length ? (
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="text-[11px] text-[var(--text-muted)]">
+              <th className="pb-1 text-left font-normal">Jenis</th>
+              <th className="pb-1 pl-2 text-right font-normal">Stok</th>
+              <th className="pb-1 pl-2 text-right font-normal">Masuk</th>
+              <th className="pb-1 pl-2 text-right font-normal">{keluarLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.label} className="border-t border-[var(--border)]">
+                <td className="py-1 pr-2 text-xs text-[var(--text-secondary)]">{r.label}</td>
+                <td className={`py-1 pl-2 text-right font-semibold whitespace-nowrap ${r.saldo < 0 ? "text-[var(--accent-red)]" : ""}`}>
+                  {fmt(r.saldo)}
+                  <span className="ml-1 text-[10px] font-normal text-[var(--text-muted)]">{r.suffix}</span>
+                </td>
+                {num(r.masuk, "text-[var(--accent-green)]")}
+                {num(r.keluar, "text-[var(--accent-red)]")}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <Muted>Stok kosong, tidak ada pergerakan</Muted>
+      )}
+      <div className="mt-2 text-[11px] text-[var(--text-muted)]">
+        {footer}
+        {hidden > 0 && ` · ${hidden} jenis lain kosong`}
+      </div>
+    </div>
+  );
+}
+
 // Status counts always carry an icon + label, not colour alone.
 function StatusCount({ kind, count }: { kind: "menipis" | "habis" | "expired"; count: number }) {
   const Icon = kind === "menipis" ? AlertTriangle : kind === "habis" ? XCircle : CalendarClock;
@@ -157,83 +203,6 @@ function EstateRow({ e, d, monthLabel }: { e: EstateInfo; d: EstateData; monthLa
       </Panel>
       )}
 
-      {can("BBM") && (
-      <Panel to={e.bbm} title="BBM" icon={<Fuel size={16} className="text-[var(--accent-amber)]" />}>
-        {loading(d.bbm) ? (
-          <Muted>Memuat...</Muted>
-        ) : failed(d.bbm) ? (
-          <Muted>Gagal memuat data</Muted>
-        ) : bbmEmpty ? (
-          <EmptyCard text="Belum ada data BBM" />
-        ) : (
-          <div className="space-y-3">
-            {bbmJenis.map((jenis) => (
-              <div key={jenis} className="grid grid-cols-3 gap-2">
-                <Figure label={jenisBbmLabel(jenis)} value={fmt(bbmSaldo(jenis))} suffix="LTR" />
-                <Figure label="Masuk" value={fmt(bbmFlow(jenis)?.diterima)} tone="green" />
-                <Figure label="Keluar" value={fmt(bbmFlow(jenis)?.pemakaian)} tone="red" />
-              </div>
-            ))}
-            <div className="text-[11px] text-[var(--text-muted)]">Masuk/keluar {monthLabel}</div>
-          </div>
-        )}
-      </Panel>
-      )}
-
-      {can("PUPUK") && (
-      <Panel to={e.pupuk} title="Pupuk" icon={<Sprout size={16} className="text-[var(--accent-green)]" />}>
-        {loading(d.pupuk) ? (
-          <Muted>Memuat...</Muted>
-        ) : failed(d.pupuk) ? (
-          <Muted>Gagal memuat data</Muted>
-        ) : pupukJenis.length === 0 ? (
-          <EmptyCard text="Belum ada data pupuk" />
-        ) : (
-          <div className="space-y-3">
-            {pupukJenis.map((j) => {
-              const saldo = Number(d.pupuk!.saldoTerakhir.find((x) => x.jenis_pupuk === j)?.saldo_stock ?? 0);
-              const flow = d.pupuk!.perJenis.find((x) => x.jenis_pupuk === j);
-              return (
-                <div key={j} className="grid grid-cols-3 gap-2">
-                  <Figure label={j.replace(/^PUPUK /, "")} value={fmt(saldo)} suffix="KG" tone={saldo < 0 ? "negative" : undefined} />
-                  <Figure label="Masuk" value={fmt(flow?.diterima)} tone="green" />
-                  <Figure label="Keluar" value={fmt(flow?.keluar)} tone="red" />
-                </div>
-              );
-            })}
-            <div className="text-[11px] text-[var(--text-muted)]">Masuk/keluar {monthLabel}</div>
-          </div>
-        )}
-      </Panel>
-      )}
-
-      {can("OLI") && (
-      <Panel to={e.oli} title="Oli" icon={<Droplet size={16} className="text-[var(--accent-amber)]" />}>
-        {loading(d.oli) ? (
-          <Muted>Memuat...</Muted>
-        ) : failed(d.oli) ? (
-          <Muted>Gagal memuat data</Muted>
-        ) : oliJenis.length === 0 ? (
-          <EmptyCard text="Belum ada data oli" />
-        ) : (
-          <div className="space-y-3">
-            {oliJenis.map((j) => {
-              const saldo = Number(d.oli!.saldoTerakhir.find((x) => x.jenis_oli === j)?.saldo_stock ?? 0);
-              const flow = d.oli!.perJenis.find((x) => x.jenis_oli === j);
-              return (
-                <div key={j} className="grid grid-cols-3 gap-2">
-                  <Figure label={j} value={fmt(saldo)} suffix="LTR" tone={saldo < 0 ? "negative" : undefined} />
-                  <Figure label="Masuk" value={fmt(flow?.diterima)} tone="green" />
-                  <Figure label="Pakai" value={fmt(flow?.pemakaian)} tone="red" />
-                </div>
-              );
-            })}
-            <div className="text-[11px] text-[var(--text-muted)]">Stock In / Out {monthLabel}</div>
-          </div>
-        )}
-      </Panel>
-      )}
-
       {can("KLINIK") && (
       <Panel to={e.klinik} title="Klinik" icon={<Stethoscope size={16} className="text-[var(--accent-blue)]" />}>
         {loading(d.klinik) ? (
@@ -277,6 +246,85 @@ function EstateRow({ e, d, monthLabel }: { e: EstateInfo; d: EstateData; monthLa
         )}
       </Panel>
       )}
+
+      {can("BBM") && (
+      <Panel to={e.bbm} title="BBM" icon={<Fuel size={16} className="text-[var(--accent-amber)]" />}>
+        {loading(d.bbm) ? (
+          <Muted>Memuat...</Muted>
+        ) : failed(d.bbm) ? (
+          <Muted>Gagal memuat data</Muted>
+        ) : bbmEmpty ? (
+          <EmptyCard text="Belum ada data BBM" />
+        ) : (
+          <FlowTable
+            keluarLabel="Keluar"
+            footer={`Masuk/keluar ${monthLabel}`}
+            rows={bbmJenis.map((jenis) => ({
+              label: jenisBbmLabel(jenis),
+              saldo: Number(bbmSaldo(jenis)),
+              suffix: "LTR",
+              masuk: Number(bbmFlow(jenis)?.diterima ?? 0),
+              keluar: Number(bbmFlow(jenis)?.pemakaian ?? 0),
+            }))}
+          />
+        )}
+      </Panel>
+      )}
+
+      {can("PUPUK") && (
+      <Panel to={e.pupuk} title="Pupuk" icon={<Sprout size={16} className="text-[var(--accent-green)]" />}>
+        {loading(d.pupuk) ? (
+          <Muted>Memuat...</Muted>
+        ) : failed(d.pupuk) ? (
+          <Muted>Gagal memuat data</Muted>
+        ) : pupukJenis.length === 0 ? (
+          <EmptyCard text="Belum ada data pupuk" />
+        ) : (
+          <FlowTable
+            keluarLabel="Keluar"
+            footer={`Masuk/keluar ${monthLabel}`}
+            rows={pupukJenis.map((j) => {
+              const flow = d.pupuk!.perJenis.find((x) => x.jenis_pupuk === j);
+              return {
+                label: j.replace(/^PUPUK /, ""),
+                saldo: Number(d.pupuk!.saldoTerakhir.find((x) => x.jenis_pupuk === j)?.saldo_stock ?? 0),
+                suffix: "KG",
+                masuk: Number(flow?.diterima ?? 0),
+                keluar: Number(flow?.keluar ?? 0),
+              };
+            })}
+          />
+        )}
+      </Panel>
+      )}
+
+      {can("OLI") && (
+      <Panel to={e.oli} title="Oli" icon={<Droplet size={16} className="text-[var(--accent-amber)]" />}>
+        {loading(d.oli) ? (
+          <Muted>Memuat...</Muted>
+        ) : failed(d.oli) ? (
+          <Muted>Gagal memuat data</Muted>
+        ) : oliJenis.length === 0 ? (
+          <EmptyCard text="Belum ada data oli" />
+        ) : (
+          <FlowTable
+            keluarLabel="Pakai"
+            footer={`Masuk/pakai ${monthLabel}`}
+            rows={oliJenis.map((j) => {
+              const flow = d.oli!.perJenis.find((x) => x.jenis_oli === j);
+              return {
+                label: j,
+                saldo: Number(d.oli!.saldoTerakhir.find((x) => x.jenis_oli === j)?.saldo_stock ?? 0),
+                suffix: "LTR",
+                masuk: Number(flow?.diterima ?? 0),
+                keluar: Number(flow?.pemakaian ?? 0),
+              };
+            })}
+          />
+        )}
+      </Panel>
+      )}
+
     </div>
   );
 }
