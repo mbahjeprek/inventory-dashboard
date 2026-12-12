@@ -68,7 +68,30 @@ export function TransactionModal({
   const isi = isKlinik ? isiOf(item) : 0;
   const pakName = kemasanName(item);
   const [perPak, setPerPak] = useState(false);
-  const qty = isi && perPak ? qtyTyped * isi : qtyTyped;
+  // Gudang: an item kept in a big unit (KABEL in ROLL) can be typed in a smaller one (2 METER) with
+  // "1 ROLL = 100 METER"; the stock still moves in ROLL (0,02). The ratio is remembered per item on this device.
+  const konvKey = `konversi.${item.kode}`;
+  const [konv, setKonv] = useState<{ on: boolean; nama: string; isi: number }>(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(konvKey) || "null");
+      if (s && s.isi > 0) return { on: true, nama: String(s.nama || "METER"), isi: Number(s.isi) };
+    } catch {
+      // ignore
+    }
+    return { on: false, nama: "METER", isi: 0 };
+  });
+  const konvAktif = scope?.kind === "gudang" && konv.on && konv.isi > 0;
+  const qty = isi && perPak ? qtyTyped * isi : konvAktif ? Math.round((qtyTyped / konv.isi) * 1000) / 1000 : qtyTyped;
+  const konvNote = konvAktif ? ` (${qtyTyped.toLocaleString("id-ID")} ${konv.nama}, 1 ${item.satuan} = ${konv.isi.toLocaleString("id-ID")} ${konv.nama})` : "";
+  const simpanKonv = (k: { on: boolean; nama: string; isi: number }) => {
+    setKonv(k);
+    try {
+      if (k.on && k.isi > 0) localStorage.setItem(konvKey, JSON.stringify({ nama: k.nama, isi: k.isi }));
+      else if (!k.on) localStorage.removeItem(konvKey);
+    } catch {
+      // ignore
+    }
+  };
   const [korPak, setKorPak] = useState("");
   const [korLepas, setKorLepas] = useState("");
   useEffect(() => {
@@ -215,7 +238,7 @@ export function TransactionModal({
           expired_date: mode === "IN" ? expIn || undefined : batchOut === FEFO ? undefined : batchOut,
         });
       else if (scope?.kind === "gudang")
-        await api.createGudangTransaction({ tanggal_iso: tanggal, evidence_id: evidenceId ?? "", gudang: scope.name, item_kode: item.kode, tujuan, type: mode, qty, note, penerima });
+        await api.createGudangTransaction({ tanggal_iso: tanggal, evidence_id: evidenceId ?? "", gudang: scope.name, item_kode: item.kode, tujuan, type: mode, qty, note: `${note}${konvNote}`.trim(), penerima });
       else await api.createTransaction({ tanggal_iso: tanggal, evidence_id: evidenceId ?? "", item_id: item.id, tujuan, type: mode, qty, note, penerima });
       onSuccess();
     } catch (e) {
@@ -461,7 +484,9 @@ export function TransactionModal({
             </div>
           ) : (
             <div>
-              <label className="text-xs text-[var(--text-secondary)] mb-1 block">Jumlah ({isi && perPak ? pakName : item.satuan})</label>
+              <label className="text-xs text-[var(--text-secondary)] mb-1 block">
+                Jumlah ({isi && perPak ? pakName : konvAktif ? konv.nama : item.satuan})
+              </label>
               <div className="flex gap-2">
                 <input
                   type="number"
@@ -487,6 +512,39 @@ export function TransactionModal({
                 <p className="text-xs mt-1.5 text-[var(--text-secondary)]">
                   = <b>{qty.toLocaleString("id-ID")} {item.satuan}</b> ({qtyTyped} {pakName} × {isi})
                 </p>
+              )}
+              {scope?.kind === "gudang" && (
+                <div className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={konv.on} onChange={(e) => simpanKonv({ ...konv, on: e.target.checked })} />
+                    Isi dengan satuan lain (mis. meter dari roll)
+                  </label>
+                  {konv.on && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span>1 {item.satuan} =</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={konv.isi || ""}
+                        placeholder="100"
+                        onChange={(e) => simpanKonv({ ...konv, isi: parseFloat(e.target.value) || 0 })}
+                        className="w-20 rounded-md border border-[var(--border)] px-2 py-1"
+                      />
+                      <input
+                        value={konv.nama}
+                        onChange={(e) => simpanKonv({ ...konv, nama: e.target.value.toUpperCase() || "METER" })}
+                        className="w-24 rounded-md border border-[var(--border)] px-2 py-1"
+                        aria-label="Nama satuan kecil"
+                      />
+                      {konvAktif && (
+                        <span>
+                          → {qtyTyped.toLocaleString("id-ID")} {konv.nama} = <b>{qty.toLocaleString("id-ID")} {item.satuan}</b>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
