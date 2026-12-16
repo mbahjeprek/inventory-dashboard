@@ -1946,10 +1946,6 @@ export const api = {
   // Input Banyak (all rows or none; a refused row comes back as ApiError.data.row, 0-based).
   createNilamBatch: (payload: { tanggal_iso?: string; evidence_id: string; rows: { item_kode: string; type: "IN" | "OUT"; qty: number; tujuan: string; penerima: string; note: string; evidence_id?: string }[] }) =>
     req<{ success: boolean; count: number }>("/api/transactions/batch", { method: "POST", body: JSON.stringify(payload) }),
-  // Isi dari foto (Input Banyak Gudang): the lines of a photographed barang list, each matched to the master or not.
-  scanBarangStatus: () => req<{ enabled: boolean }>("/api/scan-barang"),
-  scanBarang: (gudang: string, image: string) =>
-    req<{ lines: ScanLine[] }>("/api/scan-barang", { method: "POST", body: JSON.stringify({ gudang, image }) }),
   createGudangBatch: (payload: {
     // The day it happened when entered later (default today), see BACKDATE in app.ts.
     tanggal_iso?: string;
@@ -2291,8 +2287,3 @@ export const api = {
   opnameAction: (id: number, action: "submit" | "return" | "approve" | "cancel", catatan = "") =>
     req<{ success: boolean; corrected?: number }>(`/api/stock-opname/${id}/${action}`, { method: "POST", body: JSON.stringify({ catatan }) }),
 };
-
-// Isi dari foto: one line read off the photo; kode = the master barang it was matched to (null: none fits - choose
-// from kandidat or make a new kode first).
-export type ScanKandidat = { kode: string; nama: string; satuan: string; stok: number };
-export type ScanLine = { teks: string; nama: string; qty: number | null; satuan: string; kode: string | null; alasan: string; kandidat: ScanKandidat[] };
