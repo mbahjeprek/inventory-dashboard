@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { KoreksiDiajukan } from "./KoreksiPengajuan";
 import { X, ClipboardCheck } from "lucide-react";
-import { api, errorText, ESTATES, GUDANG_TUJUAN, type KlinikBatch, type PickerItem, type StockScope } from "../lib/api";
+import { api, errorText, GUDANG_TUJUAN, type KlinikBatch, type PickerItem, type StockScope } from "../lib/api";
 import { KaryawanAutocomplete } from "./KaryawanAutocomplete";
 import { EvidenceInput, useEvidenceEnabled } from "./EvidenceInput";
 import { useAuth } from "../context/AuthContext";
 import { can } from "../lib/access";
 import { KirimTujuan, TransferShortcut } from "./TransferShortcut";
 import { PEMASOK, kirimKe } from "../lib/kirim";
+import { asalEstateDi } from "../lib/asalEstate";
 import { localToday } from "./BatchGrid";
 import { isiOf, kemasanName, kemasanText, split } from "../lib/kemasan";
 
@@ -104,7 +105,7 @@ export function TransactionModal({
   const sendiri = scope?.kind === "gudang" ? scope.name : "NILAM";
   const asalEstate =
     mode === "IN" && !isKlinik
-      ? ESTATES.find((e) => e !== sendiri && new RegExp(`\\b(dari|dr|ex|eks)\\.?\\s+(gudang\\s+|estate\\s+)?${e}\\b`, "i").test(note))
+      ? asalEstateDi(note, sendiri)
       : undefined;
   // The day it happened, for a movement entered later (the server keeps when it was typed).
   const [tanggal, setTanggal] = useState(localToday());

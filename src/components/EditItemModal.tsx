@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { api, type Item } from "../lib/api";
+import { rapikanUkuran } from "../lib/ukuran";
 
 export function EditItemModal({
   item,
@@ -20,6 +21,8 @@ export function EditItemModal({
   const [error, setError] = useState("");
   // Barang yang namanya mirip (two first words of the name), so a new kode isn't made for something already there.
   const [mirip, setMirip] = useState<Item[]>([]);
+  // One way of writing inch sizes (1 1/2", not 1,5" / 1.5 IN), so a search for one finds them all.
+  const saranNama = rapikanUkuran(nama.trim());
   useEffect(() => {
     const words = nama.trim().split(/\s+/).filter((w) => w.replace(/[^a-z0-9]/gi, "").length >= 3).slice(0, 2);
     if (!words.length) return setMirip([]);
@@ -93,6 +96,17 @@ export function EditItemModal({
               className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
             />
           </div>
+
+          {saranNama !== nama.trim() && (
+            <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] px-3 py-2">
+              <p className="text-xs text-[var(--text-primary)]">
+                Saran penulisan ukuran: <b>{saranNama}</b>
+              </p>
+              <button onClick={() => setNama(saranNama)} className="text-xs text-[var(--accent-blue)] hover:underline shrink-0">
+                Pakai
+              </button>
+            </div>
+          )}
 
           {mirip.length > 0 && (
             <div className="rounded-md border border-[var(--accent-amber-border,#fcd34d)] bg-[var(--accent-amber-bg)] px-3 py-2">

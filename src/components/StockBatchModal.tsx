@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, GUDANG_TUJUAN, type PickerItem, type StockScope } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { PEMASOK, tujuanColumn } from "../lib/kirim";
+import { asalEstateDi } from "../lib/asalEstate";
 import { BatchGrid, HeaderField, fmtNum, headerInputCls, isBlankIn, localToday, parseNum, runningStock, type Cells, type GridCol } from "./BatchGrid";
 
 // Input Banyak for Gudang (Nilam without a scope, KNS / WJA / Zamrud / Firus with one) and Klinik:
@@ -119,7 +120,17 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
       placeholder: (c) => (masuk(c) ? "diterima oleh" : "nama penerima"),
       off: (c) => (klinik && masuk(c) ? (user?.nama ?? "") : klinik && (buang(c) || kirim(c)) && "-"),
     },
-    { key: "note", label: "Catatan", width: 220, placeholder: (c) => (masuk(c) ? "cth. Penerimaan dari supplier" : "cth. Untuk perbaikan ...") },
+    {
+      key: "note",
+      label: "Catatan",
+      width: 220,
+      placeholder: (c) => (masuk(c) ? "cth. Penerimaan dari supplier" : "cth. Untuk perbaikan ..."),
+      // "masuk dari nilam": that estate should send it as a Transfer, or its stock never goes down (not blocking).
+      hint: (c) => {
+        const asal = !klinik && masuk(c) ? asalEstateDi(c.note ?? "", estate) : undefined;
+        return asal ? `⚠ Dari ${asal}? Sebaiknya ${asal} mencatat Transfer` : undefined;
+      },
+    },
   ];
   const blank = isBlankIn(columns);
   const blankRow: Cells = { tipe: "OUT", ke: "", barang: "", jumlah: "", exp: "", tujuan: nilam ? "" : tujuanOptions.length === 1 ? tujuanOptions[0] : "", penerima: "", note: "" };
