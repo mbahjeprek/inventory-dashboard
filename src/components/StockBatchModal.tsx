@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera } from "lucide-react";
+import { ScanFotoModal, type ScanPick } from "./ScanFotoModal";
 import { api, GUDANG_TUJUAN, type PickerItem, type StockScope } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { PEMASOK, tujuanColumn } from "../lib/kirim";
@@ -39,6 +41,17 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
   const [loading, setLoading] = useState(true);
   // One day for every row: today, or the day they happened when entered later.
   const [tanggal, setTanggal] = useState(localToday());
+  // Isi dari foto (gudang only, when the server has it on): the rows read off a photo are added under the ones typed
+  // so far - the table is mounted again from those rows (BatchGrid takes initialRows when it mounts).
+  const [scanOn, setScanOn] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [grid, setGrid] = useState<{ key: number; rows?: Cells[] }>({ key: 0 });
+  const filledNow = useRef<Cells[]>([]);
+  useEffect(() => {
+    if (scope?.kind === "klinik") return;
+    api.scanBarangStatus().then((r) => setScanOn(r.enabled)).catch(() => setScanOn(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     allItems(scope)
@@ -181,8 +194,18 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
     return res.count;
   };
 
+  const dariFoto = (picks: ScanPick[]) => {
+    const baru = picks.map((p) => ({ ...blankRow, tipe: "IN", tujuan: "", barang: p.kode, jumlah: String(p.qty).replace(".", ","), note: `Dari foto: ${p.teks}` }));
+    setGrid((g) => ({ key: g.key + 1, rows: [...filledNow.current, ...baru] }));
+    setScanning(false);
+  };
+
   return (
+    <>
+    {scanning && <ScanFotoModal gudang={estate} onClose={() => setScanning(false)} onApply={dariFoto} />}
     <BatchGrid
+      key={grid.key}
+      initialRows={grid.rows}
       perRowEvidence
       title={klinik ? `Input Banyak Klinik - ${estate}` : `Input Banyak Gudang - ${estate}`}
       subtitle={klinik ? "Stock In / Stock Out obat & alat medis sekaligus" : "Stock In / Stock Out barang sekaligus"}
@@ -193,9 +216,21 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
         if (t && t <= localToday()) setTanggal(t);
       }}
       header={
-        <HeaderField label="Tanggal">
-          <input type="date" value={tanggal} max={localToday()} onChange={(e) => setTanggal(e.target.value)} className={headerInputCls} />
-        </HeaderField>
+        <>
+          <HeaderField label="Tanggal">
+            <input type="date" value={tanggal} max={localToday()} onChange={(e) => setTanggal(e.target.value)} className={headerInputCls} />
+          </HeaderField>
+          {scanOn && !loading && (
+            <button
+              type="button"
+              onClick={() => setScanning(true)}
+              title="Foto daftar barang (catatan / nota), barisnya dicocokkan ke master dan ditambahkan sebagai Stock In"
+              className="self-end inline-flex items-center gap-1.5 text-xs px-3 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
+            >
+              <Camera size={14} /> Isi dari foto
+            </button>
+          )}
+        </>
       }
       columns={columns}
       blankRow={blankRow}
@@ -203,6 +238,7 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
       saldo={(rows) => run(rows).map((s) => s && { text: fmtNum(s.after), bad: s.after < 0 })}
       saldoLabel="Sisa Stok"
       summary={(rows) => {
+        filledNow.current = rows;
         const out = rows.filter((c) => !masuk(c)).length;
         return (
           <>
@@ -214,5 +250,6 @@ export function StockBatchModal({ scope, onClose, onSuccess }: { scope?: StockSc
       onClose={onClose}
       onSuccess={onSuccess}
     />
+    </>
   );
 }

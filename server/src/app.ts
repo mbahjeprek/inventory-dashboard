@@ -7,6 +7,7 @@ import { timingSafeEqual } from "crypto";
 import { queryMany, queryOne, execute, withTransaction, txTime } from "./db.js";
 import { canonProvider, labelKey, splitDiagnosis } from "./klinikLaporan.js";
 import { namaKey, namaMirip, sameTahun } from "./pasien.js";
+import { scanBarang, scanEnabled, ScanError, type Kandidat } from "./scanBarang.js";
 import { TK_KEBUN, tkKebun, PERIODE_RE, tkTeks, TkError, simpanBkm, sheetIdOf, syncSumber, type TkSumber } from "./tkSync.js";
 import { COOKIE_NAME, hashPassword, verifyPassword, signSession, verifySession, ESTATES, ALL_PERMS, MODULE_PERMS, parseList, type SessionUser } from "./auth.js";
 
@@ -268,6 +269,8 @@ function requiredPerms(req: express.Request): Need {
   if (is(/^\/petugas$/)) return null;
   // Persetujuan: how much waits for the account's signature (the route counts only what it may sign).
   if (is(/^\/persetujuan\/jumlah$/)) return null;
+  // Isi dari foto (Input Banyak Gudang): the route checks gudang.input and the gudang itself.
+  if (is(/^\/scan-barang$/)) return null;
   // Pinjaman antar estate: each route checks the loan's module (view / input) and estates itself.
   if (is(/^\/pinjaman(\/|$)/)) return null;
   // Perbandingan antar estate: the route checks the module's Lihat and the estates itself.
@@ -8989,6 +8992,51 @@ app.post("/api/transactions/batch", requireEstate("NILAM"), async (req, res) => 
 });
 
 // Gudang KNS / WJA / Zamrud / Firus (gudang_stock): like POST /api/gudang-stock/transactions.
+// Isi dari foto: a photo of a barang list read into lines matched to the master (see scanBarang.ts). Saves nothing -
+// the lines go back to the Input Banyak form to be checked. Needs ANTHROPIC_API_KEY on the server.
+app.get("/api/scan-barang", (_req, res) => res.json({ enabled: scanEnabled() }));
+app.post("/api/scan-barang", async (req, res) => {
+  const u = req.user!;
+  const gudang = String(req.body?.gudang ?? "NILAM");
+  if (!(ESTATES as readonly string[]).includes(gudang)) return res.status(400).json({ error: "Gudang tidak valid" });
+  if (!(u.role === "superuser" || u.perms.includes("gudang.input")) || !estateAllowed(u, gudang)) return res.status(403).json({ error: "Akses ditolak" });
+  if (!scanEnabled()) return res.status(503).json({ error: "Baca foto belum diaktifkan (ANTHROPIC_API_KEY belum diisi di server)" });
+  const image = String(req.body?.image ?? "");
+  if (!image) return res.status(400).json({ error: "Foto wajib diupload" });
+  // Candidates for one line: barang sharing the most of its words (spaces, punctuation, doubled letters ignored).
+  const cari = async (nama: string): Promise<Kandidat[]> => {
+    const words = [...new Set(nama.split(/\s+/).map(squash).filter((w) => w.length >= 2))].slice(0, 8);
+    if (!words.length) return [];
+    const params: Record<string, any> = { gudang };
+    // A word found whole counts 2 (a size like 12 from "1/2" only 1); a word not found whole counts 1 when its first
+    // four letters are ("nippont" still finds NIPPON).
+    const nm = squashSql("i.nama");
+    const score = words
+      .map((w, i) => {
+        params[`w${i}`] = `%${w}%`;
+        const full = `(${nm} LIKE @w${i})::int * ${/^\d+$/.test(w) ? 1 : 2}`;
+        if (w.length < 5 || /\d/.test(w)) return full;
+        params[`p${i}`] = `%${w.slice(0, 4)}%`;
+        return `GREATEST(${full}, (${nm} LIKE @p${i})::int)`;
+      })
+      .join(" + ");
+    return queryMany<Kandidat>(
+      `SELECT kode, nama, satuan, stok FROM (
+         SELECT i.kode, i.nama, COALESCE(i.satuan, '') satuan,
+           ${gudang === "NILAM" ? "COALESCE(i.stock_tersedia, 0)" : "COALESCE(gs.stock_tersedia, 0)"}::float8 stok, ${score} score
+         FROM items i LEFT JOIN gudang_stock gs ON gs.item_kode = i.kode AND gs.gudang = @gudang) x
+       WHERE score > 0 ORDER BY score DESC, length(nama) LIMIT 8`,
+      params
+    );
+  };
+  try {
+    res.json({ lines: await scanBarang(image, cari) });
+  } catch (e) {
+    if (e instanceof ScanError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+});
+
 app.post("/api/gudang-stock/transactions/batch", async (req, res) => {
   const { gudang } = req.body ?? {};
   if (!GUDANG_STOCK_OPTIONS.includes(gudang)) return res.status(400).json({ error: "Gudang tidak valid" });
