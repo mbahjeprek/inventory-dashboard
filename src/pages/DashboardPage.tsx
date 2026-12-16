@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { jenisBbmLabel } from "../lib/bbmJenis";
 import { Link } from "react-router-dom";
 import { Package, Fuel, Sprout, Stethoscope, Droplet, AlertTriangle, XCircle, CalendarClock, ChevronRight, History, CheckCircle2, HeartPulse } from "lucide-react";
-import { api, type ActivityLog, type BbmSummary, type KlinikSummary, type LaporanKlinikSummary, type OliSummary, type PupukSummary } from "../lib/api";
+import { api, type ActivityLog, type Pinjaman, type BbmSummary, type KlinikSummary, type LaporanKlinikSummary, type OliSummary, type PupukSummary } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useEstateFilter } from "../hooks/useEstateFilter";
 import { canModule, MODULES, pageAllowed, TK_KEBUN, userEstates, type Module } from "../lib/access";
@@ -13,6 +13,8 @@ import { StatusUpdatePanel } from "../components/StatusUpdate";
 import { TkMasterGrafik } from "../components/TkMasterGrafik";
 import type { ReportPart, ReportSection, SectionReport } from "../lib/printTable";
 import { useRefreshTick } from "../hooks/useAutoRefresh";
+import { LOAN_LATE_DAYS, asalPinjaman, loanDays } from "../hooks/useOpenPinjaman";
+import { round3 } from "../lib/opname";
 
 type ExportBuild = (() => ReportPart) | null;
 type User = ReturnType<typeof useAuth>["user"];
@@ -806,6 +808,8 @@ export function DashboardPage() {
 
       {tab === "ringkasan" && anyModule && <StatusUpdatePanel estates={shown.map((e) => e.estate)} />}
 
+      {tab === "ringkasan" && anyModule && !single && <PinjamanTelatPanel estates={shown.map((e) => e.estate)} />}
+
       {tab === "ringkasan" && anyModule && shown.map((e) => (
         <section key={e.estate} className="space-y-3">
           {multiEstate && <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-secondary)]">Estate {e.label}</h2>}
@@ -821,6 +825,48 @@ export function DashboardPage() {
           <RecentActivity estate={single.estate} onExport={register("recent")} />
         </div>
       )}
+    </div>
+  );
+}
+
+// Pinjaman terlambat (all-estate view): loans still out after LOAN_LATE_DAYS across the estates on screen, the oldest
+// first, each opening the Pinjaman page where Kembalikan / Ganti Barang are. Hidden when there is none.
+function PinjamanTelatPanel({ estates }: { estates: string[] }) {
+  const [rows, setRows] = useState<Pinjaman[]>([]);
+  const [total, setTotal] = useState(0);
+  const tick = useRefreshTick();
+  const key = estates.join(",");
+  useEffect(() => {
+    api
+      .pinjamanList({ estates: key, status: "TELAT", pageSize: 6 })
+      .then((r) => (setRows(r.data), setTotal(r.total)))
+      .catch(() => (setRows([]), setTotal(0)));
+  }, [key, tick]);
+  if (!total) return null;
+  return (
+    <div className="bg-[var(--bg-card)] border border-[var(--accent-amber-border,#fcd34d)] rounded-lg p-4">
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <h2 className="text-sm font-semibold text-[var(--accent-amber)] flex items-center gap-1.5">
+          <AlertTriangle size={16} /> {total} pinjaman belum kembali lebih dari {LOAN_LATE_DAYS} hari
+        </h2>
+        <Link to="/pinjaman" className="text-xs text-[var(--accent-blue)] hover:underline whitespace-nowrap">
+          Buka Pinjaman →
+        </Link>
+      </div>
+      <div className="divide-y divide-[var(--border)]">
+        {rows.map((l) => (
+          <Link key={l.id} to={`/pinjaman?q=${l.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2 text-sm hover:bg-[#f8fafc] px-1 rounded">
+            <span className="min-w-0">
+              <span className="font-medium text-[var(--text-primary)]">{l.nama}</span>
+              <span className="text-[var(--text-muted)]">
+                {" "}
+                · {fmt(round3(l.qty - l.qty_kembali))} {l.satuan} · {asalPinjaman(l)} → {l.ke_estate}
+              </span>
+            </span>
+            <span className="text-xs font-medium text-[var(--accent-red)] whitespace-nowrap">sudah {loanDays(l.tanggal_iso)} hari</span>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }

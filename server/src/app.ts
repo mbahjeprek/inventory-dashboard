@@ -9623,6 +9623,8 @@ app.get("/api/pinjaman", async (req, res) => {
   const satu = /^\d+$/.test(String(req.query.id ?? "")) ? Number(req.query.id) : null;
   if (satu !== null) conditions.push(`p.id = ${satu}`);
   else if (status === "OPEN") conditions.push("p.status = 'DIPINJAM'");
+  // TELAT (Dashboard): still out after 14 days (= LOAN_LATE_DAYS, useOpenPinjaman.ts), the oldest first.
+  else if (status === "TELAT") conditions.push(`p.status = 'DIPINJAM' AND p.tanggal_iso::date <= (now() AT TIME ZONE 'Asia/Jakarta')::date - 14`);
   else if (["LUNAS", "BATAL", "TRANSFER"].includes(status)) conditions.push("p.status = @status");
   // PINJAMAN: every loan whatever its status, without the transfers (they have their own list).
   else if (status === "PINJAMAN") conditions.push("p.status <> 'TRANSFER'");
@@ -9638,7 +9640,7 @@ app.get("/api/pinjaman", async (req, res) => {
                    'oleh', COALESCE(ku.nama, ku.username, ''), 'evidence_id', k.evidence_id, 'created_at', k.created_at) ORDER BY k.id)
                  FROM pinjaman_kembali k LEFT JOIN users ku ON ku.id = k.user_id WHERE k.pinjaman_id = p.id), '[]') AS kembali
      FROM pinjaman p LEFT JOIN users u ON u.id = p.user_id ${where}
-     ORDER BY p.tanggal_iso DESC, p.created_at DESC, p.id DESC LIMIT @limit OFFSET @offset`,
+     ORDER BY ${status === "TELAT" ? "p.tanggal_iso, p.id" : "p.tanggal_iso DESC, p.created_at DESC, p.id DESC"} LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
   res.json({ data, total });
