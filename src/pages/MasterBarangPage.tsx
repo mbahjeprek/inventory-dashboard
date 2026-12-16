@@ -229,7 +229,10 @@ export function MasterBarangPage() {
                 rows.map((item) => (
                   <tr key={item.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
                     <td className="px-4 py-2.5 font-mono text-xs">{item.kode}</td>
-                    <td className="col-grow px-4 py-2.5">{item.nama}</td>
+                    <td className="col-grow px-4 py-2.5">
+                      {item.nama}
+                      {item.alias ? <div className="text-[11px] text-[var(--text-muted)]">alias: {item.alias}</div> : null}
+                    </td>
                     <td className="px-4 py-2.5 text-[var(--text-secondary)]">{item.satuan}</td>
                     <td className="px-4 py-2.5 text-right text-[var(--text-secondary)]">{item.buffer_stock}</td>
                     <td className="px-4 py-2.5 text-right">

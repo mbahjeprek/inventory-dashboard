@@ -67,6 +67,7 @@ export type Item = {
   satuan: string;
   buffer_stock: number;
   keterangan: string;
+  alias?: string;
   stock_tersedia: number;
   stock_in: number;
   stock_out: number;
@@ -1679,10 +1680,10 @@ export const api = {
     );
   },
 
-  createItem: (payload: { kode: string; nama: string; satuan: string; buffer_stock: number }) =>
+  createItem: (payload: { kode: string; nama: string; satuan: string; buffer_stock: number; alias?: string }) =>
     req<{ success: boolean; id: number }>("/api/items", { method: "POST", body: JSON.stringify(payload) }),
 
-  updateItem: (id: number, payload: { kode: string; nama: string; satuan: string; buffer_stock: number }) =>
+  updateItem: (id: number, payload: { kode: string; nama: string; satuan: string; buffer_stock: number; alias?: string }) =>
     req<{ success: boolean }>(`/api/items/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
 
   deleteItem: (id: number) => req<{ success: boolean }>(`/api/items/${id}`, { method: "DELETE" }),

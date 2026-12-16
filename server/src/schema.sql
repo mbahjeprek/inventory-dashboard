@@ -1624,6 +1624,9 @@ CREATE TABLE IF NOT EXISTS jual_bbm_bayar (
 );
 CREATE INDEX IF NOT EXISTS idx_jual_bbm_bayar ON jual_bbm_bayar(nota_id);
 
+-- Nama lain of a barang (how the field writes it, e.g. 'SOK' for 'SOCKET'): found by search like its nama.
+ALTER TABLE items ADD COLUMN IF NOT EXISTS alias TEXT NOT NULL DEFAULT '';
+
 -- Lock the database to this app's server: Supabase also exposes every public table through its REST API to the anon /
 -- authenticated roles. The app never uses them (its server connects as postgres, which RLS doesn't apply to; photos use
 -- the service key), so: RLS on for every table (no policies = nothing for those roles), their rights taken back, and the

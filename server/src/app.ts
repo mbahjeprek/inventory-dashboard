@@ -861,7 +861,7 @@ function wordSearch(search: string, cols: string[], conditions: string[], params
     .forEach((word, i) => {
       const sq = squash(word);
       // Only kode / nama columns: squashing long free text (keterangan, note) is slow and matches too loosely.
-      const nameCols = cols.filter((c) => /(^|\.)(kode|nama)$/.test(c));
+      const nameCols = cols.filter((c) => /(^|\.)(kode|nama|alias)$/.test(c));
       const loose = sq.length >= 3 ? nameCols.map((c) => `${squashSql(c)} LIKE @searchsq${i}`) : [];
       conditions.push(`(${[...cols.map((c) => `${c} ILIKE @search${i}`), ...loose].join(" OR ")})`);
       params[`search${i}`] = `%${word}%`;
@@ -899,7 +899,7 @@ app.get("/api/items", async (req, res) => {
   const conditions: string[] = [];
   const params: any = {};
 
-  addWordSearch(search, "", conditions, params, ["satuan"]);
+  addWordSearch(search, "", conditions, params, ["satuan", "alias"]);
   if (status) {
     conditions.push("keterangan = @status");
     params.status = status;
@@ -946,15 +946,16 @@ app.get("/api/items/:id", requireEstate("NILAM"), async (req, res) => {
 
 // A new master barang: from Nilam's gudang page or by a Master Barang admin of any estate.
 app.post("/api/items", (req, res, next) => (req.user!.perms.includes("master.barang") ? next() : requireEstate("NILAM")(req, res, next)), async (req, res) => {
-  const { kode, nama, satuan, buffer_stock } = req.body;
+  const { kode, nama, satuan, buffer_stock, alias } = req.body;
   if (!kode || !String(kode).trim() || !nama || !String(nama).trim()) {
     return res.status(400).json({ error: "Kode dan nama wajib diisi" });
   }
 
   try {
     const row = await queryOne<{ id: number }>(
-      `INSERT INTO items (kode, nama, satuan, buffer_stock) VALUES (@kode, @nama, @satuan, @buffer_stock) RETURNING id`,
+      `INSERT INTO items (kode, nama, satuan, buffer_stock, alias) VALUES (@kode, @nama, @satuan, @buffer_stock, @alias) RETURNING id`,
       {
+        alias: String(alias ?? "").trim(),
         kode: String(kode).trim(),
         nama: String(nama).trim(),
         satuan: satuan || "",
@@ -979,7 +980,7 @@ app.post("/api/items", (req, res, next) => (req.user!.perms.includes("master.bar
 
 // Master barang is shared by every gudang: changed with Master Barang, or by Gudang Nilam (whose list it is).
 app.put("/api/items/:id", (req, res, next) => (req.user!.perms.includes("master.barang") ? next() : requireEstate("NILAM")(req, res, next)), async (req, res) => {
-  const { kode, nama, satuan, buffer_stock } = req.body;
+  const { kode, nama, satuan, buffer_stock, alias } = req.body;
   const existing = await queryOne("SELECT * FROM items WHERE id = @id", { id: req.params.id });
   if (!existing) return res.status(404).json({ error: "Not found" });
   if (!kode || !String(kode).trim()) {
@@ -987,7 +988,8 @@ app.put("/api/items/:id", (req, res, next) => (req.user!.perms.includes("master.
   }
 
   try {
-    await execute("UPDATE items SET kode = @kode, nama = @nama, satuan = @satuan, buffer_stock = @buffer_stock WHERE id = @id", {
+    await execute("UPDATE items SET kode = @kode, nama = @nama, satuan = @satuan, buffer_stock = @buffer_stock, alias = COALESCE(@alias, alias) WHERE id = @id", {
+      alias: alias === undefined ? null : String(alias).trim(),
       kode: String(kode).trim(),
       nama,
       satuan,
@@ -1100,7 +1102,7 @@ app.get("/api/gudang-stock", async (req, res) => {
   const conditions: string[] = ["gs.gudang = @gudang"];
   const params: any = { gudang };
 
-  addWordSearch(search, "i.", conditions, params, ["satuan"]);
+  addWordSearch(search, "i.", conditions, params, ["satuan", "alias"]);
   if (satuan) {
     conditions.push("i.satuan = @satuan");
     params.satuan = satuan;
@@ -1336,7 +1338,7 @@ app.get("/api/gudang-stock/pick", async (req, res) => {
 
   const conditions: string[] = [];
   const params: any = { gudang };
-  addWordSearch(search, "i.", conditions, params, ["satuan"]);
+  addWordSearch(search, "i.", conditions, params, ["satuan", "alias"]);
   const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
   const joinSql = `FROM items i LEFT JOIN gudang_stock gs ON gs.item_kode = i.kode AND gs.gudang = @gudang ${where}`;
   // sortBy sering: the barang this gudang moved most often over the last 90 days first.
@@ -6750,7 +6752,7 @@ for (const lr of LEDGER_ROUTES) {
       conditions.push("t.id = @id");
       params.id = Number(req.query.id);
     }
-    addWordSearch(search, "m.", conditions, params, [...(master === "obat" ? OBAT_SEARCH : ["satuan"]), "t.penerima", "t.tujuan", "t.note"]);
+    addWordSearch(search, "m.", conditions, params, [...(master === "obat" ? OBAT_SEARCH : ["satuan", "alias"]), "t.penerima", "t.tujuan", "t.note"]);
     if (dateFrom) {
       conditions.push("(t.created_at AT TIME ZONE @tz)::date >= @dateFrom::date");
       params.dateFrom = dateFrom;

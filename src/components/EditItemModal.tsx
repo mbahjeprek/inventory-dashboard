@@ -17,6 +17,7 @@ export function EditItemModal({
   const [nama, setNama] = useState(item?.nama ?? "");
   const [satuan, setSatuan] = useState(item?.satuan ?? "");
   const [bufferStock, setBufferStock] = useState(item?.buffer_stock ?? 0);
+  const [alias, setAlias] = useState(item?.alias ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   // Barang yang namanya mirip (two first words of the name), so a new kode isn't made for something already there.
@@ -48,9 +49,9 @@ export function EditItemModal({
     setError("");
     try {
       if (isEdit) {
-        await api.updateItem(item.id, { kode, nama, satuan, buffer_stock: bufferStock });
+        await api.updateItem(item.id, { kode, nama, satuan, buffer_stock: bufferStock, alias });
       } else {
-        await api.createItem({ kode, nama, satuan, buffer_stock: bufferStock });
+        await api.createItem({ kode, nama, satuan, buffer_stock: bufferStock, alias });
       }
       onSuccess();
     } catch (e: any) {
@@ -141,6 +142,17 @@ export function EditItemModal({
                 className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
               />
             </div>
+          </div>
+
+          <div>
+            <label className="text-xs text-[var(--text-secondary)] mb-1 block">Nama lain (opsional)</label>
+            <input
+              value={alias}
+              onChange={(e) => setAlias(e.target.value)}
+              placeholder="mis. SOK, SAMBUNGAN, KRAN AIR - pisahkan dengan koma"
+              className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
+            />
+            <p className="text-[11px] text-[var(--text-muted)] mt-1">Barang ini juga ketemu saat dicari dengan nama lain ini.</p>
           </div>
 
           {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
