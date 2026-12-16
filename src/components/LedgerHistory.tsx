@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Search, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Pencil, Trash2, Copy } from "lucide-react";
 import { api, errorText, type LedgerTx, type StockScope } from "../lib/api";
 import { ExportButtons } from "./ExportButtons";
 import { PeriodeFilter, bulanIni } from "./PeriodeFilter";
@@ -23,12 +23,13 @@ const inputNote = (r: { created_at: string; input_at?: string | null }) =>
 
 // Stock In or Stock Out tab of a gudang (KNS/WJA/Zamrud/Firus) or klinik page: every movement of
 // that location across all items. `refreshKey` changes after a new transaction so the list reloads.
-export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; type: "IN" | "OUT"; refreshKey: number }) {
+// onCopy (Salin): open the transaction form filled from a row - for the same movement done again (racun per blok).
+export function LedgerHistory({ scope, type, refreshKey, onCopy }: { scope: StockScope; type: "IN" | "OUT"; refreshKey: number; onCopy?: (r: LedgerTx) => void }) {
   const { user } = useAuth();
   // Edit / delete follow the account's permissions for this module (Pengguna).
   const canEdit = can(user, `${scope.kind}.edit`);
   const canDelete = can(user, `${scope.kind}.delete`);
-  const showActions = canEdit || canDelete;
+  const showActions = canEdit || canDelete || !!onCopy;
   const isOut = type === "OUT";
   const isKlinik = scope.kind === "klinik";
   const noun = isKlinik ? "obat" : "barang";
@@ -265,6 +266,15 @@ export function LedgerHistory({ scope, type, refreshKey }: { scope: StockScope; 
                           </Link>
                         ) : (
                           <div className="inline-flex gap-1.5">
+                            {onCopy && !r.is_correction && (
+                              <button
+                                onClick={() => onCopy(r)}
+                                title="Salin: buka form dengan isian transaksi ini"
+                                className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                              >
+                                <Copy size={14} />
+                              </button>
+                            )}
                             {canEditRow(user, isKlinik ? "KLINIK" : "GUDANG", r) && (<button
                               onClick={() => setEditing(r)}
                               title="Edit transaksi"

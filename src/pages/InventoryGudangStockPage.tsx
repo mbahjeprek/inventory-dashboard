@@ -16,7 +16,7 @@ import {
   AlertTriangle,
   XCircle,
 } from "lucide-react";
-import { api, errorText, type GudangStockItem, type GudangStockSummary, type PickerItem } from "../lib/api";
+import { api, errorText, type GudangStockItem, type GudangStockSummary, type LedgerTx, type PickerItem } from "../lib/api";
 import { PinjamanCard } from "../components/PinjamanBanner";
 import { StatCard } from "../components/StatCard";
 import { ExportButtons } from "../components/ExportButtons";
@@ -150,6 +150,18 @@ export function InventoryGudangStockPage({ gudang }: { gudang: string }) {
   const showActions = true;
   // "Transaksi" opens the Stok Masuk / Keluar / Koreksi form: shown when any of those is allowed.
   const canInput = can(user, "gudang.input");
+  // Salin (history row): the same movement again - the barang with its stock now, the form filled from the row.
+  const salin = async (r: LedgerTx) => {
+    try {
+      const res = await api.gudangPickItems({ gudang, search: r.kode, page: 1, pageSize: 10 });
+      const item = res.data.find((i) => i.kode === r.kode);
+      if (!item) return;
+      setTxPreset({ mode: r.type, qty: r.qty, note: r.note ?? "", tujuan: r.tujuan, penerima: r.penerima });
+      setSelectedItem(item);
+    } catch {
+      // the list stays as it is; the form just doesn't open
+    }
+  };
   const canTx = canInput || user?.role === "superuser";
   const [editingItem, setEditingItem] = useState<GudangStockItem | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -280,7 +292,12 @@ export function InventoryGudangStockPage({ gudang }: { gudang: string }) {
       <InventoryTabs value={tab} onChange={setTab} />
 
       {tab !== "stok" ? (
-        <LedgerHistory scope={{ kind: "gudang", name: gudang }} type={tab === "in" ? "IN" : "OUT"} refreshKey={historyKey} />
+        <LedgerHistory
+          scope={{ kind: "gudang", name: gudang }}
+          type={tab === "in" ? "IN" : "OUT"}
+          refreshKey={historyKey}
+          onCopy={canInput ? salin : undefined}
+        />
       ) : (
         <>
           {summary && (

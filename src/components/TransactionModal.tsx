@@ -19,7 +19,8 @@ type Mode = "IN" | "OUT" | "KOREKSI";
 
 // Opens the form pre-filled, e.g. the "Buang" shortcut on an expired batch in Inventory Klinik:
 // Stock Out of exactly that batch, marked as thrown away, its whole remaining qty.
-export type TransactionPreset = { mode?: Mode; batchOut?: string; buang?: boolean; qty?: number; note?: string };
+// tujuan / penerima: a copied transaction (Salin in the history) opens with them filled.
+export type TransactionPreset = { mode?: Mode; batchOut?: string; buang?: boolean; qty?: number; note?: string; tujuan?: string; penerima?: string };
 
 // Klinik batch pickers: FEFO = take the batch that expires first; NEW = count a batch not listed yet.
 const FEFO = "__fefo";
@@ -52,8 +53,8 @@ export function TransactionModal({
   const koreksiDiajukan = user?.role !== "superuser";
   const [diajukan, setDiajukan] = useState(false);
   const [item, setItem] = useState(initialItem);
-  const [tujuan, setTujuan] = useState("");
-  const [penerima, setPenerima] = useState("");
+  const [tujuan, setTujuan] = useState(preset?.tujuan ?? "");
+  const [penerima, setPenerima] = useState(preset?.penerima ?? "");
   const [mode, setMode] = useState<Mode>(() => {
     const wanted = preset?.mode;
     if (wanted === "KOREKSI") return canKoreksi ? "KOREKSI" : "IN";

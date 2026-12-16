@@ -26,8 +26,8 @@ export function ItemPickerModal({
     let stale = false;
     setLoading(true);
     const t = setTimeout(() => {
-      // In stock first (the gudang / klinik pick lists always order so).
-      const params = { search, sortBy: "ada_stok", sortDir: "asc", page, pageSize: PAGE_SIZE };
+      // Gudang: the barang this gudang moved most often (last 90 days) first, then in stock. Klinik: in stock first.
+      const params = { search, sortBy: scope?.kind === "klinik" ? "ada_stok" : "sering", sortDir: "asc", page, pageSize: PAGE_SIZE };
       const request =
         scope?.kind === "klinik"
           ? api.klinikPickItems({ ...params, klinik: scope.name })
@@ -97,7 +97,12 @@ export function ItemPickerModal({
                 >
                   <div className="min-w-0">
                     <div className={`text-sm font-medium truncate ${item.stock_tersedia > 0 ? "text-[var(--accent-green)]" : "text-[var(--accent-red)]"}`}>{item.nama}</div>
-                    <div className="text-xs text-[var(--text-muted)] font-mono">{item.kode}</div>
+                    <div className="text-xs text-[var(--text-muted)] font-mono">
+                      {item.kode}
+                      {((item as { sering?: number }).sering ?? 0) >= 3 ? (
+                        <span className="ml-2 font-sans px-1.5 py-0.5 rounded bg-[var(--accent-blue-bg)] text-[var(--accent-blue)]">sering dipakai</span>
+                      ) : null}
+                    </div>
                   </div>
                   <div className={`text-xs font-medium shrink-0 ${item.stock_tersedia > 0 ? "text-[var(--accent-green)]" : "text-[var(--accent-red)]"}`}>
                     stok {item.stock_tersedia.toLocaleString("id-ID")} {item.satuan}

@@ -921,8 +921,13 @@ app.get("/api/items", async (req, res) => {
   const offset = (Math.max(parseInt(page) || 1, 1) - 1) * limit;
 
   const items = await queryMany(
-    // sortBy ada_stok (the barang pickers): in stock first, then by kode.
-    `SELECT * FROM items ${where} ORDER BY ${sortBy === "ada_stok" ? "(stock_tersedia > 0) DESC, kode" : `${sortCol} ${dir} NULLS LAST`} LIMIT @limit OFFSET @offset`,
+    // sortBy ada_stok (the barang pickers): in stock first, then by kode. sortBy sering (the transaction form's
+    // picker): the barang moved most often in Nilam's gudang over the last 90 days first, then in stock.
+    sortBy === "sering"
+      ? `SELECT items.*, COALESCE(f.n, 0)::int sering FROM items
+           LEFT JOIN (SELECT item_id, COUNT(*) n FROM transactions WHERE COALESCE(is_correction, 0) = 0 AND created_at > now() - interval '90 days' GROUP BY item_id) f ON f.item_id = items.id
+         ${where} ORDER BY COALESCE(f.n, 0) DESC, (stock_tersedia > 0) DESC, kode LIMIT @limit OFFSET @offset`
+      : `SELECT * FROM items ${where} ORDER BY ${sortBy === "ada_stok" ? "(stock_tersedia > 0) DESC, kode" : `${sortCol} ${dir} NULLS LAST`} LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
 
@@ -1325,7 +1330,7 @@ app.delete("/api/gudang-stock/:id", requireSuperuser, async (req, res) => {
 // Picker list for the transaction form: every master barang with its stock in this gudang
 // (0 when the gudang doesn't hold it yet - a Stock In adds it).
 app.get("/api/gudang-stock/pick", async (req, res) => {
-  const { gudang = "", search = "", page = "1", pageSize = "50" } = req.query as Record<string, string>;
+  const { gudang = "", search = "", page = "1", pageSize = "50", sortBy = "" } = req.query as Record<string, string>;
   if (!GUDANG_STOCK_OPTIONS.includes(gudang)) return res.status(400).json({ error: "Gudang tidak valid" });
   if (!estateAllowed(req.user!, gudang)) return res.status(403).json({ error: "Akses ditolak" });
 
@@ -1334,6 +1339,12 @@ app.get("/api/gudang-stock/pick", async (req, res) => {
   addWordSearch(search, "i.", conditions, params, ["satuan"]);
   const where = conditions.length ? "WHERE " + conditions.join(" AND ") : "";
   const joinSql = `FROM items i LEFT JOIN gudang_stock gs ON gs.item_kode = i.kode AND gs.gudang = @gudang ${where}`;
+  // sortBy sering: the barang this gudang moved most often over the last 90 days first.
+  const sering = sortBy === "sering";
+  const freqJoin = sering
+    ? `LEFT JOIN (SELECT item_kode, COUNT(*) n FROM gudang_stock_tx WHERE gudang = @gudang AND COALESCE(is_correction, 0) = 0
+         AND created_at > now() - interval '90 days' GROUP BY item_kode) f ON f.item_kode = i.kode`
+    : "";
 
   const total = (await queryOne<any>(`SELECT COUNT(*) c ${joinSql}`, params))!.c;
   const limit = Math.min(parseInt(pageSize) || 50, 500);
@@ -1342,7 +1353,9 @@ app.get("/api/gudang-stock/pick", async (req, res) => {
     `SELECT i.id, i.kode, i.nama, i.satuan, COALESCE(gs.buffer_stock, 0) buffer_stock,
             COALESCE(gs.stock_tersedia, 0) stock_tersedia,
             CASE WHEN COALESCE(gs.stock_tersedia, 0) > 0 THEN 'AMAN' ELSE 'BUFFER STOCK' END AS keterangan
-     ${joinSql} ORDER BY (COALESCE(gs.stock_tersedia, 0) > 0) DESC, i.kode LIMIT @limit OFFSET @offset`,
+            ${sering ? ", COALESCE(f.n, 0)::int sering" : ""}
+     FROM items i LEFT JOIN gudang_stock gs ON gs.item_kode = i.kode AND gs.gudang = @gudang ${freqJoin} ${where}
+     ORDER BY ${sering ? "COALESCE(f.n, 0) DESC, " : ""}(COALESCE(gs.stock_tersedia, 0) > 0) DESC, i.kode LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
   res.json({ data, total: Number(total), page: parseInt(page), pageSize: limit });
