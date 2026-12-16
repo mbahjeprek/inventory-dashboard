@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Filter, Pencil, Plus, Trash2 } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Filter, Pencil, Plus, Trash2, QrCode } from "lucide-react";
 import { api, type Item } from "../lib/api";
 import { EditItemModal } from "../components/EditItemModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ExportButtons } from "../components/ExportButtons";
 import { fetchAllRows, type TableReport } from "../lib/printTable";
+import { cetakLabelQr } from "../lib/labelQr";
 
 type SortKey = "kode" | "nama" | "buffer_stock";
 
@@ -82,7 +83,8 @@ function FilterHeader({
 export function MasterBarangPage() {
   const [rows, setRows] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
-  const [search, setSearch] = useState("");
+  // ?q= (from a scanned label QR): opens searched on that kode.
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [satuan, setSatuan] = useState("");
   const [satuanOptions, setSatuanOptions] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<SortKey>("kode");
@@ -169,6 +171,18 @@ export function MasterBarangPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ExportButtons total={total} buildReport={buildReport} fileName="master-barang" />
+          <button
+            onClick={() => {
+              if (total > 300 && !confirm(`${total.toLocaleString("id-ID")} barang akan dicetak labelnya. Saring dulu dengan pencarian? (OK = tetap cetak 300 pertama)`)) return;
+              cetakLabelQr(async () =>
+                (await fetchAllRows((p, ps) => api.items({ search, satuan, sortBy, sortDir, page: p, pageSize: ps }))).slice(0, 300)
+              );
+            }}
+            title="Cetak label QR untuk barang yang tampil (sesuai pencarian / filter)"
+            className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium border border-[var(--border)] hover:bg-[var(--bg-hover)]"
+          >
+            <QrCode size={16} /> Label QR
+          </button>
           <button
             onClick={() => setCreating(true)}
             className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90"
