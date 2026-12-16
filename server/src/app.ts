@@ -476,7 +476,7 @@ async function stockLocations(req: express.Request): Promise<StockLocation[]> {
     OPNAME_MODULES_LIST.includes(module as OpnameModule) ? estates.flatMap(at(module as OpnameModule)) : [];
   if ((p === "/pinjaman" || p === "/pinjaman/batch") && m === "POST") return loanAt(b.module, b.dari, b.ke);
   if (p === "/pinjaman/pribadi" && m === "POST") return loanAt(b.module, b.ke);
-  if (/^\/pinjaman\/\d+\/(kembali|batal|delete)$/.test(p)) {
+  if (/^\/pinjaman\/\d+\/(kembali|batal|ganti|delete)$/.test(p)) {
     const l = await queryOne<any>("SELECT module, dari_estate, ke_estate FROM pinjaman WHERE id = @id", { id: p.split("/")[2] });
     return l ? loanAt(l.module, l.dari_estate, l.ke_estate) : [];
   }
@@ -9682,14 +9682,45 @@ app.get("/api/pinjaman/log", async (req, res) => {
 
 // The items the lender can lend: its stock of that module (only stock > 0 for gudang / klinik).
 app.get("/api/pinjaman/barang", async (req, res) => {
-  const { module = "", estate = "", search = "", all = "" } = req.query as Record<string, string>;
+  const q = req.query as Record<string, string>;
+  const { search = "", all = "" } = q;
+  let { module = "", estate = "" } = q;
+  // loan=<id>: the Ganti Barang form of that loan - the borrower's stock, for an account of either estate.
+  // master=1 (with loan): every barang in the master data, stock or not (a replacement that never was in that stock).
+  const loanId = Number(q.loan) || 0;
+  const master = loanId > 0 && q.master === "1";
+  if (loanId) {
+    const l = await queryOne<LoanRow>("SELECT * FROM pinjaman WHERE id = @id", { id: loanId });
+    if (!l || !canLoan(req.user!, l.module, "input") || !(estateAllowed(req.user!, l.dari_estate) || estateAllowed(req.user!, l.ke_estate)))
+      return res.status(403).json({ error: "Akses ditolak" });
+    module = l.module;
+    estate = l.ke_estate;
+  }
   const m = module as LoanModule;
   // all=1: every barang with stock (Input Banyak lists them all), else the first 30 that match.
   const limit = all === "1" ? 5000 : 30;
   if (!OPNAME_MODULES_LIST.includes(m)) return res.status(400).json({ error: "Modul tidak valid" });
   if (!(ESTATES as readonly string[]).includes(estate)) return res.status(400).json({ error: "Estate tidak valid" });
-  if (!canLoan(req.user!, m, "input") || !estateAllowed(req.user!, estate)) return res.status(403).json({ error: "Akses ditolak" });
+  if (!loanId && (!canLoan(req.user!, m, "input") || !estateAllowed(req.user!, estate))) return res.status(403).json({ error: "Akses ditolak" });
   const like = `%${search}%`;
+  if (master && m === "GUDANG")
+    return res.json(
+      await queryMany(
+        `SELECT i.kode, i.nama, COALESCE(i.satuan, '') satuan, ${estate === "NILAM" ? "COALESCE(i.stock_tersedia, 0)" : "COALESCE(gs.stock_tersedia, 0)"}::float8 stok
+         FROM items i LEFT JOIN gudang_stock gs ON gs.item_kode = i.kode AND gs.gudang = @estate
+         WHERE @search = '' OR i.kode ILIKE @like OR i.nama ILIKE @like ORDER BY i.nama LIMIT 30`,
+        { estate, search, like }
+      )
+    );
+  if (master && m === "KLINIK")
+    return res.json(
+      await queryMany(
+        `SELECT o.kode, o.nama, COALESCE(o.satuan, '') satuan, COALESCE(ks.stock_tersedia, 0)::float8 stok
+         FROM obat o LEFT JOIN klinik_stock ks ON ks.obat_kode = o.kode AND ks.klinik = @estate
+         WHERE @search = '' OR o.kode ILIKE @like OR o.nama ILIKE @like ORDER BY o.nama LIMIT 30`,
+        { estate, search, like }
+      )
+    );
   if (m === "GUDANG") {
     const data =
       estate === "NILAM"
@@ -9950,6 +9981,70 @@ async function loanBack(req: express.Request, res: express.Response, batal: bool
 
 app.post("/api/pinjaman/:id/kembali", (req, res) => loanBack(req, res, false));
 app.post("/api/pinjaman/:id/batal", (req, res) => loanBack(req, res, true));
+
+// Ganti barang: the borrower settles what is left of a loan with a different item (Metaprima lent, Trendi WP given
+// back). The loan's own item doesn't move back - it stays with the borrower - and the loan is closed (LUNAS) with a
+// return row for the sisa that says what replaced it. With `pindah` the replacement is booked as a Transfer from the
+// borrower to the lender; without it (the replacement never passed through the borrower's stock, e.g. it was kept
+// back at the lender out of a shipment) only the note records it.
+app.post("/api/pinjaman/:id/ganti", async (req, res) => {
+  const u = req.user!;
+  const note = String(req.body.note ?? "").trim();
+  const kode = String(req.body.kode ?? "").trim();
+  const qty = Number(req.body.qty);
+  const pindah = req.body.pindah !== false && req.body.pindah !== "false";
+  const l = await queryOne<LoanRow>("SELECT * FROM pinjaman WHERE id = @id", { id: Number(req.params.id) || 0 });
+  if (!l) return res.status(404).json({ error: "Pinjaman tidak ditemukan" });
+  if (!canLoan(u, l.module, "input") || !(estateAllowed(u, l.dari_estate) || estateAllowed(u, l.ke_estate)))
+    return res.status(403).json({ error: "Akses ditolak" });
+  if (l.jenis !== "PINJAM") return res.status(400).json({ error: "Ganti barang hanya untuk pinjaman antar estate" });
+  if (l.status !== "DIPINJAM") return res.status(400).json({ error: `Pinjaman ini sudah ${l.status === "LUNAS" ? "lunas" : "dibatalkan"}` });
+  if (!note) return res.status(400).json({ error: "Keterangan wajib diisi (mis. nomor surat / persetujuan)" });
+  if (!Number.isFinite(qty) || qty <= 0) return res.status(400).json({ error: "Jumlah barang pengganti harus lebih dari 0" });
+  const item = await loanItem(l.module, l.ke_estate, kode);
+  if (!item) return res.status(404).json({ error: "Barang pengganti tidak ditemukan di master data" });
+  if (item.kode === l.kode) return res.status(400).json({ error: "Barang pengganti sama dengan barang yang dipinjam. Pakai Kembalikan." });
+  if (pindah && loanWhole(l.module, l.ke_estate, l.dari_estate) && !Number.isInteger(qty)) return res.status(400).json({ error: "Jumlah harus bilangan bulat" });
+  const sisa = round3(l.qty - l.qty_kembali);
+  const evidenceId = await claimEvidence(req, res);
+  if (evidenceId === undefined) return;
+  const ganti = `${fmtLoanQty(round3(qty), item.satuan)} ${item.nama} (${item.kode})`;
+  let transfer: LoanRow | null = null;
+  try {
+    await withTransaction(async (client) => {
+      const cur = await queryOne<{ status: string; qty_kembali: number }>("SELECT status, qty_kembali FROM pinjaman WHERE id = @id FOR UPDATE", { id: l.id }, client);
+      if (cur!.status !== "DIPINJAM" || cur!.qty_kembali !== l.qty_kembali) throw new StockError("Pinjaman ini baru saja berubah, muat ulang halaman");
+      if (pindah)
+        transfer = await bookLoan(client, req, {
+          module: l.module,
+          dari: l.ke_estate,
+          ke: l.dari_estate,
+          item,
+          qty: round3(qty),
+          alasan: `Pengganti ${fmtLoanQty(sisa, l.satuan)} ${l.nama} (Pinjaman #${l.id}): ${note}`,
+          tanggal: jakartaToday(),
+          evidenceId,
+          transfer: true,
+        });
+      const tNote = `Diganti ${ganti}${transfer ? ` lewat Transfer #${(transfer as LoanRow).id}` : " (tanpa perpindahan stok)"}: ${note}`;
+      await execute(
+        `INSERT INTO pinjaman_kembali (pinjaman_id, qty, tanggal_iso, note, batal, user_id, evidence_id)
+         VALUES (@id, @qty, @today, @note, false, @uid, @ev::uuid)`,
+        { id: l.id, qty: sisa, today: jakartaToday(), note: tNote, uid: u.id, ev: evidenceId },
+        client
+      );
+      await execute("UPDATE pinjaman SET qty_kembali = qty, status = 'LUNAS', alasan = alasan || @tambah WHERE id = @id", { id: l.id, tambah: ` | Diganti ${ganti}` }, client);
+    });
+  } catch (e) {
+    await releaseEvidence(evidenceId);
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  const t = transfer as LoanRow | null;
+  await logLoan(req, l, "Ganti Barang Pinjaman", `${l.ke_estate} mengganti sisa ${fmtLoanQty(sisa, l.satuan)} ${l.nama} dengan ${ganti}${t ? `, dikirim ke ${l.dari_estate} (Transfer #${t.id})` : ", tanpa perpindahan stok"}; Lunas; Catatan: ${note}`);
+  if (t) await logLoan(req, t, "Transfer Baru", `${t.dari_estate} mengirim ${fmtLoanQty(t.qty, t.satuan)} ke ${t.ke_estate} (${t.tanggal_iso}); Keterangan: ${t.alasan}`);
+  res.json({ success: true, transfer_id: t?.id ?? null });
+});
 
 // Superuser only: removes a finished loan (Dibatalkan / Lunas) with every movement row it booked in
 // both estates. Everything lent has come back by then, so the stock ends where it is: Nilam's items

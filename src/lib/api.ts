@@ -2234,6 +2234,12 @@ export const api = {
   // Pinjaman Pribadi: the estate (ke) borrows BBM from a karyawan, given back in liters later.
   createPinjamanPribadi: (payload: { module: "BBM"; ke: string; kode: string; qty: number; nama: string; nik: string; alasan: string; tanggal_iso: string; evidence_id: string }) =>
     req<{ success: boolean; id: number }>("/api/pinjaman/pribadi", { method: "POST", body: JSON.stringify(payload) }),
+  // Ganti barang: the sisa settled with another item; pindah = book it as a Transfer borrower -> lender.
+  gantiPinjaman: (id: number, payload: { kode: string; qty: number; note: string; pindah: boolean; evidence_id: string }) =>
+    req<{ success: boolean; transfer_id: number | null }>(`/api/pinjaman/${id}/ganti`, { method: "POST", body: JSON.stringify(payload) }),
+  // Ganti Barang picker: the loan's borrower stock (master = every barang in the master data).
+  pinjamanBarangGanti: (loanId: number, search: string, master: boolean) =>
+    req<PinjamanBarang[]>(`/api/pinjaman/barang?${new URLSearchParams({ loan: String(loanId), search, ...(master ? { master: "1" } : {}) })}`),
   kembalikanPinjaman: (id: number, qty: number, note: string, evidence_id: string) =>
     req<{ success: boolean }>(`/api/pinjaman/${id}/kembali`, { method: "POST", body: JSON.stringify({ qty, note, evidence_id }) }),
 

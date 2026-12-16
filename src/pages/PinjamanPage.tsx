@@ -72,6 +72,7 @@ export function PinjamanPage() {
   const [reload, setReload] = useState(0);
   const [creating, setCreating] = useState<"" | "PINJAM" | "TRANSFER" | "BATCH" | "PRIBADI">("");
   const [returning, setReturning] = useState<{ loan: Pinjaman; batal: boolean } | null>(null);
+  const [swapping, setSwapping] = useState<Pinjaman | null>(null);
   const [deleting, setDeleting] = useState<Pinjaman | null>(null);
   const [editingTf, setEditingTf] = useState<Pinjaman | null>(null);
   const refreshOpen = useOpenPinjaman((s) => s.refresh);
@@ -331,6 +332,15 @@ export function PinjamanPage() {
                           >
                             Kembalikan
                           </button>
+                          {l.jenis === "PINJAM" && (
+                            <button
+                              onClick={() => setSwapping(l)}
+                              title="Dikembalikan dengan barang lain"
+                              className="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
+                            >
+                              Ganti Barang
+                            </button>
+                          )}
                           {l.qty_kembali === 0 && (
                             <button
                               onClick={() => setReturning({ loan: l, batal: true })}
@@ -371,6 +381,7 @@ export function PinjamanPage() {
       {creating === "PRIBADI" && <PinjamPribadiModal estates={myEstates} onClose={() => setCreating("")} onSuccess={done} />}
       {creating && creating !== "BATCH" && creating !== "PRIBADI" && <CreatePinjamanModal jenis={creating} modules={inputModules} myEstates={myEstates} onClose={() => setCreating("")} onSuccess={done} />}
       {returning && <KembaliModal loan={returning.loan} batal={returning.batal} onClose={() => setReturning(null)} onSuccess={done} />}
+      {swapping && <GantiBarangModal loan={swapping} onClose={() => setSwapping(null)} onSuccess={() => (setSwapping(null), done())} />}
       {deleting && <HapusModal loan={deleting} onClose={() => setDeleting(null)} onSuccess={done} />}
       {editingTf && <EditTransferModal loan={editingTf} onClose={() => setEditingTf(null)} onSuccess={done} />}
     </div>
@@ -846,6 +857,140 @@ function KembaliModal({ loan, batal, onClose, onSuccess }: { loan: Pinjaman; bat
         className={`w-full py-2.5 rounded-md text-sm font-medium text-white hover:opacity-90 disabled:opacity-50 ${batal ? "bg-[var(--accent-red)]" : "bg-[var(--primary)]"}`}
       >
         {submitting ? "Menyimpan..." : batal ? "Batalkan Pinjaman" : "Simpan Pengembalian"}
+      </button>
+    </Modal>
+  );
+}
+
+// Ganti Barang: the borrower settles the sisa with another item (Metaprima lent, Trendi WP given back). The lent item
+// stays with the borrower and the loan becomes Lunas; with "pindah" ticked the replacement goes from the borrower's
+// stock to the lender as a Transfer, unticked (it never was in the borrower's stock) only the note records it.
+function GantiBarangModal({ loan, onClose, onSuccess }: { loan: Pinjaman; onClose: () => void; onSuccess: () => void }) {
+  const sisa = round3(loan.qty - loan.qty_kembali);
+  const [pindah, setPindah] = useState(true);
+  const [search, setSearch] = useState("");
+  const [options, setOptions] = useState<PinjamanBarang[]>([]);
+  const [barang, setBarang] = useState<PinjamanBarang | null>(null);
+  const [qty, setQty] = useState("");
+  const [note, setNote] = useState("");
+  const [evidenceId, setEvidenceId] = useState<string | null>(null);
+  const evidenceOn = useEvidenceEnabled();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const n = parseNum(qty);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      api
+        .pinjamanBarangGanti(loan.id, search, !pindah)
+        .then((rows) => setOptions(rows.filter((r) => r.kode !== loan.kode)))
+        .catch(() => setOptions([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [loan.id, loan.kode, search, pindah]);
+  useEffect(() => setBarang(null), [pindah]);
+
+  const submit = async () => {
+    setError("");
+    if (!barang) return setError("Pilih barang pengganti");
+    if (!(n > 0)) return setError("Jumlah harus lebih dari 0");
+    if (pindah && whole(loan.module, loan.ke_estate, loan.dari_estate) && !Number.isInteger(n)) return setError("Jumlah harus bilangan bulat");
+    if (pindah && n > barang.stok) return setError(`Stok ${loan.ke_estate} hanya ${fmtQty(barang.stok)} ${barang.satuan}`);
+    if (!note.trim()) return setError("Keterangan wajib diisi (mis. nomor surat / persetujuan)");
+    if (evidenceOn && !evidenceId) return setError("Foto bukti wajib diupload");
+    setSubmitting(true);
+    try {
+      await api.gantiPinjaman(loan.id, { kode: barang.kode, qty: n, note: note.trim(), pindah, evidence_id: evidenceId ?? "" });
+      onSuccess();
+    } catch (e) {
+      setError(errorText(e, "Gagal menyimpan"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal title="Ganti Barang" subtitle={`#${loan.id} · ${loan.nama} · ${loan.dari_estate} → ${loan.ke_estate}`} onClose={onClose}>
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-[var(--text-secondary)]">Sisa pinjaman</span>
+        <span className="font-semibold">
+          {fmtQty(sisa)} {loan.satuan} {loan.nama}
+        </span>
+      </div>
+      <p className="text-xs rounded-md px-3 py-2 bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">
+        Sisa pinjaman diganti dengan barang lain: {loan.nama} tetap di {loan.ke_estate} dan pinjaman ditandai Lunas.
+      </p>
+
+      <label className="flex items-start gap-2 text-sm cursor-pointer">
+        <input type="checkbox" checked={pindah} onChange={(e) => setPindah(e.target.checked)} className="mt-0.5" />
+        <span>
+          Kirim barang pengganti dari stok {loan.ke_estate} ke {loan.dari_estate}
+          <span className="block text-[11px] text-[var(--text-muted)]">
+            {pindah
+              ? `Dicatat sebagai Transfer ${loan.ke_estate} → ${loan.dari_estate}: stok ${loan.ke_estate} berkurang, stok ${loan.dari_estate} bertambah.`
+              : `Tidak ada stok yang berpindah (mis. barang pengganti ditahan langsung di ${loan.dari_estate}); hanya dicatat di keterangan.`}
+          </span>
+        </span>
+      </label>
+
+      <div>
+        <label className={labelCls}>Barang pengganti{pindah ? ` (stok ${loan.ke_estate})` : ""}</label>
+        {barang ? (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] px-3 py-2">
+            <div className="min-w-0">
+              <div className="text-sm font-medium text-[var(--text-primary)] truncate">{barang.nama}</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {barang.kode !== barang.nama && `${barang.kode} · `}stok {loan.ke_estate} {fmtQty(barang.stok)} {barang.satuan}
+              </div>
+            </div>
+            <button onClick={() => (setBarang(null), setSearch(""))} className="text-xs text-[var(--accent-blue)] hover:underline shrink-0">
+              Ganti
+            </button>
+          </div>
+        ) : (
+          <>
+            {(loan.module === "GUDANG" || loan.module === "KLINIK") && (
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari kode atau nama..." className={inputCls} />
+            )}
+            <div className="mt-1 max-h-48 overflow-y-auto rounded-md border border-[var(--border)] divide-y divide-[var(--border)]">
+              {options.length === 0 ? (
+                <div className="px-3 py-2 text-xs text-[var(--text-muted)]">{pindah ? `Tidak ada stok di ${loan.ke_estate} yang cocok.` : "Tidak ada barang yang cocok."}</div>
+              ) : (
+                options.map((o) => (
+                  <button key={o.kode} onClick={() => setBarang(o)} className="w-full text-left px-3 py-2 text-sm hover:bg-[#f4f6f9]">
+                    <span className="font-medium">{o.nama}</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {" "}
+                      · {o.kode !== o.nama && `${o.kode} · `}stok {fmtQty(o.stok)} {o.satuan}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <div>
+        <label className={labelCls}>Jumlah barang pengganti{barang ? ` (${barang.satuan})` : ""}</label>
+        <input value={qty} onChange={(e) => setQty(e.target.value)} inputMode="decimal" className={inputCls} />
+      </div>
+
+      <div>
+        <label className={labelCls}>Keterangan</label>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="mis. surat 603/S.Kel/... disetujui GM" className={inputCls} />
+      </div>
+
+      <EvidenceInput value={evidenceId} onChange={setEvidenceId} />
+
+      {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
+
+      <button
+        onClick={submit}
+        disabled={submitting}
+        className="w-full py-2.5 rounded-md text-sm font-medium text-white bg-[var(--primary)] hover:opacity-90 disabled:opacity-50"
+      >
+        {submitting ? "Menyimpan..." : "Simpan Ganti Barang"}
       </button>
     </Modal>
   );
