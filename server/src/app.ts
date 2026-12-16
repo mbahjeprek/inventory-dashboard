@@ -848,6 +848,10 @@ app.get("/api/satuan-options", async (_req, res) => {
 // Every word must appear somewhere in kode or nama, in any order, so "filter oli klx" finds
 // "FILTER OLI MOTOR KLX". `alias` is the items table alias in the query ("" or "i.").
 // Every search word must appear in at least one of `cols` (so "pipa 4" finds "PIPA PVC 4 IN").
+// A word also matches ignoring spaces, punctuation and doubled letters, the way names get typed in
+// the field (kode / nama only): "winfiting" finds "WIN FITTING 2 1/2"", "flowmeter" finds "FLOW METER".
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "").replace(/(.)\1+/g, "$1");
+const squashSql = (c: string) => `regexp_replace(regexp_replace(lower(COALESCE(${c}, '')), '[^a-z0-9]', '', 'g'), '(.)\\1+', '\\1', 'g')`;
 function wordSearch(search: string, cols: string[], conditions: string[], params: Record<string, any>) {
   search
     .trim()
@@ -855,8 +859,13 @@ function wordSearch(search: string, cols: string[], conditions: string[], params
     .filter(Boolean)
     .slice(0, 10)
     .forEach((word, i) => {
-      conditions.push(`(${cols.map((c) => `${c} ILIKE @search${i}`).join(" OR ")})`);
+      const sq = squash(word);
+      // Only kode / nama columns: squashing long free text (keterangan, note) is slow and matches too loosely.
+      const nameCols = cols.filter((c) => /(^|\.)(kode|nama)$/.test(c));
+      const loose = sq.length >= 3 ? nameCols.map((c) => `${squashSql(c)} LIKE @searchsq${i}`) : [];
+      conditions.push(`(${[...cols.map((c) => `${c} ILIKE @search${i}`), ...loose].join(" OR ")})`);
       params[`search${i}`] = `%${word}%`;
+      if (loose.length) params[`searchsq${i}`] = `%${sq}%`;
     });
 }
 
