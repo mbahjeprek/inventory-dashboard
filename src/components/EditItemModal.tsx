@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { api, type Item } from "../lib/api";
 
@@ -18,6 +18,19 @@ export function EditItemModal({
   const [bufferStock, setBufferStock] = useState(item?.buffer_stock ?? 0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Barang yang namanya mirip (two first words of the name), so a new kode isn't made for something already there.
+  const [mirip, setMirip] = useState<Item[]>([]);
+  useEffect(() => {
+    const words = nama.trim().split(/\s+/).filter((w) => w.replace(/[^a-z0-9]/gi, "").length >= 3).slice(0, 2);
+    if (!words.length) return setMirip([]);
+    const t = setTimeout(() => {
+      api
+        .items({ search: words.join(" "), page: 1, pageSize: 6 })
+        .then((r) => setMirip(r.data.filter((x) => x.id !== item?.id)))
+        .catch(() => setMirip([]));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [nama, item?.id]);
 
   const submit = async () => {
     if (!kode.trim()) {
@@ -80,6 +93,20 @@ export function EditItemModal({
               className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
             />
           </div>
+
+          {mirip.length > 0 && (
+            <div className="rounded-md border border-[var(--accent-amber-border,#fcd34d)] bg-[var(--accent-amber-bg)] px-3 py-2">
+              <p className="text-xs font-medium text-[var(--accent-amber)]">Sudah ada barang dengan nama mirip - pastikan bukan barang yang sama:</p>
+              <ul className="mt-1 space-y-0.5">
+                {mirip.map((m) => (
+                  <li key={m.id} className="text-xs text-[var(--text-primary)]">
+                    <span className="font-mono text-[var(--text-secondary)]">{m.kode}</span> {m.nama}
+                    {m.satuan ? <span className="text-[var(--text-muted)]"> · {m.satuan}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { KoreksiDiajukan } from "./KoreksiPengajuan";
 import { X, ClipboardCheck } from "lucide-react";
-import { api, errorText, GUDANG_TUJUAN, type KlinikBatch, type PickerItem, type StockScope } from "../lib/api";
+import { api, errorText, ESTATES, GUDANG_TUJUAN, type KlinikBatch, type PickerItem, type StockScope } from "../lib/api";
 import { KaryawanAutocomplete } from "./KaryawanAutocomplete";
 import { EvidenceInput, useEvidenceEnabled } from "./EvidenceInput";
 import { useAuth } from "../context/AuthContext";
@@ -98,6 +98,13 @@ export function TransactionModal({
     setPerPak(!!isi && mode === "IN");
   }, [mode, isi]);
   const [note, setNote] = useState(preset?.note ?? "");
+  // Stock In whose catatan says it came from another estate ("masuk dari nilam"): that is a one-sided transfer - the
+  // sending estate's stock never goes down. Only a hint; the save is not blocked (it may be the estate's own supplier run).
+  const sendiri = scope?.kind === "gudang" ? scope.name : "NILAM";
+  const asalEstate =
+    mode === "IN" && !isKlinik
+      ? ESTATES.find((e) => e !== sendiri && new RegExp(`\\b(dari|dr|ex|eks)\\.?\\s+(gudang\\s+|estate\\s+)?${e}\\b`, "i").test(note))
+      : undefined;
   // The day it happened, for a movement entered later (the server keeps when it was typed).
   const [tanggal, setTanggal] = useState(localToday());
   // Klinik Nilam's Stock Out into another clinic's stock: booked as a Transfer (batches taken FEFO).
@@ -558,6 +565,13 @@ export function TransactionModal({
               className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
             />
           </div>
+
+          {asalEstate && (
+            <p className="text-[11px] rounded-md px-3 py-2 bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">
+              Barang ini dari {asalEstate}? Sebaiknya {asalEstate} yang mencatatnya sebagai <b>Transfer</b> (halaman Pinjaman → Kirim ke Estate Lain): stok {asalEstate} ikut
+              berkurang dan stok di sini langsung bertambah, tanpa Stock In lagi. Kalau dicatat Stock In di sini, stok {asalEstate} tidak berkurang.
+            </p>
+          )}
 
           {mode !== "KOREKSI" && <EvidenceInput value={evidenceId} onChange={setEvidenceId} />}
           {mode === "KOREKSI" && koreksiDiajukan && (
