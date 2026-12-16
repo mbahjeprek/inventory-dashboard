@@ -18,7 +18,7 @@ import {
   CalendarClock,
   ArrowLeftRight,
 } from "lucide-react";
-import { api, errorText, type KlinikStockItem, type KlinikSummary, type PickerItem } from "../lib/api";
+import { api, errorText, type KlinikStockItem, type KlinikSummary, type PickerItem, type LedgerTx } from "../lib/api";
 import { PinjamanCard } from "../components/PinjamanBanner";
 import { StatCard } from "../components/StatCard";
 import { ExportButtons } from "../components/ExportButtons";
@@ -283,6 +283,19 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
     setSelectedItem(item);
   };
 
+  // Salin (history row): the same movement again - the obat with its stock now, the form filled from the row.
+  const salin = async (r: LedgerTx) => {
+    try {
+      const res = await api.klinikPickItems({ klinik, search: r.kode, page: 1, pageSize: 10 });
+      const item = res.data.find((i) => i.kode === r.kode);
+      if (!item) return;
+      setTxPreset({ mode: r.type, qty: r.qty, note: r.note ?? "", tujuan: r.tujuan, penerima: r.penerima });
+      setSelectedItem(item);
+    } catch {
+      // the form just doesn't open
+    }
+  };
+
   const remove = async (item: KlinikStockItem) => {
     setDeleteError("");
     try {
@@ -342,7 +355,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
       ) : tab === "rusak" ? (
         <KlinikRusakTab key={klinik} klinik={klinik} refreshKey={historyKey} onChanged={() => (load(), loadSummary())} />
       ) : tab !== "stok" ? (
-        <LedgerHistory scope={{ kind: "klinik", name: klinik }} type={tab === "in" ? "IN" : "OUT"} refreshKey={historyKey} />
+        <LedgerHistory scope={{ kind: "klinik", name: klinik }} type={tab === "in" ? "IN" : "OUT"} refreshKey={historyKey} onCopy={canInput ? salin : undefined} />
       ) : (
         <>
           {summary && (
