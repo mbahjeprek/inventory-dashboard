@@ -2206,6 +2206,8 @@ export const api = {
     req<{ success: boolean; sisa: number }>("/api/koperasi/bayar", { method: "POST", body: JSON.stringify(body) }),
   kopBayarLunas: (periode: string, kode: string[], sisa?: Record<string, number>) =>
     req<{ count: number; total: number }>("/api/koperasi/bayar/lunas", { method: "POST", body: JSON.stringify({ periode, kode, sisa }) }),
+  kopBatalLunas: (periode: string, kode: string[]) =>
+    req<{ count: number; total: number }>("/api/koperasi/bayar/batal-lunas", { method: "POST", body: JSON.stringify({ periode, kode }) }),
   kopBayarHapus: (id: number) => req<{ success: boolean }>(`/api/koperasi/bayar/${id}`, { method: "DELETE" }),
   kopLimit: (kode: string, periode: string) =>
     req<{ periode: string; limit: number; terpakai: number; sisa: number; tunggakan: { sisa: number; periode: string[]; pesan: string } | null }>(`/api/koperasi/limit/${encodeURIComponent(kode)}?periode=${periode}`),

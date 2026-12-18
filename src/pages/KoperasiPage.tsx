@@ -880,6 +880,7 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
   const words = cari.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirmLunas, setConfirmLunas] = useState(false);
+  const [confirmBatal, setConfirmBatal] = useState(false);
   const [msg, setMsg] = useState("");
   const cekDiamRekap = useTickDiam(useRefreshTick());
   useEffect(() => {
@@ -942,8 +943,29 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
   const openRows = shown.filter((r) => sisaOf(r) > 0.5);
   const nBelum = (rows ?? []).filter((r) => st(r) === "BELUM" || st(r) === "SEBAGIAN").length;
   const pickedRows = openRows.filter((r) => picked.has(r.kode));
+  // Rows already (part) paid can be picked too, for Batalkan lunas (a Tandai lunas of the wrong periode / people).
+  // Only for this month and last month; older periodes are taken back one by one (Pembayaran > Hapus).
+  const bulanLalu = (() => {
+    const [y, m] = localToday().slice(0, 7).split("-").map(Number);
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  })();
+  const bolehBatal = periode >= bulanLalu;
+  const paidRows = shown.filter((r) => r.dibayar > 0.5);
+  const pickable = shown.filter((r) => sisaOf(r) > 0.5 || (bolehBatal && r.dibayar > 0.5));
+  const pickedPaid = bolehBatal ? paidRows.filter((r) => picked.has(r.kode)) : [];
   const toggle = (kode: string) => setPicked((p) => (p.has(kode) ? new Set([...p].filter((x) => x !== kode)) : new Set([...p, kode])));
-  const allPicked = openRows.length > 0 && openRows.every((r) => picked.has(r.kode));
+  const allPicked = pickable.length > 0 && pickable.every((r) => picked.has(r.kode));
+  const batalLunas = async () => {
+    setConfirmBatal(false);
+    try {
+      const r = await api.kopBatalLunas(periode, pickedPaid.map((x) => x.kode));
+      setMsg(r.count ? `Lunas dibatalkan: ${r.count} orang (${rp(r.total)})` : "Tidak ada Tandai lunas yang bisa dibatalkan (pembayaran lewat Bayar dihapus dari tombol Pembayaran)");
+      setPicked(new Set());
+      onChanged();
+    } catch (e) {
+      setMsg(errorText(e, "Gagal membatalkan lunas"));
+    }
+  };
   const tandaiLunas = async () => {
     setConfirmLunas(false);
     try {
@@ -1030,6 +1052,14 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
               Tandai lunas ({pickedRows.length})
             </button>
           )}
+          {canInput && pickedPaid.length > 0 && (
+            <button
+              onClick={() => setConfirmBatal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[var(--accent-red)] text-sm text-[var(--accent-red)] hover:bg-red-50"
+            >
+              Batalkan lunas ({pickedPaid.length})
+            </button>
+          )}
           <button
             onClick={() => cetakSlip(pickedRows.length ? pickedRows : shown)}
             disabled={slipBusy}
@@ -1109,8 +1139,8 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
                   <input
                     type="checkbox"
                     checked={allPicked}
-                    disabled={!openRows.length}
-                    onChange={() => setPicked(allPicked ? new Set() : new Set(openRows.map((r) => r.kode)))}
+                    disabled={!pickable.length}
+                    onChange={() => setPicked(allPicked ? new Set() : new Set(pickable.map((r) => r.kode)))}
                     title="Pilih semua yang belum lunas"
                   />
                 </th>
@@ -1150,7 +1180,7 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
                   return (
                     <tr key={r.kode} className={s === "BELUM" || s === "SEBAGIAN" ? "bg-[#fff7f7]" : ""}>
                       {canInput && (
-                        <td className="px-2 py-2">{sisa > 0.5 && <input type="checkbox" checked={picked.has(r.kode)} onChange={() => toggle(r.kode)} aria-label={`Pilih ${r.nama}`} />}</td>
+                        <td className="px-2 py-2">{(sisa > 0.5 || (bolehBatal && r.dibayar > 0.5)) && <input type="checkbox" checked={picked.has(r.kode)} onChange={() => toggle(r.kode)} aria-label={`Pilih ${r.nama}`} />}</td>
                       )}
                       <td className="px-3 py-2 text-[var(--text-muted)]">{i + 1}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{r.kode}</td>
@@ -1222,6 +1252,15 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
           confirmLabel="Ya, Tandai Lunas"
           onConfirm={tandaiLunas}
           onCancel={() => setConfirmLunas(false)}
+        />
+      )}
+      {confirmBatal && (
+        <ConfirmDialog
+          title="Batalkan lunas?"
+          message={`Tandai lunas ${periodeLabel(periode)} dibatalkan untuk ${pickedPaid.length} orang yang dicentang: statusnya kembali belum lunas. Pembayaran yang diisi lewat tombol Bayar tidak ikut terhapus.`}
+          confirmLabel="Ya, Batalkan Lunas"
+          onConfirm={batalLunas}
+          onCancel={() => setConfirmBatal(false)}
         />
       )}
       {bayar && <BayarModal kode={bayar.kode} nama={bayar.nama} periode={periode} canBayar={canBayar} onClose={() => setBayar(null)} onChanged={onChanged} />}

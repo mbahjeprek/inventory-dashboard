@@ -13632,6 +13632,36 @@ app.post("/api/koperasi/bayar/lunas", async (req, res) => {
   res.json({ count: r.rowCount, total });
 });
 
+const kopBulanLalu = () => {
+  const [y, m] = kopMonth(jakartaToday()).split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+};
+
+// Batalkan lunas: takes back the Tandai lunas of these anggota in a periode at once (e.g. the wrong periode
+// was marked). Only the rows Tandai lunas booked ('Lunas potong gaji'); a payment entered with Bayar stays.
+app.post("/api/koperasi/bayar/batal-lunas", async (req, res) => {
+  const b = req.body ?? {};
+  const kodes: string[] = (Array.isArray(b.kode) ? b.kode : []).map((x: unknown) => String(x).toUpperCase());
+  if (!isPeriode(b.periode) || !kodes.length) return res.status(400).json({ error: "Pilih anggota dan periode" });
+  // Only this month and last month (the rekap being settled now); older periodes one by one (Pembayaran > Hapus).
+  if (b.periode < kopBulanLalu()) return res.status(400).json({ error: "Batalkan lunas sekaligus hanya untuk periode bulan ini dan bulan lalu. Periode sebelumnya dihapus satu per satu lewat Pembayaran." });
+  const r = await execute(
+    `DELETE FROM koperasi_bayar WHERE koperasi = @k AND periode = @periode AND anggota_kode = ANY(@kodes::text[])
+       AND cara = 'POTONG_GAJI' AND keterangan = 'Lunas potong gaji' RETURNING jumlah`,
+    { k: KOPERASI, periode: b.periode, kodes }
+  );
+  const total = r.rows.reduce((s: number, x: { jumlah: number }) => s + Number(x.jumlah), 0);
+  if (r.rowCount)
+    await logActivity(req, {
+      module: "KOPERASI",
+      estate: KOPERASI,
+      aksi: "Batalkan Lunas",
+      objek: `Periode ${b.periode}`,
+      detail: `${r.rowCount} orang · Rp ${Math.round(total).toLocaleString("id-ID")} (potong gaji)`,
+    });
+  res.json({ count: r.rowCount, total });
+});
+
 app.delete("/api/koperasi/bayar/:id", async (req, res) => {
   const p = await queryOne<{ anggota_kode: string; periode: string; jumlah: number; cara: string }>(
     "DELETE FROM koperasi_bayar WHERE id = @id AND koperasi = @k RETURNING anggota_kode, periode, jumlah, cara",
