@@ -8,15 +8,28 @@ import { parseNum } from "./BatchGrid";
 // Pinjaman Pihak Luar: the estate lends stock to someone outside the company (a koperasi, a contractor) who gives the
 // same item back later. Only the estate's stock moves (out now, in at the return), not counted as pemakaian; it stays
 // under Pinjaman & Transfer until lunas.
-export function PinjamLuarModal({ modules, estates, onClose, onSuccess }: { modules: OpnameModule[]; estates: string[]; onClose: () => void; onSuccess: () => void }) {
+export function PinjamLuarModal({
+  modules,
+  estates,
+  initial,
+  onClose,
+  onSuccess,
+}: {
+  modules: OpnameModule[];
+  estates: string[];
+  // From the Stock Out form (TransferShortcut): its barang, jumlah and keterangan.
+  initial?: { kode?: string; qty?: number; alasan?: string };
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
   const [module, setModule] = useState<OpnameModule>(modules.includes("BBM") ? "BBM" : modules[0]);
   const [estate, setEstate] = useState(estates[0] ?? "");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initial?.kode && modules[0] !== "BBM" ? initial.kode : "");
   const [options, setOptions] = useState<PinjamanBarang[]>([]);
-  const [kode, setKode] = useState("");
+  const [kode, setKode] = useState(initial?.kode ?? "");
   const [pihak, setPihak] = useState("");
-  const [qty, setQty] = useState("");
-  const [alasan, setAlasan] = useState("");
+  const [qty, setQty] = useState(initial?.qty ? String(initial.qty) : "");
+  const [alasan, setAlasan] = useState(initial?.alasan ?? "");
   const [tanggal, setTanggal] = useState(localToday());
   const [evidenceId, setEvidenceId] = useState<string | null>(null);
   const evidenceOn = useEvidenceEnabled();
