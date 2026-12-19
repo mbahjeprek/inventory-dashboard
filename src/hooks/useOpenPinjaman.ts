@@ -25,3 +25,5 @@ export const loanDays = (iso: string) => {
 export const LOAN_LATE_DAYS = 14;
 // Who lent: the estate, or for a Pinjaman Pribadi the karyawan.
 export const asalPinjaman = (l: { jenis?: string; dari_estate: string; pemberi?: string }) => (l.jenis === "PRIBADI" ? `${l.pemberi || "karyawan"} (pribadi)` : l.dari_estate);
+// Who borrowed: the estate, or for a Pinjaman Pihak Luar the outside party.
+export const tujuanPinjaman = (l: { jenis?: string; ke_estate: string; pemberi?: string }) => (l.jenis === "LUAR" ? `${l.pemberi || "pihak luar"} (luar)` : l.ke_estate);

@@ -13,7 +13,7 @@ import { StatusUpdatePanel } from "../components/StatusUpdate";
 import { TkMasterGrafik } from "../components/TkMasterGrafik";
 import type { ReportPart, ReportSection, SectionReport } from "../lib/printTable";
 import { useRefreshTick } from "../hooks/useAutoRefresh";
-import { LOAN_LATE_DAYS, asalPinjaman, loanDays } from "../hooks/useOpenPinjaman";
+import { LOAN_LATE_DAYS, asalPinjaman, loanDays, tujuanPinjaman } from "../hooks/useOpenPinjaman";
 import { round3 } from "../lib/opname";
 
 type ExportBuild = (() => ReportPart) | null;
@@ -456,7 +456,7 @@ function AttentionPanel({ e, d, onExport }: { e: EstateInfo; d: EstateData; onEx
       .then((res) => ({
         total: res.total,
         data: res.data.map((l) => ({
-          nama: `${l.nama} ${(l.qty - l.qty_kembali).toLocaleString("id-ID", { maximumFractionDigits: 3 })} ${l.satuan} (${l.dari_estate} → ${l.ke_estate})`,
+          nama: `${l.nama} ${(l.qty - l.qty_kembali).toLocaleString("id-ID", { maximumFractionDigits: 3 })} ${l.satuan} (${l.dari_estate} → ${tujuanPinjaman(l)})`,
         })),
       }))
       .catch(() => ({ data: [] as { nama: string }[], total: 0 }));
@@ -860,7 +860,7 @@ function PinjamanTelatPanel({ estates }: { estates: string[] }) {
               <span className="font-medium text-[var(--text-primary)]">{l.nama}</span>
               <span className="text-[var(--text-muted)]">
                 {" "}
-                · {fmt(round3(l.qty - l.qty_kembali))} {l.satuan} · {asalPinjaman(l)} → {l.ke_estate}
+                · {fmt(round3(l.qty - l.qty_kembali))} {l.satuan} · {asalPinjaman(l)} → {tujuanPinjaman(l)}
               </span>
             </span>
             <span className="text-xs font-medium text-[var(--accent-red)] whitespace-nowrap">sudah {loanDays(l.tanggal_iso)} hari</span>

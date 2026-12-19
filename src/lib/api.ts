@@ -794,7 +794,8 @@ export type Pinjaman = {
   qty_kembali: number;
   status: PinjamanStatus;
   // PRIBADI = borrowed from a karyawan (their own BBM): dari_estate is "PRIBADI", pemberi says who
-  jenis: "PINJAM" | "TRANSFER" | "PRIBADI";
+  // LUAR = lent to someone outside the company (a koperasi): ke_estate is "LUAR", pemberi = the borrower
+  jenis: "PINJAM" | "TRANSFER" | "PRIBADI" | "LUAR";
   pemberi?: string;
   alasan: string;
   tanggal_iso: string;
@@ -1145,7 +1146,7 @@ export type KopLineInput = { barang_kode: string; qty: number; harga: number; ex
 export type PinjamanLogAksi = "PINJAM" | "TRANSFER" | "KEMBALI" | "LUNAS" | "BATAL";
 export type PinjamanLog = {
   pinjaman_id: number;
-  jenis?: "PINJAM" | "TRANSFER" | "PRIBADI";
+  jenis?: "PINJAM" | "TRANSFER" | "PRIBADI" | "LUAR";
   pemberi?: string;
   aksi: PinjamanLogAksi;
   qty: number;
@@ -2237,6 +2238,9 @@ export const api = {
   // Pinjaman Pribadi: the estate (ke) borrows BBM from a karyawan, given back in liters later.
   createPinjamanPribadi: (payload: { module: "BBM"; ke: string; kode: string; qty: number; nama: string; nik: string; alasan: string; tanggal_iso: string; evidence_id: string }) =>
     req<{ success: boolean; id: number }>("/api/pinjaman/pribadi", { method: "POST", body: JSON.stringify(payload) }),
+  // Pinjaman Pihak Luar: the estate (dari) lends to an outside party (pihak), given back later.
+  createPinjamanLuar: (payload: { module: string; dari: string; kode: string; qty: number; pihak: string; alasan: string; tanggal_iso: string; evidence_id: string }) =>
+    req<{ success: boolean; id: number }>("/api/pinjaman/luar", { method: "POST", body: JSON.stringify(payload) }),
   // Ganti barang: the sisa settled with another item; pindah = book it as a Transfer borrower -> lender.
   gantiPinjaman: (id: number, payload: { kode: string; qty: number; note: string; pindah: boolean; evidence_id: string }) =>
     req<{ success: boolean; transfer_id: number | null }>(`/api/pinjaman/${id}/ganti`, { method: "POST", body: JSON.stringify(payload) }),

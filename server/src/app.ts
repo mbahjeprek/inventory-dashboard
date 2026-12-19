@@ -476,6 +476,7 @@ async function stockLocations(req: express.Request): Promise<StockLocation[]> {
     OPNAME_MODULES_LIST.includes(module as OpnameModule) ? estates.flatMap(at(module as OpnameModule)) : [];
   if ((p === "/pinjaman" || p === "/pinjaman/batch") && m === "POST") return loanAt(b.module, b.dari, b.ke);
   if (p === "/pinjaman/pribadi" && m === "POST") return loanAt(b.module, b.ke);
+  if (p === "/pinjaman/luar" && m === "POST") return loanAt(b.module, b.dari);
   if (/^\/pinjaman\/\d+\/(kembali|batal|ganti|delete)$/.test(p)) {
     const l = await queryOne<any>("SELECT module, dari_estate, ke_estate FROM pinjaman WHERE id = @id", { id: p.split("/")[2] });
     return l ? loanAt(l.module, l.dari_estate, l.ke_estate) : [];
@@ -1162,6 +1163,7 @@ const BACKDATE: Record<string, { module: OpnameModule | ((b: any) => string); es
   "/api/klinik-stock/correction": { module: "KLINIK", estate: (b) => b.klinik },
   "/api/pinjaman": { module: (b) => b.module, estate: (b) => [b.dari, b.ke] },
   "/api/pinjaman/pribadi": { module: (b) => b.module, estate: (b) => [b.ke] },
+  "/api/pinjaman/luar": { module: (b) => b.module, estate: (b) => [b.dari] },
   "/api/pinjaman/batch": { module: (b) => b.module, estate: (b) => [b.dari, b.ke] },
   // BBM / Pupuk / Oli: their saldo is a running chain, so a row behind an approved opname would quietly
   // change the koreksi that opname booked. Rows of Input Banyak sent on to another estate (ke) land there too.
@@ -9331,16 +9333,19 @@ type LoanRow = {
   qty: number;
   qty_kembali: number;
   status: "DIPINJAM" | "LUNAS" | "BATAL" | "TRANSFER";
-  jenis: "PINJAM" | "TRANSFER" | "PRIBADI";
+  jenis: "PINJAM" | "TRANSFER" | "PRIBADI" | "LUAR";
   alasan: string;
   tanggal_iso: string;
   pemberi?: string;
   user_id?: number | null;
   evidence_id?: string | null;
 };
-const loanLabel = (l: Pick<LoanRow, "id" | "jenis">) => `${l.jenis === "TRANSFER" ? "Transfer" : l.jenis === "PRIBADI" ? "Pinjaman Pribadi" : "Pinjaman"} #${l.id}`;
+const loanLabel = (l: Pick<LoanRow, "id" | "jenis">) =>
+  `${l.jenis === "TRANSFER" ? "Transfer" : l.jenis === "PRIBADI" ? "Pinjaman Pribadi" : l.jenis === "LUAR" ? "Pinjaman Pihak Luar" : "Pinjaman"} #${l.id}`;
 // Who lent: the estate, or for a Pinjaman Pribadi the person.
 const loanDari = (l: Pick<LoanRow, "jenis" | "dari_estate" | "pemberi">) => (l.jenis === "PRIBADI" ? `${l.pemberi} (pribadi)` : l.dari_estate);
+// Who borrowed: the estate, or for a Pinjaman Pihak Luar the outside party (a koperasi, a contractor).
+const loanKe = (l: Pick<LoanRow, "jenis" | "ke_estate" | "pemberi">) => (l.jenis === "LUAR" ? `${l.pemberi} (luar)` : l.ke_estate);
 const loanPerm = (m: LoanModule, a: "view" | "input") => `${m.toLowerCase()}.${a}`;
 const canLoan = (user: SessionUser, m: LoanModule, a: "view" | "input") => user.role === "superuser" || user.perms.includes(loanPerm(m, a));
 // Nilam's gudang (items) and Klinik count whole units; the other gudang, BBM, pupuk and oli decimals.
@@ -9660,7 +9665,7 @@ app.get("/api/pinjaman/log", async (req, res) => {
   if (!modules.length || !estates.length) return res.json(empty);
   const scope = "p.module = ANY(@modules::text[]) AND (p.dari_estate = ANY(@estates::text[]) OR p.ke_estate = ANY(@estates::text[]))";
   const events = `
-    SELECT p.id AS pinjaman_id, CASE WHEN p.jenis = 'PRIBADI' THEN 'PINJAM' ELSE p.jenis END AS aksi, p.qty, p.tanggal_iso, p.created_at, p.alasan AS note, p.evidence_id, p.user_id, 0 AS ord
+    SELECT p.id AS pinjaman_id, CASE WHEN p.jenis IN ('PRIBADI', 'LUAR') THEN 'PINJAM' ELSE p.jenis END AS aksi, p.qty, p.tanggal_iso, p.created_at, p.alasan AS note, p.evidence_id, p.user_id, 0 AS ord
       FROM pinjaman p WHERE ${scope}
     UNION ALL
     SELECT k.pinjaman_id, CASE WHEN k.batal THEN 'BATAL' WHEN k.kumulatif >= p.qty - 0.0005 THEN 'LUNAS' ELSE 'KEMBALI' END,
@@ -9874,6 +9879,62 @@ app.post("/api/pinjaman/pribadi", async (req, res) => {
   res.json({ success: true, id: loan.id });
 });
 
+// Pinjaman Pihak Luar: an estate lends stock to someone outside the company (a koperasi, a contractor), who gives the
+// same item back later. Only the lending estate's stock moves (out now, in at the return), neither counted as pemakaian
+// nor as Stock In; ke_estate 'LUAR', pemberi = the borrower's name. Recorded by the lending estate.
+app.post("/api/pinjaman/luar", async (req, res) => {
+  const { module, dari, kode } = req.body ?? {};
+  const u = req.user!;
+  const m = module as LoanModule;
+  const alasan = String(req.body.alasan ?? "").trim();
+  const pihak = String(req.body.pihak ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  const qty = Number(req.body.qty);
+  const tanggal = ISO_DATE.test(String(req.body.tanggal_iso ?? "")) ? String(req.body.tanggal_iso) : jakartaToday();
+  if (tanggal > jakartaToday()) return res.status(400).json({ error: "Tanggal tidak boleh di masa depan" });
+  if (!OPNAME_MODULES_LIST.includes(m)) return res.status(400).json({ error: "Modul tidak valid" });
+  if (!(ESTATES as readonly string[]).includes(dari)) return res.status(400).json({ error: "Estate tidak valid" });
+  if (!canLoan(u, m, "input") || !estateAllowed(u, dari)) return res.status(403).json({ error: "Pinjaman pihak luar dicatat oleh estate yang meminjamkan" });
+  if (!pihak) return res.status(400).json({ error: "Isi nama peminjam (mis. Koperasi ...)" });
+  if (!Number.isFinite(qty) || qty <= 0) return res.status(400).json({ error: "Jumlah harus lebih dari 0" });
+  if (loanWhole(m, dari, dari) && !Number.isInteger(qty)) return res.status(400).json({ error: "Jumlah harus bilangan bulat" });
+  if (!alasan) return res.status(400).json({ error: "Alasan wajib diisi" });
+  const item = await loanItem(m, dari, String(kode ?? ""));
+  if (!item) return res.status(404).json({ error: "Barang tidak ditemukan di master data" });
+  if (m === "BBM" && !bbmJenisDiLokasi(item.kode, dari))
+    return res.status(400).json({ error: `${BBM_LABEL[item.kode] ?? item.kode} hanya untuk ${BBM_LOKASI_KHUSUS[item.kode].join(", ")}, tidak bisa dipinjamkan` });
+  const evidenceId = await claimEvidence(req, res);
+  if (evidenceId === undefined) return;
+  let loan: LoanRow;
+  try {
+    loan = await withTransaction(async (client) => {
+      const l = (await queryOne<LoanRow>(
+        `INSERT INTO pinjaman (module, kode, nama, satuan, dari_estate, ke_estate, qty, alasan, tanggal_iso, user_id, evidence_id, jenis, status, pemberi)
+         VALUES (@module, @kode, @nama, @satuan, @dari, 'LUAR', @qty, @alasan, @tanggal, @uid, @ev::uuid, 'LUAR', 'DIPINJAM', @pihak) RETURNING *`,
+        { module: m, kode: item.kode, nama: item.nama, satuan: item.satuan, dari, qty: round3(qty), alasan, tanggal, uid: u.id, ev: evidenceId, pihak },
+        client
+      ))!;
+      await loanMove(client, req, {
+        module: m,
+        kode: l.kode,
+        qty: l.qty,
+        pinjamanId: l.id,
+        evidenceId,
+        estate: dari,
+        type: "OUT",
+        note: `Dipinjamkan ke ${pihak} (Pinjaman Pihak Luar #${l.id}): ${alasan}`,
+        iso: isSaldoModule(m) ? tanggal : undefined,
+      });
+      return l;
+    });
+  } catch (e) {
+    await releaseEvidence(evidenceId);
+    if (e instanceof StockError) return res.status(400).json({ error: e.message });
+    throw e;
+  }
+  await logLoan(req, loan, "Pinjaman Pihak Luar Baru", `${dari} meminjamkan ${fmtLoanQty(loan.qty, loan.satuan)} ke ${pihak} (${tanggal}); Alasan: ${alasan}`);
+  res.json({ success: true, id: loan.id });
+});
+
 // Input Banyak Pinjaman: many barang lent by one estate to another at once, one foto bukti. Each row
 // is its own Pinjaman (returned on its own later), all saved or none - a row the stock can't cover
 // is refused with its number.
@@ -9925,6 +9986,7 @@ async function loanBack(req: express.Request, res: express.Response, batal: bool
   if (!canLoan(u, l.module, "input") || !(estateAllowed(u, l.dari_estate) || estateAllowed(u, l.ke_estate)))
     return res.status(403).json({ error: "Akses ditolak" });
   const pribadi = l.jenis === "PRIBADI";
+  const luar = l.jenis === "LUAR";
   if (l.jenis === "TRANSFER") return res.status(400).json({ error: "Transfer tidak dikembalikan. Kirim balik dengan transfer baru, atau minta Super User menghapusnya." });
   if (l.status !== "DIPINJAM") return res.status(400).json({ error: `Pinjaman ini sudah ${l.status === "LUNAS" ? "lunas" : "dibatalkan"}` });
   const sisa = round3(l.qty - l.qty_kembali);
@@ -9955,6 +10017,18 @@ async function loanBack(req: express.Request, res: express.Response, batal: bool
           estate: l.ke_estate,
           type: "OUT",
           note: batal ? `Batal pinjam pribadi dari ${l.pemberi} (${tag})` : `Kembalikan pinjaman pribadi ke ${l.pemberi} (${tag})`,
+        });
+      // A Pinjaman Pihak Luar comes back from outside: only the lending estate's stock moves (in).
+      else if (luar)
+        await loanMove(client, req, {
+          module: l.module,
+          kode: l.kode,
+          qty,
+          pinjamanId: l.id,
+          evidenceId,
+          estate: l.dari_estate,
+          type: "IN",
+          note: batal ? `Batal dipinjamkan ke ${l.pemberi} (${tag})` : `Pengembalian pinjaman dari ${l.pemberi} (${tag})`,
         });
       else
         await loanTransfer(
@@ -9991,7 +10065,7 @@ async function loanBack(req: express.Request, res: express.Response, batal: bool
     batal ? "Batal Pinjaman" : "Pengembalian Pinjaman",
     batal
       ? `${fmtLoanQty(qty, l.satuan)} kembali ke ${loanDari(l)}; Alasan: ${note}`
-      : `${l.ke_estate} mengembalikan ${fmtLoanQty(qty, l.satuan)} ke ${loanDari(l)}; ${lunas ? "Lunas" : `sisa ${fmtLoanQty(sisa - qty, l.satuan)}`}${note ? `; Catatan: ${note}` : ""}`
+      : `${loanKe(l)} mengembalikan ${fmtLoanQty(qty, l.satuan)} ke ${loanDari(l)}; ${lunas ? "Lunas" : `sisa ${fmtLoanQty(sisa - qty, l.satuan)}`}${note ? `; Catatan: ${note}` : ""}`
   );
   res.json({ success: true });
 }
