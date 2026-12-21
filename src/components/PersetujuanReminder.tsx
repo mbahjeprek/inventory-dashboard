@@ -48,7 +48,7 @@ export function PersetujuanReminder() {
             <h3 className="font-semibold text-[var(--text-primary)]">Menunggu persetujuan Anda</h3>
             <p className="text-xs text-[var(--text-muted)]">{jumlah.total} dokumen perlu ditandatangani / disetujui</p>
           </div>
-          <button onClick={() => setBuka(false)} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={() => setBuka(false)} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -61,7 +61,7 @@ export function PersetujuanReminder() {
           ))}
         </ul>
         <div className="flex justify-end gap-2 px-5 pb-4">
-          <button onClick={() => setBuka(false)} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={() => setBuka(false)} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             Nanti
           </button>
           <button

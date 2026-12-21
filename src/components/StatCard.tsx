@@ -74,7 +74,7 @@ export function StatCard({
     <Tag
       {...(onClick ? { type: "button" as const, onClick, title: title ?? (active ? "Tampilkan semua barang" : `Lihat daftar ${label}`) } : {})}
       className={`bg-white border rounded-xl p-4 text-left w-full min-w-0 transition ${
-        active ? "border-[#1f6b45] ring-2 ring-[#1f6b45]/25 shadow-sm" : "border-[var(--border-soft)] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
+        active ? "border-[var(--primary)] ring-2 ring-[var(--primary)]/25 shadow-sm" : "border-[var(--border-soft)] shadow-[0_1px_2px_rgba(16,24,40,0.05)]"
       } ${onClick ? "cursor-pointer hover:border-[var(--border)] hover:shadow-md" : ""}`}
     >
       <div className="flex items-center gap-2.5">

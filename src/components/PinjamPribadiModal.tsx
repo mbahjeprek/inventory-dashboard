@@ -87,7 +87,7 @@ export function PinjamPribadiModal({ estates, estate: awal, onClose, onSuccess }
             <h3 className="font-semibold text-[var(--text-primary)]">Pinjam BBM dari Karyawan</h3>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">BBM pribadi karyawan dipakai dulu, dikembalikan dalam liter yang sama saat stok datang.</p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>

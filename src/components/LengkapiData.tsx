@@ -280,7 +280,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
                   </datalist>
                 ))}
             <table className="w-full text-xs">
-              <thead className="bg-[#f8fafc] text-[var(--text-secondary)] sticky top-0 z-10">
+              <thead className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] sticky top-0 z-10">
                 <tr className="text-left">
                   <th className="px-2 py-2">Tanggal</th>
                   <th className="px-2 py-2">{kind === "klinik" ? "Obat" : kind === "gudang" || kind.startsWith("nilam_") ? "Barang" : "Jenis"}</th>
@@ -346,7 +346,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
                                   type="button"
                                   onClick={(e) => (e.stopPropagation(), tempel(r.id))}
                                   title="Tempel foto dari clipboard (atau klik baris lalu Ctrl+V)"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                                 >
                                   <ClipboardPaste size={12} /> Tempel
                                 </button>
@@ -406,7 +406,7 @@ function LengkapiModal({ kinds, estate, onClose, onDone }: { kinds: LengkapiKind
           {error && data && <span className="text-xs text-[var(--accent-red)]">{error}</span>}
           {msg && <span className="text-xs text-[var(--accent-green)]">{msg}</span>}
           <span className="ml-auto text-xs text-[var(--text-secondary)]">{changedIds.length} baris diisi</span>
-          <button onClick={close} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={close} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             Tutup
           </button>
           <button

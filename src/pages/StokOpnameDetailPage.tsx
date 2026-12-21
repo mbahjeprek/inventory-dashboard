@@ -440,7 +440,7 @@ export function StokOpnameDetailPage() {
       className={`text-xs px-2.5 py-1.5 rounded-md border ${
         filter === f
           ? "border-[var(--accent-blue)] bg-[var(--accent-blue-bg)] text-[var(--accent-blue)] font-medium"
-          : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+          : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
       }`}
     >
       {label} <span className="opacity-70">{count.toLocaleString("id-ID")}</span>
@@ -491,7 +491,7 @@ export function StokOpnameDetailPage() {
               <button onClick={unduhExcel} disabled={excelBusy} title="File isian: isi kolom Stok Fisik lalu upload kembali" className={`${btn} border border-[var(--accent-green-border)] text-[var(--accent-green)] hover:bg-[var(--accent-green-bg)]`}>
                 <FileDown size={16} /> Unduh Excel SO
               </button>
-              <button onClick={() => uploadRef.current?.click()} disabled={excelBusy} title="Upload file Excel yang Stok Fisik-nya sudah diisi" className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}>
+              <button onClick={() => uploadRef.current?.click()} disabled={excelBusy} title="Upload file Excel yang Stok Fisik-nya sudah diisi" className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]`}>
                 <FileUp size={16} /> {excelBusy ? "Memproses..." : "Upload hasil SO"}
               </button>
               <input ref={uploadRef} type="file" accept=".xlsx" hidden onChange={(e) => e.target.files?.[0] && uploadExcel(e.target.files[0])} />
@@ -567,7 +567,7 @@ export function StokOpnameDetailPage() {
               <button
                 onClick={save}
                 disabled={!dirty || saving}
-                className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}
+                className={`${btn} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]`}
               >
                 <Save size={16} /> {saving ? "Menyimpan..." : dirty ? `Simpan (${dirtyIds.length})` : "Tersimpan"}
               </button>
@@ -680,7 +680,7 @@ export function StokOpnameDetailPage() {
           </div>
         </div>
         {canCount && (
-          <button onClick={() => setEditTim(true)} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+          <button onClick={() => setEditTim(true)} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
             <Pencil size={13} /> Ubah tim & approval
           </button>
         )}
@@ -797,7 +797,7 @@ export function StokOpnameDetailPage() {
         {canCount && opname.module !== "BBM" && (
           <button
             onClick={() => setAdding(opname.module === "PUPUK" || opname.module === "OLI" ? "jenis" : "picker")}
-            className={`${btn} border border-[var(--border)] text-[var(--text-primary)] hover:bg-[#f1f5f9]`}
+            className={`${btn} border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]`}
             title="Barang yang ditemukan saat hitung tapi tidak ada di daftar"
           >
             <Plus size={16} /> Tambah {isKlinik ? "Obat/Batch" : opname.module === "PUPUK" ? "Jenis Pupuk" : opname.module === "OLI" ? "Jenis Oli" : "Barang"}
@@ -809,7 +809,7 @@ export function StokOpnameDetailPage() {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 text-right">No</th>
                 <th className="px-4 py-2.5 text-left">Kode</th>
                 <th className="px-4 py-2.5 text-left">Nama</th>
@@ -835,7 +835,7 @@ export function StokOpnameDetailPage() {
                   const e = edits[l.id];
                   const invalid = invalidIds.includes(l.id);
                   return (
-                    <tr key={l.id} className={`border-t border-[var(--border)] ${e ? "bg-[#fffbeb]" : "hover:bg-[#f8fafc]"}`}>
+                    <tr key={l.id} className={`border-t border-[var(--border)] ${e ? "bg-[#fffbeb]" : "hover:bg-[var(--bg-zebra)]"}`}>
                       <td className="px-4 py-2 text-right text-[var(--text-muted)]">{(page - 1) * PAGE_SIZE + idx + 1}</td>
                       <td className="px-4 py-2 font-mono text-xs whitespace-nowrap">{l.kode}</td>
                       <td className="col-grow px-4 py-2">
@@ -1103,7 +1103,7 @@ function ActionDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void
           <button
             onClick={onClose}
             disabled={busy}
-            className="px-3.5 py-2 rounded-md text-sm border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+            className="px-3.5 py-2 rounded-md text-sm border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
           >
             {spec.cancelLabel ?? "Batal"}
           </button>

@@ -49,7 +49,7 @@ export function EditGudangStockModal({
         <div className="p-5 space-y-4">
           <div>
             <label className="text-xs text-[var(--text-secondary)] mb-1 block">Nama Barang</label>
-            <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-[#f8fafc]">
+            <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-[var(--bg-zebra)]">
               {item.nama} <span className="text-[var(--text-muted)]">({item.satuan})</span>
             </div>
           </div>
@@ -75,7 +75,7 @@ export function EditGudangStockModal({
                 step="any"
                 onChange={(e) => setStockTersedia(parseFloat(e.target.value) || 0)}
                 disabled={!bisaKoreksi}
-                className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 disabled:bg-[#f8fafc] disabled:text-[var(--text-muted)]"
+                className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 disabled:bg-[var(--bg-zebra)] disabled:text-[var(--text-muted)]"
               />
               <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{bisaKoreksi ? "Perubahan stok dicatat sebagai Koreksi Stok" : "Selisih stok: tombol Transaksi > Koreksi (diajukan, berlaku setelah disetujui)"}</p>
             </div>

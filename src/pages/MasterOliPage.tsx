@@ -69,7 +69,7 @@ export function MasterOliPage() {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 text-left">Kode</th>
                 <th className="px-4 py-2.5 text-left">Nama Jenis Oli</th>
                 <th className="px-4 py-2.5 text-left">Satuan</th>
@@ -94,7 +94,7 @@ export function MasterOliPage() {
                 </tr>
               ) : (
                 rows.map((o) => (
-                  <tr key={o.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={o.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{o.kode}</td>
                     <td className="col-grow px-4 py-2.5 font-medium">{o.nama}</td>
                     <td className="px-4 py-2.5 text-[var(--text-secondary)]">{o.satuan}</td>
@@ -112,7 +112,7 @@ export function MasterOliPage() {
                         <button
                           onClick={() => setEditing(o)}
                           title="Edit"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil size={14} />
                         </button>

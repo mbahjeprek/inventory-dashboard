@@ -51,7 +51,7 @@ export function BaTtdSaya() {
       {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+          <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
             <tr className="text-left">
               <th className="px-3 py-2">Nomor</th>
               <th className="px-3 py-2">Rencana tgl</th>
@@ -74,7 +74,7 @@ export function BaTtdSaya() {
                   <div className="flex flex-wrap justify-end gap-1.5">
                     <button
                       onClick={() => cetakBa(jenis(ba), ba)}
-                      className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[#f1f5f9]"
+                      className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--bg-subtle)]"
                     >
                       <Printer size={13} /> Lihat BA
                     </button>

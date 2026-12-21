@@ -76,7 +76,7 @@ function BarList({ rows, total, limit, empty = "Belum ada data" }: { rows: Lapor
       {shown.map((r) => (
         <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] sm:grid-cols-[minmax(0,11rem)_1fr_auto] items-center gap-2 text-xs" title={`${r.label}: ${fmt(r.n)} (${pct(r.n, total)})`}>
           <span className="truncate text-[var(--text-primary)]">{r.label}</span>
-          <span className="h-3.5 rounded bg-[#f1f5f9] overflow-hidden">
+          <span className="h-3.5 rounded bg-[var(--bg-subtle)] overflow-hidden">
             <span className="block h-full rounded bg-[var(--accent-blue)]" style={{ width: `${Math.max(2, (r.n / max) * 100)}%` }} />
           </span>
           <span className="tabular-nums text-right text-[var(--text-secondary)] w-[5.5rem]">
@@ -457,7 +457,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
         <button
           onClick={() => setSurat(k)}
           title="Surat Keterangan Sakit"
-          className={`p-1.5 rounded-md border ${k.istirahat ? "border-[var(--accent-blue-border)] text-[var(--accent-blue)]" : "border-[var(--border)] text-[var(--text-secondary)]"} hover:bg-[#f1f5f9]`}
+          className={`p-1.5 rounded-md border ${k.istirahat ? "border-[var(--accent-blue-border)] text-[var(--accent-blue)]" : "border-[var(--border)] text-[var(--text-secondary)]"} hover:bg-[var(--bg-subtle)]`}
         >
           <FileText size={14} />
         </button>
@@ -466,13 +466,13 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
         <button
           onClick={() => setRujukan(k)}
           title="Surat Rujukan"
-          className={`p-1.5 rounded-md border ${k.rujukan ? "border-[var(--accent-red-border)] text-[var(--accent-red)]" : "border-[var(--border)] text-[var(--text-secondary)]"} hover:bg-[#f1f5f9]`}
+          className={`p-1.5 rounded-md border ${k.rujukan ? "border-[var(--accent-red-border)] text-[var(--accent-red)]" : "border-[var(--border)] text-[var(--text-secondary)]"} hover:bg-[var(--bg-subtle)]`}
         >
           <Hospital size={14} />
         </button>
       )}
       {canEditRow(user, "KLINIK", k) && (
-        <button onClick={() => setEditing(k)} title="Edit kunjungan" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+        <button onClick={() => setEditing(k)} title="Edit kunjungan" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
           <Pencil size={14} />
         </button>
       )}
@@ -780,7 +780,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
               <button
                 onClick={() => setCocokkan(true)}
                 title="Nama terapi yang diketik manual dan belum cocok dengan master obat"
-                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 Cocokkan Nama Obat
               </button>
@@ -790,7 +790,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                 onClick={() => runSinkron(true)}
                 disabled={sinkronBusy}
                 title="Cek terapi kunjungan sejak stok opname terakhir yang belum tercatat di Stock Out klinik"
-                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
               >
                 {sinkronBusy ? "Memeriksa..." : "Sinkron Stok"}
               </button>
@@ -890,7 +890,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
           <div className="hidden md:block table-scroll">
             <table className="grid-table data-table text-sm">
               <thead>
-                <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+                <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                   <th className="px-3 py-2.5 text-right">No</th>
                   <th className="px-3 py-2.5 text-left">Tanggal</th>
                   <th className="px-3 py-2.5 text-left">Jenis Kunjungan</th>
@@ -914,7 +914,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                   </tr>
                 ) : (
                   rows.map((k) => (
-                    <tr key={k.id} id={`tx-${k.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] align-top ${k.id === tx ? SOROT_ROW : ""}`}>
+                    <tr key={k.id} id={`tx-${k.id}`} className={`border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] align-top ${k.id === tx ? SOROT_ROW : ""}`}>
                       <td className="px-3 py-2 text-right text-[var(--text-muted)]">{k.nomor}</td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {tanggalWaktu(k.tanggal_iso, k.created_at)}

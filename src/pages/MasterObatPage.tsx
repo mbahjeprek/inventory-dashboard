@@ -220,7 +220,7 @@ export function MasterObatPage() {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 text-right">No</th>
                 <SortableHeader label="Kode Barang" sortKey="kode" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <SortableHeader label="Nama Obat/Barang" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
@@ -263,7 +263,7 @@ export function MasterObatPage() {
                 </tr>
               ) : (
                 rows.map((o, idx) => (
-                  <tr key={o.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={o.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-4 py-2.5 text-right text-[var(--text-muted)]">{(page - 1) * pageSize + idx + 1}</td>
                     <td className="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{o.kode}</td>
                     <td className="col-grow px-4 py-2.5">
@@ -284,7 +284,7 @@ export function MasterObatPage() {
                         <button
                           onClick={() => setEditing(o)}
                           title="Edit data obat"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil size={14} />
                         </button>

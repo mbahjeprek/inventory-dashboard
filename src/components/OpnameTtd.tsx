@@ -35,7 +35,7 @@ export function OpnameTtdPanel({ opname, slots, onChanged }: { opname: Opname; s
         </span>
         {!terbuka && opname.status === "DRAFT" && <span className="text-xs text-[var(--text-muted)]">Tanda tangan dibuka setelah opname diajukan.</span>}
         {bisaKertas && (
-          <button onClick={() => setKertas(true)} className={`${btnSm} ml-auto border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]`}>
+          <button onClick={() => setKertas(true)} className={`${btnSm} ml-auto border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]`}>
             <FileImage size={14} /> Upload foto BA bertanda tangan
           </button>
         )}
@@ -153,7 +153,7 @@ function Kotak({
             </button>
           )}
           {s.bisa.layar && (
-            <button onClick={onBuka} disabled={busy} className={`${btnSm} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]`}>
+            <button onClick={onBuka} disabled={busy} className={`${btnSm} border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]`}>
               <PenLine size={14} /> {buka ? "Tutup" : "Tanda tangan di layar"}
             </button>
           )}
@@ -210,7 +210,7 @@ function KertasModal({ opnameId, slots, onClose, onDone }: { opnameId: number; s
             <h3 className="font-semibold text-[var(--text-primary)]">Upload foto BA bertanda tangan</h3>
             <p className="text-xs text-[var(--text-muted)]">Berita acara yang dicetak (Cetak) dan ditandatangani di kertas.</p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -315,7 +315,7 @@ export function OpnameTtdSaya() {
       {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+          <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
             <tr className="text-left">
               <th className="px-3 py-2">Stok Opname</th>
               <th className="px-3 py-2">Tanggal</th>
@@ -340,7 +340,7 @@ export function OpnameTtdSaya() {
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap justify-end gap-1.5">
                     {o.lihat && (
-                      <Link to={`/stok-opname/${o.id}`} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[#f1f5f9]">
+                      <Link to={`/stok-opname/${o.id}`} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
                         Lihat
                       </Link>
                     )}

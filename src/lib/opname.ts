@@ -10,7 +10,7 @@ export const OPNAME_STATUS: Record<OpnameStatus, { label: string; cls: string }>
   DRAFT: { label: "Sedang Dihitung", cls: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]" },
   SUBMITTED: { label: "Menunggu Approval", cls: "bg-[var(--accent-blue-bg)] border-[var(--accent-blue-border)] text-[var(--accent-blue)]" },
   APPROVED: { label: "Disetujui", cls: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]" },
-  BATAL: { label: "Dibatalkan", cls: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-secondary)]" },
+  BATAL: { label: "Dibatalkan", cls: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-secondary)]" },
 };
 
 // Nilam items, klinik and BBM are counted in whole numbers; other gudang and pupuk take decimals.

@@ -423,7 +423,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
             <div className="table-scroll">
               <table className="grid-table data-table text-sm">
                 <thead>
-                  <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+                  <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                     <th className="px-4 py-2.5 text-right">No</th>
                     <SortableHeader label="Kode Barang" sortKey="kode" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                     <SortableHeader label="Nama Obat/Barang" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
@@ -471,7 +471,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
                       const habis = item.stock_tersedia <= 0;
                       const menipis = !habis && item.buffer_stock > 0 && item.stock_tersedia <= item.buffer_stock;
                       return (
-                        <tr key={item.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                        <tr key={item.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                           <td className="px-4 py-2.5 text-right text-[var(--text-muted)]">{(page - 1) * pageSize + idx + 1}</td>
                           <td className="px-4 py-2.5 font-mono text-xs whitespace-nowrap">{item.kode}</td>
                           <td className="col-grow px-4 py-2.5">{item.nama}</td>
@@ -538,7 +538,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
                                   <button
                                     onClick={() => openTx(item)}
                                     title="Stock In / Stock Out / Koreksi obat ini"
-                                    className="p-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
+                                    className="p-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                                   >
                                     <ArrowLeftRight size={14} />
                                   </button>
@@ -546,7 +546,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
                                 {canEdit && (<button
                                   onClick={() => setEditingItem(item)}
                                   title="Edit buffer, catatan & tanggal expired batch"
-                                  className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                                  className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                                 >
                                   <Pencil size={14} />
                                 </button>)}

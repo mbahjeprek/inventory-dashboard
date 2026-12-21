@@ -152,7 +152,7 @@ function BarangPicker({ module, value, onChange }: { module: OpnameModule; value
                 onChange(o);
                 setSearch("");
               }}
-              className="w-full text-left px-3 py-1.5 text-xs hover:bg-[#f1f5f9]"
+              className="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--bg-subtle)]"
             >
               <div className="text-[var(--text-primary)] truncate">{o.nama}</div>
               <div className="text-[10px] text-[var(--text-muted)]">

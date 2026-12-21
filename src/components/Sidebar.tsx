@@ -176,14 +176,14 @@ function NavRow({
       title={minimized ? label : undefined}
       className={`group relative flex items-center rounded-xl transition-all duration-200 ease-out ${
         minimized ? "justify-center p-1.5" : `gap-3 px-2 ${active ? "py-2.5" : "py-1.5"}`
-      } ${active ? "bg-white text-[#17573a] shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
+      } ${active ? "bg-white text-[var(--primary-dark)] shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
     >
       <span
         className={`relative shrink-0 flex items-center justify-center rounded-lg transition-all duration-200 ${
-          active ? "w-8 h-8 bg-[#e8f3ec]" : "w-8 h-8"
+          active ? "w-8 h-8 bg-[var(--accent-green-bg)]" : "w-8 h-8"
         }`}
       >
-        <Icon size={17} className="transition-colors duration-200" style={{ color: active ? "#1f6b45" : tone, opacity: active ? 1 : 0.85 }} />
+        <Icon size={17} className="transition-colors duration-200" style={{ color: active ? "#2f7a4f" : tone, opacity: active ? 1 : 0.85 }} />
         {minimized && !!badge && (
           <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#ef4444] text-[10px] font-bold leading-4 text-center text-white">
             {badge}
@@ -198,7 +198,7 @@ function NavRow({
           {subtitle && (
             <span className={`grid transition-all duration-200 ease-out ${active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
               <span className="overflow-hidden">
-                <span className="block text-[11px] leading-tight mt-0.5 text-[#17573a]/70 font-normal">{subtitle}</span>
+                <span className="block text-[11px] leading-tight mt-0.5 text-[var(--primary-dark)]/70 font-normal">{subtitle}</span>
               </span>
             </span>
           )}

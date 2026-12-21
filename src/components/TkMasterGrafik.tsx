@@ -253,7 +253,7 @@ export function TkMasterGrafik() {
     const f = (v: number) => v.toLocaleString("id-ID", { maximumFractionDigits: dec });
     return (
       <div
-        className={`min-w-0 rounded-lg p-1.5 -m-1.5 transition ${data.length ? "cursor-pointer hover:bg-[#f3f8f5] hover:ring-1 hover:ring-[#1f6b45]/30" : ""}`}
+        className={`min-w-0 rounded-lg p-1.5 -m-1.5 transition ${data.length ? "cursor-pointer hover:bg-[#f3f8f5] hover:ring-1 hover:ring-[var(--primary)]/30" : ""}`}
         onClick={() => data.length && setZoom({ judul, ket, data, sumbu, tip, seri, satuan, dec })}
         title={data.length ? "Klik untuk memperbesar dan melihat detail nilainya" : undefined}
       >
@@ -371,7 +371,7 @@ export function TkMasterGrafik() {
   };
 
   const pill = (aktif: boolean) =>
-    `text-sm px-3 py-1 rounded-full border transition-colors ${aktif ? "bg-[#1f6b45] border-[#1f6b45] text-white font-semibold shadow-sm" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`;
+    `text-sm px-3 py-1 rounded-full border transition-colors ${aktif ? "bg-[var(--primary)] border-[var(--primary)] text-white font-semibold shadow-sm" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`;
 
   if (!kebuns.length) return null;
   if (memuat && !sets.length) return <div className="text-sm text-[var(--text-muted)]">Memuat grafik tenaga kerja...</div>;
@@ -382,7 +382,7 @@ export function TkMasterGrafik() {
       {/* On paper only: what this is */}
       <div className="hidden print:block">
         <div className="text-xl font-bold text-[#1f3d12]">Grafik Tenaga Kerja &amp; Areal {judulPt}</div>
-        <div className="text-xs text-[#5b6b7c]">
+        <div className="text-xs text-[var(--text-secondary)]">
           Periode: {judulRentang} · Dicetak {new Date().toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })}
         </div>
       </div>
@@ -401,7 +401,7 @@ export function TkMasterGrafik() {
               {k.key}
             </button>
           ))}
-          <button type="button" onClick={sinkronSemua} disabled={memuat || syncStatus?.aktif} className="ml-auto rounded-md bg-[#1f6b45] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60" title="Sinkronkan semua Google Sheets tertaut pada estate yang bisa dibuka akun ini, tanpa mengikuti filter bulan atau estate">
+          <button type="button" onClick={sinkronSemua} disabled={memuat || syncStatus?.aktif} className="ml-auto rounded-md bg-[var(--primary)] px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-60" title="Sinkronkan semua Google Sheets tertaut pada estate yang bisa dibuka akun ini, tanpa mengikuti filter bulan atau estate">
             {syncStatus?.aktif ? "Menyinkronkan…" : "Sinkronisasi Semua GSheet"}
           </button>
           <button
@@ -485,7 +485,7 @@ export function TkMasterGrafik() {
         {BARIS.map((b) => (
           <div key={b.judul} className="cetak-utuh">
             <div className="flex items-baseline gap-2 mb-1.5 pb-1 border-b border-[var(--border)]">
-              <span className="text-sm font-bold text-[#1f6b45] uppercase tracking-wider">{b.judul}</span>
+              <span className="text-sm font-bold text-[var(--primary)] uppercase tracking-wider">{b.judul}</span>
               <span className="text-[11px] text-[var(--text-muted)]">{b.ket}</span>
             </div>
             <div className="grid gap-4 grid-cols-2 lg:grid-cols-4 cetak-kolom-4">
@@ -642,7 +642,7 @@ export function TkMasterGrafik() {
                   {judulPt} · {zoom.ket}
                 </div>
               </div>
-              <button onClick={() => setZoom(null)} className="p-1.5 rounded-md hover:bg-[#f1f5f9] text-[var(--text-secondary)]" title="Tutup (Esc)">
+              <button onClick={() => setZoom(null)} className="p-1.5 rounded-md hover:bg-[var(--bg-subtle)] text-[var(--text-secondary)]" title="Tutup (Esc)">
                 <X size={20} />
               </button>
             </div>

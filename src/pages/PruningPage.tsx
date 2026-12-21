@@ -20,7 +20,7 @@ const tglLog = (r: PruningLog) => (r.sumber === "sheet" ? `${BULAN[Number(r.tang
 const bulanTahun = (iso: string | null) => (iso ? `${BULAN[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : "-");
 const pctOf = (b: { pkk: number; target: number | null }) => (b.target ? (b.pkk / b.target) * 100 : null);
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
-const btnCls = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50";
+const btnCls = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] disabled:opacity-50";
 
 type Tab = "input" | "rekap";
 
@@ -410,7 +410,7 @@ function Riwayat({
       {error && <p className="px-3 pt-2 text-xs text-[var(--accent-red)]">{error}</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+          <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
             <tr className="text-left">
               <th className="px-3 py-2">Tanggal</th>
               <th className="px-3 py-2">Estate</th>
@@ -463,7 +463,7 @@ function Riwayat({
             )}
           </tbody>
           {data && data.total > 0 && (
-            <tfoot className="border-t border-[var(--border)] bg-[#f8fafc] text-sm font-semibold">
+            <tfoot className="border-t border-[var(--border)] bg-[var(--bg-zebra)] text-sm font-semibold">
               <tr>
                 <td className="px-3 py-2" colSpan={3}>
                   Total {fmt(data.total)} input
@@ -573,7 +573,7 @@ function UploadPreview({
         </div>
         <div className="overflow-auto px-4 flex-1">
           <table className="w-full text-xs">
-            <thead className="bg-[#f8fafc] text-[var(--text-secondary)] sticky top-0">
+            <thead className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] sticky top-0">
               <tr className="text-left">
                 <th className="px-2 py-1.5">Baris</th>
                 <th className="px-2 py-1.5">Tanggal</th>

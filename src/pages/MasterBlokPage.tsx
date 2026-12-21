@@ -244,7 +244,7 @@ export function MasterBlokPage() {
                     <td className="px-4 py-2 text-right tabular-nums">{fmt(b.pkk)}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="inline-flex gap-1.5">
-                        <button onClick={() => setEditing(b)} title="Edit blok" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => setEditing(b)} title="Edit blok" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                           <Pencil size={14} />
                         </button>
                         <button

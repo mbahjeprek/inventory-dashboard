@@ -150,7 +150,7 @@ export function BbmTransactionModal({
           </button>
         </div>
 
-        <div className="px-5 py-2.5 bg-[#f8fafc] border-b border-[var(--border)] grid grid-cols-2 gap-3">
+        <div className="px-5 py-2.5 bg-[var(--bg-zebra)] border-b border-[var(--border)] grid grid-cols-2 gap-3">
           <div>
             <div className="text-xs text-[var(--text-secondary)]">Stok Saat Ini</div>
             <div className="text-base font-semibold text-[var(--text-primary)]">{saldoSaatIni.toLocaleString("id-ID")} LTR</div>
@@ -186,7 +186,7 @@ export function BbmTransactionModal({
             <div>
               <label className="text-xs text-[var(--text-secondary)] mb-1 block">Lokasi</label>
               {lokasiLock ? (
-                <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-1.5 text-[var(--text-secondary)] bg-[#f8fafc]">
+                <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-1.5 text-[var(--text-secondary)] bg-[var(--bg-zebra)]">
                   {lokasiLock}
                 </div>
               ) : (

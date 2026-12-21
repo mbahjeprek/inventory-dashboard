@@ -68,7 +68,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => logout()}
-                className="w-full py-3 rounded-lg text-sm font-semibold border border-[var(--border)] text-[var(--text-primary)] hover:bg-[#f1f5f9] transition"
+                className="w-full py-3 rounded-lg text-sm font-semibold border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition"
               >
                 Keluar &amp; ganti akun
               </button>

@@ -84,7 +84,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function AuditStar({ on, onClick }: { on: boolean; onClick?: () => void }) {
-  const icon = <Star size={14} className={on ? "fill-[#f59e0b] text-[#f59e0b]" : "text-[#cbd5e1]"} />;
+  const icon = <Star size={14} className={on ? "fill-[#f59e0b] text-[#f59e0b]" : "text-[var(--border)]"} />;
   const title = on ? "Hampir selalu diperiksa saat audit ISPO / RSPO" : "Tandai sebagai SOP yang diperiksa saat audit ISPO / RSPO";
   if (!onClick)
     return on ? (
@@ -175,7 +175,7 @@ export function SopPage() {
         title={
           r.dikunci ? "Dikunci: hanya pemegang hak Kunci yang bisa mengubah / menghapus. Klik untuk membuka kunci." : "Kunci supaya tidak bisa diubah / dihapus"
         }
-        className={`p-1.5 rounded hover:bg-[#f1f5f9] ${r.dikunci ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}
+        className={`p-1.5 rounded hover:bg-[var(--bg-subtle)] ${r.dikunci ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}
       >
         {r.dikunci ? <Lock size={14} /> : <LockOpen size={14} />}
       </button>
@@ -369,7 +369,7 @@ export function SopPage() {
                         <button
                           onClick={(e) => (e.stopPropagation(), kunciBagian(b.value, !semuaKunci))}
                           title={semuaKunci ? "Buka kunci semua SOP di bagian ini" : "Kunci semua SOP di bagian ini"}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-white hover:bg-[#f8fafc] ${
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-white hover:bg-[var(--bg-zebra)] ${
                             nKunci ? "border-[var(--accent-amber-border)] text-[var(--accent-amber)]" : "border-[var(--border)] text-[var(--text-secondary)]"
                           }`}
                         >
@@ -391,7 +391,7 @@ export function SopPage() {
                       <div className="table-scroll">
                         <table className="w-full text-sm border-collapse">
                           <thead>
-                            <tr className="text-left text-xs text-[var(--text-secondary)] bg-[#fafbfc]">
+                            <tr className="text-left text-xs text-[var(--text-secondary)] bg-[var(--bg-zebra)]">
                               <th className="px-3 py-2 w-14 text-right font-medium">No</th>
                               <th className="px-3 py-2 min-w-[280px] font-medium">Nama SOP</th>
                               <th className="px-3 py-2 min-w-[150px] font-medium">No. Dokumen</th>
@@ -444,7 +444,7 @@ export function SopPage() {
                       {edit && (
                         <button
                           onClick={() => tambah(b.value)}
-                          className="w-full flex items-center gap-1.5 px-4 py-2 text-sm text-[var(--accent-blue)] border-t border-[var(--border)] hover:bg-[#f8fafc]"
+                          className="w-full flex items-center gap-1.5 px-4 py-2 text-sm text-[var(--accent-blue)] border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]"
                         >
                           <Plus size={15} /> Tambah SOP di {b.label}
                         </button>
@@ -509,7 +509,7 @@ function LinkCell({ url }: { url: string }) {
 
 function ViewRow({ no, row, aksiCol, extra }: { no: string; row: Row; aksiCol: boolean; extra?: React.ReactNode }) {
   return (
-    <tr className="border-t border-[var(--border)] hover:bg-[#f8fafc] align-top">
+    <tr className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] align-top">
       <td className="px-3 py-2 text-right text-[var(--text-muted)] tabular-nums">{no}</td>
       <td className="px-3 py-2">
         <span className="flex items-start gap-1.5">
@@ -716,7 +716,7 @@ function EditRow({
                 <Link
                   to={`/sop/${v.id}`}
                   title="Buka dokumen SOP"
-                  className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[#f1f5f9] hover:text-[var(--accent-blue)]"
+                  className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-blue)]"
                 >
                   <FileText size={14} />
                 </Link>
@@ -766,7 +766,7 @@ function DaftarIsi({ rows, onBagian }: { rows: Row[]; onBagian: (bagian: string)
   };
   return (
     <section className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg">
-      <button onClick={toggle} className="w-full flex items-center gap-2 px-4 py-3 text-left border-b border-[var(--border)] hover:bg-[#f8fafc]">
+      <button onClick={toggle} className="w-full flex items-center gap-2 px-4 py-3 text-left border-b border-[var(--border)] hover:bg-[var(--bg-zebra)]">
         <ListTree size={16} className="text-[#1f6f43]" />
         <span className="font-semibold text-[var(--text-primary)]">Daftar Isi SOP</span>
         <span className="text-xs text-[var(--text-muted)]">

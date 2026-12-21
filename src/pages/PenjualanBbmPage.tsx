@@ -22,7 +22,7 @@ const lt = (n: number) => `${(Math.round(n * 1000) / 1000).toLocaleString("id-ID
 const tgl = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "-");
 const bulanTeks = (b: string) => new Date(`${b}-01T00:00:00`).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
 const umurHari = (iso: string) => Math.max(0, Math.round((Date.parse(`${localToday()}T00:00:00`) - Date.parse(`${iso}T00:00:00`)) / 864e5));
-const inputCls = "w-full text-sm rounded-lg border border-[var(--border)] px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#1f6b45]/25";
+const inputCls = "w-full text-sm rounded-lg border border-[var(--border)] px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/25";
 const labelCls = "text-xs font-medium text-[var(--text-secondary)] mb-1 block";
 type Tab = "nota" | "piutang" | "stok" | "kontraktor" | "harga";
 
@@ -132,7 +132,7 @@ export function PenjualanBbmPage() {
             <button
               key={p}
               onClick={() => pilihPt(p)}
-              className={`text-sm px-3.5 py-1.5 rounded-full border ${p === pt ? "bg-[var(--primary)] border-[var(--primary)] text-white font-semibold" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f4f6f9]"}`}
+              className={`text-sm px-3.5 py-1.5 rounded-full border ${p === pt ? "bg-[var(--primary)] border-[var(--primary)] text-white font-semibold" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
             >
               Station {p}
             </button>
@@ -191,7 +191,7 @@ export function PenjualanBbmPage() {
           {tab === "nota" && (
             <Kartu>
               {filterK !== null && (
-                <div className="px-4 py-2 text-sm bg-[#f4f6f9] flex items-center gap-2">
+                <div className="px-4 py-2 text-sm bg-[var(--bg-subtle)] flex items-center gap-2">
                   Kontraktor: <b>{data.kontraktor.find((k) => k.id === filterK)?.nama}</b>
                   <button onClick={() => setFilterK(null)} className={btnHalus}>
                     <X size={14} /> Semua
@@ -434,7 +434,7 @@ function Modal({ title, subtitle, onClose, children }: { title: string; subtitle
             <div className="text-base font-bold">{title}</div>
             {subtitle && <div className="text-xs text-[var(--text-muted)]">{subtitle}</div>}
           </div>
-          <button onClick={onClose} className="p-1 rounded-md hover:bg-[#f1f5f9]">
+          <button onClick={onClose} className="p-1 rounded-md hover:bg-[var(--bg-subtle)]">
             <X size={18} />
           </button>
         </div>
@@ -580,7 +580,7 @@ function NotaModal({ data, onClose, onDone }: { data: JualData; onClose: () => v
           <label className={labelCls}>Catatan</label>
           <input value={f.catatan} onChange={set("catatan")} className={inputCls} />
         </div>
-        <div className="rounded-lg bg-[#f4f6f9] px-4 py-3 flex items-baseline justify-between">
+        <div className="rounded-lg bg-[var(--bg-subtle)] px-4 py-3 flex items-baseline justify-between">
           <span className="text-sm text-[var(--text-secondary)]">{harga === null ? "Harga belum diatur" : `${rp(harga)} / L`}</span>
           <span className="text-xl font-bold tabular-nums">{rp(total)}</span>
         </div>

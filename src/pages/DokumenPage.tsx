@@ -93,7 +93,7 @@ export function DokumenPage() {
       <button
         onClick={() => kunci(r)}
         title={r.dikunci ? "Dikunci: hanya pengelola dokumen yang bisa mengubah / menghapus. Klik untuk membuka kunci." : "Kunci supaya tidak bisa diubah / dihapus selain oleh pengelola dokumen"}
-        className={`p-1.5 rounded hover:bg-[#f1f5f9] ${r.dikunci ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}
+        className={`p-1.5 rounded hover:bg-[var(--bg-subtle)] ${r.dikunci ? "text-[var(--accent-amber)]" : "text-[var(--text-muted)]"}`}
       >
         {r.dikunci ? <Lock size={14} /> : <LockOpen size={14} />}
       </button>
@@ -220,7 +220,7 @@ export function DokumenPage() {
           </table>
         </div>
         {canEdit && rows && rows.length > 0 && (
-          <button onClick={tambah} className="w-full flex items-center gap-1.5 px-4 py-2 text-sm text-[var(--accent-blue)] border-t border-[var(--border)] hover:bg-[#f8fafc]">
+          <button onClick={tambah} className="w-full flex items-center gap-1.5 px-4 py-2 text-sm text-[var(--accent-blue)] border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
             <Plus size={15} /> Tambah baris
           </button>
         )}
@@ -254,7 +254,7 @@ function CopyBtn({ url }: { url: string }) {
         }
       }}
       title="Salin link"
-      className="p-1.5 rounded text-[var(--text-muted)] hover:bg-[#f1f5f9] hover:text-[var(--text-primary)]"
+      className="p-1.5 rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
     >
       {ok ? <Check size={14} className="text-[var(--accent-green)]" /> : <Copy size={14} />}
     </button>
@@ -275,7 +275,7 @@ function LinkCell({ url }: { url: string }) {
 
 function ViewRow({ no, row, extra }: { no: number; row: Row; extra?: React.ReactNode }) {
   return (
-    <tr className="border-t border-[var(--border)] hover:bg-[#f8fafc] align-top">
+    <tr className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] align-top">
       <td className="px-3 py-2 text-right text-[var(--text-muted)] border-r border-[var(--border)]">{no}</td>
       <td className="px-3 py-2 border-r border-[var(--border)]">
         {urlOk(row.url) ? (
@@ -296,7 +296,7 @@ function ViewRow({ no, row, extra }: { no: number; row: Row; extra?: React.React
       <td className="px-2 py-1.5 text-right whitespace-nowrap">
         {urlOk(row.url) && (
           <>
-            <a href={row.url} target="_blank" rel="noopener noreferrer" title="Buka" className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[#f1f5f9] hover:text-[var(--accent-blue)]">
+            <a href={row.url} target="_blank" rel="noopener noreferrer" title="Buka" className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-blue)]">
               <ExternalLink size={14} />
             </a>
             <CopyBtn url={row.url} />
@@ -426,7 +426,7 @@ function EditRow({
           ) : (
             <>
               {urlOk(v.url) && v.id !== null && (
-                <a href={v.url} target="_blank" rel="noopener noreferrer" title="Buka" className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[#f1f5f9] hover:text-[var(--accent-blue)]">
+                <a href={v.url} target="_blank" rel="noopener noreferrer" title="Buka" className="inline-flex p-1.5 rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-blue)]">
                   <ExternalLink size={14} />
                 </a>
               )}

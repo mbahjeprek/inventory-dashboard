@@ -242,7 +242,7 @@ export function KonsumsiObatPanel({ klinik, dateFrom, dateTo, periodText }: { kl
           <div className="table-scroll">
             <table className="grid-table data-table text-sm">
               <thead>
-                <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+                <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                   <th className="px-3 py-2.5 text-right">No</th>
                   <th className="px-3 py-2.5 text-left">Obat</th>
                   {months.map((m) => (

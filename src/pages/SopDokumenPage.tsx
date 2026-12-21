@@ -13,7 +13,7 @@ import { jenisOf } from "../lib/dokumen";
 const inputCls =
   "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-blue-border)]";
 const btn =
-  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[#f1f5f9] disabled:opacity-50";
+  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50";
 
 export function SopDokumenPage() {
   const { id } = useParams();
@@ -177,7 +177,7 @@ export function SopDokumenPage() {
             )}
           </div>
           {!ada && !draft && (
-            <p className="text-sm px-3 py-2 rounded-md bg-[#f8fafc] border border-[var(--border)] text-[var(--text-secondary)]">
+            <p className="text-sm px-3 py-2 rounded-md bg-[var(--bg-zebra)] border border-[var(--border)] text-[var(--text-secondary)]">
               Isi SOP ini belum ditulis di aplikasi; di bawah ini kerangkanya.{" "}
               {sop.url ? (
                 <button onClick={() => setTab("file")} className="text-[var(--accent-blue)] hover:underline">

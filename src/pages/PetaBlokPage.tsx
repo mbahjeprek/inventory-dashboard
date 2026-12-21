@@ -324,13 +324,13 @@ export function PetaBlokPage() {
               className={`inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border ${
                 editing
                   ? "border-[var(--accent-amber-border)] bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]"
-                  : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[#f1f5f9]"
+                  : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               }`}
             >
               {editing ? <LockOpen size={16} /> : <Lock size={16} />} {editing ? "Edit terbuka · Kunci" : "Buka Edit"}
             </button>
           )}
-          <button onClick={download} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9]">
+          <button onClick={download} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]">
             <Download size={16} /> Unduh Gambar
           </button>
           <button
@@ -391,7 +391,7 @@ export function PetaBlokPage() {
             {pageAllowed(user, PRUNING_PATH) && (
               <Link
                 to={PRUNING_PATH}
-                className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]"
+                className="inline-flex items-center gap-1.5 text-sm px-3 py-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]"
               >
                 <Scissors size={14} /> {can(user, "pruning.input") ? "Input pruning" : "Rekap pruning"}
               </Link>
@@ -399,11 +399,11 @@ export function PetaBlokPage() {
           </>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <button onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(1)))} title="Perkecil" className="p-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.1).toFixed(1)))} title="Perkecil" className="p-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             <Minus size={14} />
           </button>
           <span className="text-xs w-10 text-center text-[var(--text-secondary)]">{Math.round(zoom * 100)}%</span>
-          <button onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(1)))} title="Perbesar" className="p-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(1)))} title="Perbesar" className="p-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             <Plus size={14} />
           </button>
         </div>
@@ -702,7 +702,7 @@ export function PetaBlokPage() {
               <div className="flex gap-2 pt-1">
                 <button
                   onClick={() => (setLegend((x) => [...x, { id: 0, dari: 0, label: "Warna baru", warna: "#4a86e8" }]), setLegendDirty(true))}
-                  className="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]"
+                  className="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]"
                 >
                   + Tambah warna
                 </button>

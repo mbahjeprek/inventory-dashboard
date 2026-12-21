@@ -34,7 +34,7 @@ export function MenuLainnya({ children, label = "Lainnya" }: { children: ReactNo
         }}
         className={`${
           buka ? "absolute right-0 top-full mt-1.5 z-40 w-64 py-1.5 bg-white border border-[var(--border)] rounded-xl shadow-lg flex flex-col" : "absolute w-0 h-0 overflow-hidden"
-        } [&>button]:w-full [&>button]:justify-start [&>button]:gap-2.5 [&>button]:rounded-none [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3.5 [&>button]:py-2 [&>button]:text-sm [&>button]:font-normal [&>button]:text-[var(--text-primary)] [&>button]:shadow-none [&>button:hover]:bg-[#f4f6f9]`}
+        } [&>button]:w-full [&>button]:justify-start [&>button]:gap-2.5 [&>button]:rounded-none [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3.5 [&>button]:py-2 [&>button]:text-sm [&>button]:font-normal [&>button]:text-[var(--text-primary)] [&>button]:shadow-none [&>button:hover]:bg-[var(--bg-subtle)]`}
       >
         {children}
       </div>

@@ -21,7 +21,7 @@ import { useAutoRefresh } from "../hooks/useAutoRefresh";
 const tgl = (iso: string) => iso.split("-").reverse().join("/");
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const cellIn = "w-full rounded border border-[var(--border)] px-1.5 py-1 text-sm bg-white";
-const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50";
+const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] disabled:opacity-50";
 const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const cetak = async (id: number) => printDocument(suratBarangHtml(await api.sbGet(id)));
 
@@ -97,7 +97,7 @@ function Daftar({ klinik, setView }: { klinik: string; setView: (v: View) => voi
       {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+          <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
             <tr className="text-left">
               <th className="px-3 py-2">Nomor</th>
               <th className="px-3 py-2">Tanggal</th>
@@ -123,7 +123,7 @@ function Daftar({ klinik, setView }: { klinik: string; setView: (v: View) => voi
               </tr>
             ) : (
               rows.map((s) => (
-                <tr key={s.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                <tr key={s.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                   <td className="px-3 py-2 font-medium">
                     <button onClick={() => setView(s.status === "DRAFT" && canInput ? { kind: "edit", id: s.id } : { kind: "detail", id: s.id })} className="text-[var(--accent-blue)] hover:underline text-left">
                       {s.nomor || "(tanpa nomor)"}

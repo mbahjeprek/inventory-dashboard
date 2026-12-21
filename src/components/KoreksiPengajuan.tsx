@@ -176,7 +176,7 @@ export function KoreksiPengajuanList({
                         </>
                       )}
                       {k.bisa_batal && (
-                        <button disabled={busy} onClick={() => batal(k)} className={`${btn} border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]`}>
+                        <button disabled={busy} onClick={() => batal(k)} className={`${btn} border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]`}>
                           Batalkan
                         </button>
                       )}
@@ -223,7 +223,7 @@ export function KoreksiPengajuanList({
               {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
             </div>
             <div className="flex justify-end gap-2 px-5 pb-4">
-              <button onClick={() => setPeriksa(null)} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+              <button onClick={() => setPeriksa(null)} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
                 Batal
               </button>
               <button

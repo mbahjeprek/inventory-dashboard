@@ -291,7 +291,7 @@ export function SuratRujukanModal({ k, onClose }: { k: Kunjungan; onClose: () =>
               {isoDisplay(k.tanggal_iso)} · No. {nomorRujukan(k)}
             </p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -318,7 +318,7 @@ export function SuratRujukanModal({ k, onClose }: { k: Kunjungan; onClose: () =>
             </label>
             <div className="flex gap-1.5">
               <input value={f.alergi} onChange={(e) => set("alergi", e.target.value)} placeholder="nama obatnya, atau Tidak ada" className={`${inputCls} ${merah("alergi")}`} />
-              <button type="button" onClick={() => set("alergi", "Tidak ada")} className="shrink-0 text-xs px-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+              <button type="button" onClick={() => set("alergi", "Tidak ada")} className="shrink-0 text-xs px-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
                 Tidak ada
               </button>
             </div>

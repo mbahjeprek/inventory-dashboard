@@ -93,7 +93,7 @@ export function ItemPickerModal({
                 <button
                   key={item.id}
                   onClick={() => onSelect(item)}
-                  className={`w-full flex items-center justify-between gap-3 py-2.5 text-left hover:bg-[#f8fafc] px-1 rounded-md ${loading ? "opacity-50" : ""}`}
+                  className={`w-full flex items-center justify-between gap-3 py-2.5 text-left hover:bg-[var(--bg-zebra)] px-1 rounded-md ${loading ? "opacity-50" : ""}`}
                 >
                   <div className="min-w-0">
                     <div className={`text-sm font-medium truncate ${item.stock_tersedia > 0 ? "text-[var(--accent-green)]" : "text-[var(--accent-red)]"}`}>{item.nama}</div>

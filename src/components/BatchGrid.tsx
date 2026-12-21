@@ -456,7 +456,7 @@ export function BatchGrid({
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 text-xs">
-                              <label className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-dashed border-[var(--border)] text-[var(--text-secondary)] cursor-pointer hover:bg-[#f1f5f9]" title="Upload foto bukti baris ini">
+                              <label className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-dashed border-[var(--border)] text-[var(--text-secondary)] cursor-pointer hover:bg-[var(--bg-subtle)]" title="Upload foto bukti baris ini">
                                 {fotoBusy === r.key ? <Loader2 size={12} className="animate-spin" /> : <ImagePlus size={12} />} Upload
                                 <input type="file" accept="image/*" className="hidden" onChange={(e) => (uploadFoto(r.key, e.target.files?.[0]), (e.target.value = ""))} />
                               </label>
@@ -469,7 +469,7 @@ export function BatchGrid({
                                 type="button"
                                 onClick={(e) => (e.stopPropagation(), tempelFoto(r.key))}
                                 title="Tempel foto dari clipboard (atau klik baris lalu Ctrl+V)"
-                                className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                                className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                               >
                                 <ClipboardPaste size={12} /> Tempel
                               </button>
@@ -478,10 +478,10 @@ export function BatchGrid({
                         </td>
                       )}
                       <td className="py-1 pt-1.5 whitespace-nowrap">
-                        <button onClick={() => copyRow(i)} title="Salin baris (Ctrl+D)" className="p-1 rounded text-[var(--text-muted)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => copyRow(i)} title="Salin baris (Ctrl+D)" className="p-1 rounded text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]">
                           <Copy size={14} />
                         </button>
-                        <button onClick={() => removeRow(i)} title="Hapus baris" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => removeRow(i)} title="Hapus baris" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[var(--bg-subtle)]">
                           <Trash2 size={14} />
                         </button>
                       </td>
@@ -701,7 +701,7 @@ export function ComboCell({
                 data-i={i}
                 onClick={() => pick(o)}
                 onMouseEnter={() => setHi(i)}
-                className={`w-full text-left px-3 py-1.5 border-b border-[var(--border)] last:border-0 ${i === hi ? "bg-[var(--accent-blue-bg)]" : "hover:bg-[#f8fafc]"}`}
+                className={`w-full text-left px-3 py-1.5 border-b border-[var(--border)] last:border-0 ${i === hi ? "bg-[var(--accent-blue-bg)]" : "hover:bg-[var(--bg-zebra)]"}`}
               >
                 <span className={`font-semibold ${typeof o.stok === "number" ? (o.stok > 0 ? "text-[var(--accent-green)]" : "text-[var(--accent-red)]") : "text-[var(--text-primary)]"}`}>{o.value}</span>
                 {o.label && (

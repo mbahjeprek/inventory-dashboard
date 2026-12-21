@@ -332,7 +332,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
                             <button
                               onClick={() => setEditing(r)}
                               title="Edit"
-                              className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                              className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                             >
                               <Pencil size={14} />
                             </button>

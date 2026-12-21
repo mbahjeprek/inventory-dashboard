@@ -420,7 +420,7 @@ export function KopBeliBatchModal({ draft, onClose, onSuccess }: { draft?: KopDr
             onClick={() => simpanDraft(rows, clearLocal)}
             disabled={draftBusy || !rows.length}
             title="Simpan dulu tanpa mengubah stok; lanjutkan nanti dari Draft Stock In"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium border border-[var(--border)] bg-white hover:bg-[#f1f5f9] disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-sm font-medium border border-[var(--border)] bg-white hover:bg-[var(--bg-subtle)] disabled:opacity-50"
           >
             <Save size={15} /> {draftBusy ? "Menyimpan draft..." : draftId ? "Simpan draft & tutup" : "Simpan sebagai draft"}
           </button>
@@ -568,7 +568,7 @@ export function KopDraftList({ onBuka, onClose, onChanged }: { onBuka: (d: KopDr
                       <button onClick={() => buka(d.id)} disabled={busy === d.id} className="text-xs px-2.5 py-1 rounded bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50 mr-1.5">
                         Lanjutkan
                       </button>
-                      <button onClick={() => hapus(d)} disabled={busy === d.id} title="Hapus draft" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[#f1f5f9] align-middle">
+                      <button onClick={() => hapus(d)} disabled={busy === d.id} title="Hapus draft" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[var(--bg-subtle)] align-middle">
                         <Trash2 size={14} />
                       </button>
                     </td>

@@ -106,7 +106,7 @@ export function EditKlinikStockModal({
           <div>
             <div className="text-xs text-[var(--text-secondary)] mb-1">Stok per tanggal expired</div>
             <div className="border border-[var(--border)] rounded-md">
-              <div className="flex items-center gap-2 px-3 py-1.5 text-[11px] text-[var(--text-muted)] border-b border-[var(--border)] bg-[#f8fafc]">
+              <div className="flex items-center gap-2 px-3 py-1.5 text-[11px] text-[var(--text-muted)] border-b border-[var(--border)] bg-[var(--bg-zebra)]">
                 <span className="flex-1">Tanggal expired</span>
                 <span className={isi ? "w-[150px]" : "w-20"}>{isi ? `${pakName} utuh + ${item.satuan.toLowerCase()} lepas` : "Jumlah"}</span>
                 <span className="w-[30px]" />

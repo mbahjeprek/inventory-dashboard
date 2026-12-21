@@ -143,7 +143,7 @@ export function PupukTransactionModal({
           </button>
         </div>
 
-        <div className="px-5 py-2.5 bg-[#f8fafc] border-b border-[var(--border)] grid grid-cols-2 gap-3">
+        <div className="px-5 py-2.5 bg-[var(--bg-zebra)] border-b border-[var(--border)] grid grid-cols-2 gap-3">
           <div>
             <div className="text-xs text-[var(--text-secondary)]">Stok Saat Ini</div>
             <div className={`text-base font-semibold ${stokSaatIni < 0 ? "text-[var(--accent-red)]" : "text-[var(--text-primary)]"}`}>{fmt(stokSaatIni)} KG</div>
@@ -171,7 +171,7 @@ export function PupukTransactionModal({
             </div>
             <div>
               <label className={labelCls}>Estate</label>
-              <div className={`${inputCls} text-[var(--text-secondary)] bg-[#f8fafc]`}>{estate}</div>
+              <div className={`${inputCls} text-[var(--text-secondary)] bg-[var(--bg-zebra)]`}>{estate}</div>
             </div>
           </div>
 

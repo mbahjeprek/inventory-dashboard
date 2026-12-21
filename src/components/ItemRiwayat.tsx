@@ -45,7 +45,7 @@ export function ItemRiwayatButton({ scope, item }: { scope: StockScope; item: It
       <button
         onClick={() => setOpen(true)}
         title="Riwayat keluar masuk"
-        className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+        className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
       >
         <History size={14} />
       </button>

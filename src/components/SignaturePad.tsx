@@ -76,7 +76,7 @@ export function SignaturePad({ onChange, height = 170 }: { onChange: (png: strin
           onPointerLeave={up}
         />
         {kosong && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[#94a3b8]">Tanda tangan di sini</span>}
-        <span className="pointer-events-none absolute left-4 right-4 bottom-8 border-b border-[#e2e8f0]" />
+        <span className="pointer-events-none absolute left-4 right-4 bottom-8 border-b border-[var(--border-soft)]" />
       </div>
       <button type="button" onClick={hapus} disabled={kosong} className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent-red)] disabled:opacity-40">
         <Eraser size={13} /> Hapus, ulangi

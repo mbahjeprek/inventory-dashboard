@@ -194,7 +194,7 @@ export function AlatBeratPage() {
         <div className="table-scroll">
           <table className="data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <SortableHeader label="Kode" sortKey="kode" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <FilterHeader label="Jenis Unit" value={jenisUnit} options={jenisOptions} onChange={(v) => { setJenisUnit(v); setPage(1); }} />
                 <SortableHeader label="Nama / Model" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
@@ -217,7 +217,7 @@ export function AlatBeratPage() {
                 </tr>
               ) : (
                 rows.map((a) => (
-                  <tr key={a.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={a.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-4 py-2.5 font-mono text-xs">{a.kode}</td>
                     <td className="px-4 py-2.5 text-[var(--text-secondary)]">{a.jenis_unit || "-"}</td>
                     <td className="col-grow px-4 py-2.5">{a.nama}</td>
@@ -229,7 +229,7 @@ export function AlatBeratPage() {
                         <button
                           onClick={() => setEditingAlat(a)}
                           title="Edit data alat"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil size={14} />
                         </button>

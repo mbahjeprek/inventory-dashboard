@@ -163,7 +163,7 @@ export function BbmBatchModal({
           </HeaderField>
           <HeaderField label="Lokasi">
             {lokasiLock ? (
-              <div className={`${headerInputCls} bg-[#f8fafc] text-[var(--text-secondary)]`}>{lokasiLock}</div>
+              <div className={`${headerInputCls} bg-[var(--bg-zebra)] text-[var(--text-secondary)]`}>{lokasiLock}</div>
             ) : (
               <select value={lokasi} onChange={(e) => setLokasi(e.target.value)} className={headerInputCls}>
                 {LOKASI.map((l) => (

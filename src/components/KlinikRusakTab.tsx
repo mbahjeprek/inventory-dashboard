@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
 const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
-const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
+const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]";
 const hariLalu = (iso: string) => Math.round((Date.parse(localToday()) - Date.parse(iso)) / 86400000);
 const batchText = (t: KlinikTarik) => (t.alloc ?? []).map((a) => (a.exp ? isoDisplay(a.exp) : "tanpa tanggal")).join(", ") || "-";
 const waktu = (iso: string) => new Date(iso).toLocaleDateString("id-ID", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Jakarta" });
@@ -40,7 +40,7 @@ function Modal({ title, subtitle, onClose, children }: { title: string; subtitle
             <h3 className="font-semibold text-[var(--text-primary)]">{title}</h3>
             {subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>}
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -147,7 +147,7 @@ export function TarikModal({
               <input value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama / kode..." className={inputCls} autoFocus />
               <div className="mt-1 max-h-48 overflow-y-auto rounded-md border border-[var(--border)] divide-y divide-[var(--border)]">
                 {pilihan.map((x) => (
-                  <button key={x.kode} onClick={() => setObat({ kode: x.kode, nama: x.nama, satuan: x.satuan })} className="w-full text-left px-3 py-1.5 text-sm hover:bg-[#f8fafc]">
+                  <button key={x.kode} onClick={() => setObat({ kode: x.kode, nama: x.nama, satuan: x.satuan })} className="w-full text-left px-3 py-1.5 text-sm hover:bg-[var(--bg-zebra)]">
                     {x.nama} <span className="text-xs text-[var(--accent-green)]">stok {x.stock_tersedia.toLocaleString("id-ID")} {x.satuan}</span>
                   </button>
                 ))}
@@ -554,7 +554,7 @@ export function KlinikRusakTab({ klinik, refreshKey, onChanged }: { klinik: stri
                 rows.map((t) => {
                   const st = STATUS[t.status ?? "DISETUJUI"];
                   return (
-                    <tr key={t.id} className="align-top cursor-pointer hover:bg-[#f8fafc]" onClick={() => setDetail(t)} title="Lihat proses">
+                    <tr key={t.id} className="align-top cursor-pointer hover:bg-[var(--bg-zebra)]" onClick={() => setDetail(t)} title="Lihat proses">
                       <td className="px-3 py-2 whitespace-nowrap">{waktu(t.created_at)}</td>
                       <td className="col-grow px-3 py-2">
                         <div className="text-[var(--text-primary)]">{t.nama}</div>

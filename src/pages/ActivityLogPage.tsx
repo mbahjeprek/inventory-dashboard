@@ -160,7 +160,7 @@ export function ActivityLogPage({
             fileName={`log-activity-${module === "BARANG" ? "barang" : module.toLowerCase()}${estateLock ? `-${estateLock.toLowerCase()}` : ""}`}
           />
           {onClose && (
-            <button onClick={onClose} title="Tutup" className="p-2 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[#f1f5f9]">
+            <button onClick={onClose} title="Tutup" className="p-2 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
               <X size={18} />
             </button>
           )}
@@ -308,7 +308,7 @@ export function ActivityLogPage({
                           <button
                             onClick={() => setEditing(r)}
                             title="Edit log"
-                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                           >
                             <Pencil size={14} />
                           </button>

@@ -155,7 +155,7 @@ function BiayaModal({ depoAwal, kategori, onClose, onSaved }: { depoAwal: string
       <div className="bg-[var(--bg-card)] rounded-lg shadow-xl w-full max-w-md mt-10" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
           <h3 className="font-semibold text-[var(--text-primary)]">Biaya operasional depo</h3>
-          <button onClick={onClose} className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]" title="Tutup">
+          <button onClick={onClose} className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]" title="Tutup">
             <X size={18} />
           </button>
         </div>
@@ -306,14 +306,14 @@ export function DepoAirTab({ periode, reload, canInput, canEdit }: { periode: st
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden bg-white">
           {["NILAM", "FIRUS", ""].map((k) => (
-            <button key={k || "all"} onClick={() => setDepo(k)} className={`px-3.5 py-1.5 text-sm ${depo === k ? "bg-[var(--primary)] text-white font-medium" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
+            <button key={k || "all"} onClick={() => setDepo(k)} className={`px-3.5 py-1.5 text-sm ${depo === k ? "bg-[var(--primary)] text-white font-medium" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}>
               {k ? DEPO_LABEL[k] : "Gabungan"}
             </button>
           ))}
         </div>
         <div className="inline-flex rounded-md border border-[var(--border)] overflow-hidden bg-white">
           {RENTANG.map((r) => (
-            <button key={r.k} onClick={() => setRentang(r.k)} className={`px-3 py-1.5 text-sm ${rentang === r.k ? "bg-[#eef4ff] text-[var(--accent-blue)] font-medium" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
+            <button key={r.k} onClick={() => setRentang(r.k)} className={`px-3 py-1.5 text-sm ${rentang === r.k ? "bg-[#eef4ff] text-[var(--accent-blue)] font-medium" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}>
               {r.label}
             </button>
           ))}
@@ -330,7 +330,7 @@ export function DepoAirTab({ periode, reload, canInput, canEdit }: { periode: st
         </span>
         {error && <span className="text-xs text-[var(--accent-red)]">{error}</span>}
         <div className="ml-auto flex flex-wrap gap-2">
-          <button onClick={() => setCetak(true)} disabled={!d} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50">
+          <button onClick={() => setCetak(true)} disabled={!d} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50">
             <FileText size={15} /> {satuBulan ? "Laporan bulanan" : "Laporan periode"}
           </button>
           <ExportButtons total={d ? 1 : 0} buildReport={buildReport} fileName={`depo-air-${(depo || "gabungan").toLowerCase()}-${satuBulan ? dari : `${dari}_${sampai}`}`} />

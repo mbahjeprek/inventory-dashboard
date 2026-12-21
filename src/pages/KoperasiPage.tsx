@@ -49,7 +49,7 @@ const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
 const selectCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const btnOutline =
-  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50";
+  "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50";
 
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const periodeLabel = (p: string) => `${BULAN[Number(p.slice(5, 7)) - 1] ?? ""} ${p.slice(0, 4)}`;
@@ -66,7 +66,7 @@ const txWaktu = (t: KopTx) => tanggalWaktu(t.tanggal_iso, t.sumber?.startsWith("
 const BAYAR_CLS: Record<KopBayar, string> = {
   POTONG_GAJI: "bg-[var(--accent-blue-bg)] border-[var(--accent-blue-border)] text-[var(--accent-blue)]",
   TUNAI: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]",
-  INSTANSI: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-secondary)]",
+  INSTANSI: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-secondary)]",
 };
 
 type Tab = "dashboard" | "jual" | "rekap" | "stok" | "opname" | "beli" | "permintaan" | "depo" | "anggota";
@@ -548,7 +548,7 @@ function TxTable({
           {jual && multiBons.length > 0 && (
             <button
               onClick={() => setExpanded(allOpen ? new Set() : new Set(multiBons.map((g) => bonKey(g[0]))))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
             >
               {allOpen ? <ChevronsDownUp size={15} /> : <ChevronsUpDown size={15} />}
               {allOpen ? "Ringkas semua" : "Buka semua"}
@@ -625,7 +625,7 @@ function TxTable({
                     <tr
                       key={`bon-${head.id}`}
                       onClick={() => toggle(head)}
-                      className={`align-top cursor-pointer hover:bg-[#f8fafc] ${gi > 0 ? "border-t-2 border-t-[var(--border)]" : ""}`}
+                      className={`align-top cursor-pointer hover:bg-[var(--bg-zebra)] ${gi > 0 ? "border-t-2 border-t-[var(--border)]" : ""}`}
                     >
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
@@ -682,7 +682,7 @@ function TxTable({
                   <tr
                     key={t.id}
                     {...(rusak && !t.opname_id ? { onClick: () => setDetail(t), title: "Lihat proses" } : {})}
-                    className={`align-top ${sameBon ? "" : jual && gi > 0 ? "border-t-2 border-t-[var(--border)]" : ""} ${foldable ? "bg-[#fafcff]" : ""} ${rusak && !t.opname_id ? "cursor-pointer hover:bg-[#f8fafc]" : ""}`}
+                    className={`align-top ${sameBon ? "" : jual && gi > 0 ? "border-t-2 border-t-[var(--border)]" : ""} ${foldable ? "bg-[#fafcff]" : ""} ${rusak && !t.opname_id ? "cursor-pointer hover:bg-[var(--bg-zebra)]" : ""}`}
                   >
                     <td className="px-3 py-2 whitespace-nowrap">
                       {!sameBon &&
@@ -766,7 +766,7 @@ function TxTable({
                         ) : (
                           <>
                         {jual && (
-                          <button onClick={() => setEdit(t)} title="Edit barang / jumlah" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                          <button onClick={() => setEdit(t)} title="Edit barang / jumlah" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                             <Pencil size={14} />
                           </button>
                         )}
@@ -1064,7 +1064,7 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
             onClick={() => cetakSlip(pickedRows.length ? pickedRows : shown)}
             disabled={slipBusy}
             title={pickedRows.length ? "Cetak slip yang dicentang" : "Cetak slip semua yang tampil (pakai filter / cari untuk memilih)"}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[var(--border)] text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
           >
             <Receipt size={15} />
             {slipBusy ? "Menyiapkan..." : `Slip bon karyawan (${(pickedRows.length ? pickedRows : shown).filter((r) => r.potong_gaji > 0).length})`}
@@ -1228,7 +1228,7 @@ function RekapTab({ periode, reload, canBayar, onChanged }: { periode: string; r
                     </tr>
                   );
                 })}
-                <tr className="bg-[#f8fafc] font-semibold">
+                <tr className="bg-[var(--bg-zebra)] font-semibold">
                   <td colSpan={canInput ? 6 : 5} className="px-3 py-2 text-right">
                     TOTAL
                   </td>
@@ -1472,7 +1472,7 @@ function TunggakanBanner({ reload, canBayar, onChanged }: { reload: number; canB
                     <button
                       key={p}
                       onClick={() => setBayar({ kode: t.kode, nama: t.nama, periode: p })}
-                      className="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]"
+                      className="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                       title={canBayar ? "Catat pembayaran tagihan bulan ini" : "Lihat tagihan bulan ini"}
                     >
                       {periodeLabel(p)}
@@ -1629,7 +1629,7 @@ function StokTab({ reload, canEdit, canInput, onChanged }: { reload: number; can
                   <td className="px-3 py-2 whitespace-nowrap text-[var(--text-muted)]">{b.kode}</td>
                   <td className="col-grow px-3 py-2 font-medium text-[var(--text-primary)]">
                     {b.nama}
-                    {!b.aktif && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[var(--text-secondary)]">tidak aktif</span>}
+                    {!b.aktif && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)]">tidak aktif</span>}
                     {b.catatan && <div className="text-[11px] font-normal text-[var(--text-secondary)]">{b.catatan}</div>}
                   </td>
                   <td className={`px-3 py-2 text-right whitespace-nowrap font-semibold ${!b.lacak_stok ? "text-[var(--text-muted)]" : menipis(b) ? "text-[var(--accent-red)]" : "text-[var(--text-primary)]"}`}>
@@ -1675,7 +1675,7 @@ function StokTab({ reload, canEdit, canInput, onChanged }: { reload: number; can
                       </button>
                     )}
                     {canEdit && (
-                      <button onClick={() => setEditing(b)} title="Edit barang" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                      <button onClick={() => setEditing(b)} title="Edit barang" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                         <Pencil size={14} />
                       </button>
                     )}
@@ -1961,7 +1961,7 @@ function KedatanganExp({ barang }: { barang: KopBarang }) {
           <div className="max-h-48 overflow-auto rounded border border-[var(--border)]">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-[#f8fafc] text-left text-[var(--text-secondary)]">
+                <tr className="bg-[var(--bg-zebra)] text-left text-[var(--text-secondary)]">
                   <th className="px-2 py-1">Masuk</th>
                   <th className="px-2 py-1 text-right">Jumlah</th>
                   <th className="px-2 py-1">No PO</th>
@@ -2100,7 +2100,7 @@ function AnggotaTab({ reload, canEdit, onChanged }: { reload: number; canEdit: b
                   <td className="px-3 py-2 whitespace-nowrap">{a.kode}</td>
                   <td className="col-grow px-3 py-2">
                     <span className="font-medium text-[var(--text-primary)]">{a.nama || <span className="italic text-[var(--text-muted)]">nama tidak tercatat</span>}</span>
-                    {a.jenis === "INSTANSI" && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[var(--text-secondary)]">instansi</span>}
+                    {a.jenis === "INSTANSI" && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)]">instansi</span>}
                     {a.jenis === "KARYAWAN" && !a.di_master && (
                       <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]" title="NIK ini tidak ada di master karyawan (sudah keluar?)">
                         tidak di master karyawan
@@ -2117,7 +2117,7 @@ function AnggotaTab({ reload, canEdit, onChanged }: { reload: number; canEdit: b
                       Riwayat
                     </button>
                     {canEdit && (
-                      <button onClick={() => setEditing(a)} title="Edit anggota" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                      <button onClick={() => setEditing(a)} title="Edit anggota" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                         <Pencil size={14} />
                       </button>
                     )}
@@ -2209,7 +2209,7 @@ function AnggotaModal({ anggota, onClose, onSuccess }: { anggota: KopAnggota | n
       setBusy(false);
     }
   };
-  const roCls = `${inputCls} disabled:bg-[#f8fafc] disabled:text-[var(--text-secondary)]`;
+  const roCls = `${inputCls} disabled:bg-[var(--bg-zebra)] disabled:text-[var(--text-secondary)]`;
   const wajib = <span className="text-[var(--accent-red)]">*</span>;
   const tampilIsian = !baru || !karyawan || manual || !!picked;
   return (
@@ -2362,7 +2362,7 @@ function AnggotaPicker({ value, onChange, karyawanOnly = false }: { value: KopAn
               key={o.kode}
               type="button"
               onClick={() => (onChange(o), setSearch(""), setOptions([]))}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-[#f1f5f9] border-b border-[var(--border)] last:border-0"
+              className="w-full text-left px-3 py-2 text-sm hover:bg-[var(--bg-subtle)] border-b border-[var(--border)] last:border-0"
             >
               <div className="font-medium text-[var(--text-primary)]">{o.nama || o.kode}</div>
               <div className="text-[11px] text-[var(--text-muted)]">
@@ -2413,7 +2413,7 @@ function EditTxModal({ tx, onClose, onSuccess }: { tx: KopTx; onClose: () => voi
       <div className="space-y-3">
         <div className="relative">
           <label className={labelCls}>Barang</label>
-          <div className="mb-1.5 px-3 py-2 rounded-md bg-[#f8fafc] border border-[var(--border)] text-sm">
+          <div className="mb-1.5 px-3 py-2 rounded-md bg-[var(--bg-zebra)] border border-[var(--border)] text-sm">
             <span className="font-medium text-[var(--text-primary)]">{pick.nama}</span> <span className="text-[11px] text-[var(--text-muted)]">{pick.kode}</span>
             {pick.kode !== tx.barang_kode && <span className="ml-2 text-[11px] text-[var(--accent-amber)]">diganti</span>}
           </div>
@@ -2433,7 +2433,7 @@ function EditTxModal({ tx, onClose, onSuccess }: { tx: KopTx; onClose: () => voi
           {options.length > 0 && (
             <div className="absolute z-10 mt-1 w-full max-h-60 overflow-auto bg-white border border-[var(--border)] rounded-md shadow-lg">
               {options.map((b) => (
-                <button key={b.kode} type="button" onClick={() => choose(b)} className="w-full flex justify-between gap-3 text-left px-3 py-2 text-sm hover:bg-[#f1f5f9] border-b border-[var(--border)] last:border-0">
+                <button key={b.kode} type="button" onClick={() => choose(b)} className="w-full flex justify-between gap-3 text-left px-3 py-2 text-sm hover:bg-[var(--bg-subtle)] border-b border-[var(--border)] last:border-0">
                   <span>
                     <span className={stokCls(b)}>{b.nama}</span> <span className="text-[11px] text-[var(--text-muted)]">{b.kode}</span>
                   </span>
@@ -2453,7 +2453,7 @@ function EditTxModal({ tx, onClose, onSuccess }: { tx: KopTx; onClose: () => voi
           </div>
           <div>
             <label className={labelCls}>Harga (dari master barang)</label>
-            <div className={`${inputCls} bg-[#f8fafc] text-right`}>{rp(h >= 0 ? h : 0)}</div>
+            <div className={`${inputCls} bg-[var(--bg-zebra)] text-right`}>{rp(h >= 0 ? h : 0)}</div>
           </div>
         </div>
         <p className="text-sm">
@@ -2649,7 +2649,7 @@ function BarangLines({ lines, setLines, harga, checkStok }: { lines: Line[]; set
         {open && options.length > 0 && (
           <div className="absolute z-10 mt-1 w-full max-h-64 overflow-auto bg-white border border-[var(--border)] rounded-md shadow-lg">
             {options.map((b) => (
-              <button key={b.kode} type="button" onClick={() => add(b)} className="w-full flex justify-between gap-3 text-left px-3 py-2 text-sm hover:bg-[#f1f5f9] border-b border-[var(--border)] last:border-0">
+              <button key={b.kode} type="button" onClick={() => add(b)} className="w-full flex justify-between gap-3 text-left px-3 py-2 text-sm hover:bg-[var(--bg-subtle)] border-b border-[var(--border)] last:border-0">
                 <span>
                   <span className={stokCls(b)}>{b.nama}</span> <span className="text-[11px] text-[var(--text-muted)]">{b.kode}</span>
                 </span>
@@ -2665,7 +2665,7 @@ function BarangLines({ lines, setLines, harga, checkStok }: { lines: Line[]; set
         <div className="border border-[var(--border)] rounded-md overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-xs text-[var(--text-secondary)] text-left">
+              <tr className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)] text-left">
                 <th className="px-2 py-1.5">Barang</th>
                 <th className="px-2 py-1.5 w-24">Jumlah</th>
                 <th className="px-2 py-1.5 w-36">{harga === "jual" ? "Harga" : "Harga beli"}</th>
@@ -2782,7 +2782,7 @@ function JualModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () 
           </div>
         )}
         {limit && !nunggak && (
-          <div className={`rounded-md border px-3 py-2 text-xs ${lewat ? "border-[var(--accent-red-border)] bg-[var(--accent-red-bg)] text-[var(--accent-red)]" : "border-[var(--border)] bg-[#f8fafc] text-[var(--text-secondary)]"}`}>
+          <div className={`rounded-md border px-3 py-2 text-xs ${lewat ? "border-[var(--accent-red-border)] bg-[var(--accent-red-bg)] text-[var(--accent-red)]" : "border-[var(--border)] bg-[var(--bg-zebra)] text-[var(--text-secondary)]"}`}>
             <div className="flex flex-wrap justify-between gap-2">
               <span>
                 Limit potong gaji {periodeLabel(periode)}: <b>{rp(limit.limit)}</b> · sudah diambil {rp(limit.terpakai)}
@@ -3345,7 +3345,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
             <h3 className="font-semibold text-sm text-[var(--text-primary)]">{title}</h3>
             {subtitle && <p className="text-xs text-[var(--text-secondary)]">{subtitle}</p>}
           </div>
-          <button onClick={onClose} className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[#f1f5f9]">
+          <button onClick={onClose} className="p-1 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]">
             <X size={18} />
           </button>
         </div>

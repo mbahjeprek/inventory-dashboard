@@ -413,7 +413,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-left text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-left text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 whitespace-nowrap">Periode</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Tanggal</th>
                 <th className="px-4 py-2.5 whitespace-nowrap">Jenis BBM</th>
@@ -446,7 +446,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
                 </tr>
               ) : (
                 rows.map((r) => (
-                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] ${r.id === tx ? SOROT_ROW : ""}`}>
+                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] ${r.id === tx ? SOROT_ROW : ""}`}>
                     {/* The jenis's colour down the row's left edge, and its name as a pill. */}
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)] text-xs" style={{ boxShadow: `inset 4px 0 0 ${JENIS_TONE_WARNA[jenisBbmTone(r.jenis_bbm)]}` }}>
                       {r.periode || "-"}
@@ -498,7 +498,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
                           {!r.pinjaman_id && canEditRow(user, "BBM", r) && (<button
                             onClick={() => setEditing(r)}
                             title="Edit"
-                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                           >
                             <Pencil size={14} />
                           </button>)}

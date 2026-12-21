@@ -247,7 +247,7 @@ export function UserActivityPage() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <button onClick={() => shift(-1)} title="Periode sebelumnya" className="p-1.5 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={() => shift(-1)} title="Periode sebelumnya" className="p-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             <ChevronLeft size={16} />
           </button>
           {/* Tanggal dari - sampai: side by side, half the width each on a phone */}
@@ -274,7 +274,7 @@ export function UserActivityPage() {
               className={`${inputCls} flex-1 min-w-0 sm:flex-none`}
             />
           </div>
-          <button onClick={() => shift(1)} title="Periode berikutnya" className="p-1.5 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={() => shift(1)} title="Periode berikutnya" className="p-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             <ChevronRight size={16} />
           </button>
         </div>
@@ -381,7 +381,7 @@ export function UserActivityPage() {
               <div className="table-scroll">
                 <table className="data-table text-sm">
                   <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wide text-[var(--text-secondary)] border-y border-[var(--border)] bg-[#f8fafc]">
+                    <tr className="text-left text-[11px] uppercase tracking-wide text-[var(--text-secondary)] border-y border-[var(--border)] bg-[var(--bg-zebra)]">
                       <th className="px-4 py-2 font-medium">User</th>
                       <th className="px-3 py-2 font-medium text-right">Aksi</th>
                       <th className="px-3 py-2 font-medium text-right whitespace-nowrap">Hari Aktif</th>
@@ -404,7 +404,7 @@ export function UserActivityPage() {
                       active.map((r) => {
                         const i = top.findIndex((t) => t.id === r.id);
                         return (
-                          <tr key={r.id} className="hover:bg-[#f8fafc]">
+                          <tr key={r.id} className="hover:bg-[var(--bg-zebra)]">
                             <td className="col-grow px-4 py-2.5">
                               <div className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
                                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: i >= 0 ? SERIES[i] : OTHER }} />

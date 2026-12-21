@@ -101,7 +101,7 @@ export function StokOpnamePage() {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 text-left">No. Opname</th>
                 <th className="px-4 py-2.5 text-left">Tanggal</th>
                 <th className="px-4 py-2.5 text-left">Lokasi</th>
@@ -130,7 +130,7 @@ export function StokOpnamePage() {
                   <tr
                     key={r.id}
                     onClick={() => navigate(`/stok-opname/${r.id}`)}
-                    className="border-t border-[var(--border)] hover:bg-[#f8fafc] cursor-pointer"
+                    className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] cursor-pointer"
                   >
                     <td className="px-4 py-2.5 font-medium text-[var(--accent-blue)] whitespace-nowrap">#{r.id}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">{tanggalWaktu(r.tanggal, r.created_at)}</td>

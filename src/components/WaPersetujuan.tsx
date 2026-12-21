@@ -43,7 +43,7 @@ export function WaTombol({ teks, untuk, onCatat }: { teks: string; untuk: string
       >
         <MessageCircle size={15} /> Minta approval via WA
       </a>
-      <button onClick={onCatat} title="Catat jawaban WhatsApp (SETUJU / TIDAK) dengan capture balasannya" className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9]">
+      <button onClick={onCatat} title="Catat jawaban WhatsApp (SETUJU / TIDAK) dengan capture balasannya" className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)]">
         <Check size={15} /> Catat jawaban WA
       </button>
     </>
@@ -148,7 +148,7 @@ export function CatatJawabanWa({
       <div className="flex flex-wrap items-center gap-2">
         {error && <span className="text-sm text-[var(--accent-red)]">{error}</span>}
         <span className="ml-auto" />
-        <button onClick={onClose} disabled={busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50">
+        <button onClick={onClose} disabled={busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] disabled:opacity-50">
           Batal
         </button>
         <button

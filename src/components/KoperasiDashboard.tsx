@@ -184,14 +184,14 @@ export function KoperasiDashboard({ periode, reload, extraCard }: { periode: str
             <button
               key={r.n}
               onClick={() => setRange(r.n)}
-              className={`px-3 py-1.5 ${range === r.n ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+              className={`px-3 py-1.5 ${range === r.n ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
             >
               {r.label}
             </button>
           ))}
           <button
             onClick={pickCustom}
-            className={`px-3 py-1.5 ${range === "custom" ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+            className={`px-3 py-1.5 ${range === "custom" ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
           >
             Custom
           </button>

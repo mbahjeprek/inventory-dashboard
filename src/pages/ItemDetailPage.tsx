@@ -102,7 +102,7 @@ export function ItemDetailPage() {
           {showActions && (
             canEdit && (<button
               onClick={() => setShowEditModal(true)}
-              className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f8fafc]"
+              className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-zebra)]"
             >
               <Pencil size={16} /> Edit Barang
             </button>)
@@ -185,7 +185,7 @@ export function ItemDetailPage() {
           <div className="table-scroll">
             <table className="data-table text-sm">
               <thead className="sticky top-0">
-                <tr className="bg-[#f8fafc] text-left text-[var(--text-secondary)] text-xs uppercase">
+                <tr className="bg-[var(--bg-zebra)] text-left text-[var(--text-secondary)] text-xs uppercase">
                   <th className="px-4 py-2.5 whitespace-nowrap">Tanggal</th>
                   <th className="px-4 py-2.5">Tipe</th>
                   <th className="px-4 py-2.5">Sumber</th>
@@ -206,7 +206,7 @@ export function ItemDetailPage() {
                   </tr>
                 ) : (
                   filtered.map((m, i) => (
-                    <tr key={`${m.source}-${m.id}-${i}`} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                    <tr key={`${m.source}-${m.id}-${i}`} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                       <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{formatDate(m)}</td>
                       <td className="px-4 py-2.5">
                         {m.type === "IN" ? (

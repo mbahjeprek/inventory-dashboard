@@ -82,7 +82,7 @@ export function PinjamLuarModal({
             <h3 className="font-semibold text-[var(--text-primary)]">Pinjamkan ke Pihak Luar</h3>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">Untuk peminjam di luar perusahaan (koperasi, kontraktor). Mereka mengembalikan barang yang sama nanti.</p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -142,7 +142,7 @@ export function PinjamLuarModal({
               <input value={alasan} onChange={(e) => setAlasan(e.target.value)} placeholder="mis. stok koperasi habis, dikembalikan minggu depan" className={inputCls} />
             </div>
           </div>
-          <p className="text-xs rounded-md px-3 py-2 bg-[#f4f6f9] text-[var(--text-secondary)]">
+          <p className="text-xs rounded-md px-3 py-2 bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
             Stok {estate} berkurang{n > 0 && barang ? ` ${fmtQty(n)} ${barang.satuan}` : ""}, tidak dihitung pemakaian. Tercatat belum kembali sampai dicatat
             Kembalikan.
           </p>

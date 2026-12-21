@@ -441,7 +441,7 @@ export function EvidenceInput({ value, onChange, label = "Foto Bukti" }: { value
               onClick={rotate}
               disabled={busy}
               title="Putar foto 90° ke kanan (kalau terbalik / miring)"
-              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
             >
               <RotateCw size={13} /> Putar
             </button>
@@ -450,7 +450,7 @@ export function EvidenceInput({ value, onChange, label = "Foto Bukti" }: { value
               onClick={pasteButton}
               disabled={busy}
               title="Ganti dengan gambar dari clipboard (Ctrl+V)"
-              className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+              className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
             >
               <ClipboardPaste size={13} /> Tempel
             </button>
@@ -458,7 +458,7 @@ export function EvidenceInput({ value, onChange, label = "Foto Bukti" }: { value
               onFile={pick}
               disabled={busy}
               size={13}
-              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               label="Foto ulang"
             />
             <button
@@ -466,7 +466,7 @@ export function EvidenceInput({ value, onChange, label = "Foto Bukti" }: { value
               onClick={() => input.current?.click()}
               disabled={busy}
               title="Ganti dengan foto / file lain"
-              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
             >
               <RefreshCw size={13} /> Ganti
             </button>
@@ -512,7 +512,7 @@ export function EvidenceInput({ value, onChange, label = "Foto Bukti" }: { value
             onClick={pasteButton}
             disabled={busy}
             title="Tempel gambar dari clipboard (Ctrl+V)"
-            className="hidden sm:flex flex-col items-center justify-center gap-0.5 rounded-md border border-[var(--border)] px-3 text-xs text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50"
+            className="hidden sm:flex flex-col items-center justify-center gap-0.5 rounded-md border border-[var(--border)] px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
           >
             <ClipboardPaste size={16} /> Tempel
           </button>
@@ -568,7 +568,7 @@ export function AttachEvidenceButton({ kind, id, onDone }: { kind: "bbm" | "oli"
         type="button"
         onClick={() => setOpen(true)}
         title="Tambahkan foto bukti untuk transaksi ini"
-        className="text-xs font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] whitespace-nowrap"
+        className="text-xs font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] whitespace-nowrap"
       >
         + Bukti
       </button>

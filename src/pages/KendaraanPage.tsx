@@ -23,7 +23,7 @@ const KONDISI: Record<string, { label: string; cls: string }> = {
   BAIK: { label: "Baik", cls: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]" },
   RUSAK: { label: "Rusak", cls: "bg-[var(--accent-red-bg)] border-[var(--accent-red-border)] text-[var(--accent-red)]" },
   STANDBY: { label: "Standby", cls: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]" },
-  MANGKRAK: { label: "Mangkrak", cls: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-secondary)]" },
+  MANGKRAK: { label: "Mangkrak", cls: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-secondary)]" },
   "": { label: "Belum diisi", cls: "border-dashed border-[var(--border)] text-[var(--text-muted)]" },
 };
 const HARIAN: Record<string, string> = {
@@ -37,7 +37,7 @@ const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 p
 const selectCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
 const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
-const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
+const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]";
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "-");
 const hariAntara = (dari: string, sampai: string) => Math.max(0, Math.round((Date.parse(sampai) - Date.parse(dari)) / 86400000));
 // Downtime: days since it broke while not BAIK; for a repaired one, how long the repair took.
@@ -60,7 +60,7 @@ function Modal({ title, subtitle, onClose, children, wide = false }: { title: st
             <h3 className="font-semibold text-[var(--text-primary)]">{title}</h3>
             {subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>}
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -419,7 +419,7 @@ function UnitTab({ units, canInput, canEdit, onChanged }: { units: KdUnit[]; can
                         </button>
                       )}
                       {canEdit && (
-                        <button onClick={() => setEditing(u)} title="Edit unit" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => setEditing(u)} title="Edit unit" className="p-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                           <Pencil size={14} />
                         </button>
                       )}
@@ -796,7 +796,7 @@ function HarianTab({ units, canInput }: { units: KdUnit[]; canInput: boolean }) 
                   ["detail", "Klik: lokasi & pekerjaan"],
                 ] as const
               ).map(([v, l]) => (
-                <button key={v} onClick={() => setMode(v)} className={`px-2.5 py-1.5 ${mode === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}>
+                <button key={v} onClick={() => setMode(v)} className={`px-2.5 py-1.5 ${mode === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}>
                   {l}
                 </button>
               ))}
@@ -842,7 +842,7 @@ function HarianTab({ units, canInput }: { units: KdUnit[]; canInput: boolean }) 
                   const head = i === 0 || list[i - 1].jenis !== u.jenis;
                   return [
                     head && (
-                      <tr key={`h-${u.jenis}`} className="bg-[#f8fafc]">
+                      <tr key={`h-${u.jenis}`} className="bg-[var(--bg-zebra)]">
                         <td colSpan={days.length + 5} className="sticky left-0 px-2 py-1 font-semibold text-[var(--text-secondary)]">
                           {u.jenis}
                         </td>
@@ -863,7 +863,7 @@ function HarianTab({ units, canInput }: { units: KdUnit[]; canInput: boolean }) 
                               onClick={() => klik(u, d)}
                               disabled={!canInput || d > today}
                               title={`${u.kode} ${isoDisplay(d)}${k ? `: ${k}` : ""}${c?.lokasi ? `\nLokasi: ${c.lokasi}` : ""}${c?.pekerjaan ? `\nPekerjaan: ${c.pekerjaan}` : ""}`}
-                              className={`relative w-7 h-6 text-[11px] font-semibold ${k ? HARIAN[k] : d > today ? "bg-[#f8fafc]" : "hover:bg-[#eef4ff]"} ${
+                              className={`relative w-7 h-6 text-[11px] font-semibold ${k ? HARIAN[k] : d > today ? "bg-[var(--bg-zebra)]" : "hover:bg-[#eef4ff]"} ${
                                 canInput && d <= today ? "cursor-pointer" : "cursor-default"
                               }`}
                             >
@@ -923,7 +923,7 @@ function HarianTab({ units, canInput }: { units: KdUnit[]; canInput: boolean }) 
                   <td className={`px-3 py-2 text-right font-medium ${x.n && x.r / x.n < 0.8 ? "text-[var(--accent-red)]" : ""}`}>{pct(x.r, x.n)}</td>
                 </tr>
               ))}
-              <tr className="font-semibold bg-[#f8fafc]">
+              <tr className="font-semibold bg-[var(--bg-zebra)]">
                 <td className="px-3 py-2">TOTAL</td>
                 <td className="px-3 py-2 text-right">{tot.n}</td>
                 <td className="px-3 py-2 text-right">{tot.r}</td>

@@ -37,7 +37,7 @@ const fmt = (n: number | null | undefined, d = 0) => (n === null || n === undefi
 const tgl = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "-");
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const cellIn = "w-full rounded border border-[var(--border)] px-1.5 py-1 text-xs bg-white";
-const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50";
+const btn = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] disabled:opacity-50";
 const btnBlue = "inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
 const URG_CLS: Record<PermintaanUrgensi, string> = {
   HIGH: "text-[var(--accent-red)] font-semibold",
@@ -129,7 +129,7 @@ function Daftar({ klinik, rekap, setView }: { klinik: string; rekap: boolean; se
       ) : (
         <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+            <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
               <tr className="text-left">
                 <th className="px-3 py-2">Nomor</th>
                 <th className="px-3 py-2">Tanggal</th>
@@ -156,7 +156,7 @@ function Daftar({ klinik, rekap, setView }: { klinik: string; rekap: boolean; se
                 </tr>
               ) : (
                 rows.map((p) => (
-                  <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-3 py-2 font-medium">
                       <button onClick={() => setView(p.status === "DRAFT" ? { kind: "edit", id: p.id } : { kind: "detail", id: p.id })} className="text-[var(--accent-blue)] hover:underline">
                         {p.nomor}
@@ -431,13 +431,13 @@ function Editor({ klinik, id, onDone, onBack }: { klinik: string; id: number | n
             <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari obat" className="text-xs rounded-md border border-[var(--border)] pl-7 pr-2 py-1.5 w-44" />
           </div>
-          <button onClick={isiSaran} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9]" title="Centang semua yang disarankan dengan jumlah saran">
+          <button onClick={isiSaran} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]" title="Centang semua yang disarankan dengan jumlah saran">
             <Wand2 size={13} /> Isi sesuai saran
           </button>
         </div>
         <div className="overflow-auto max-h-[55vh]">
           <table className="w-full text-xs">
-            <thead className="bg-[#f8fafc] text-[var(--text-secondary)] sticky top-0 z-10">
+            <thead className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] sticky top-0 z-10">
               <tr className="text-left">
                 <th className="px-2 py-2 w-8" />
                 <th className="px-2 py-2">Obat</th>
@@ -540,7 +540,7 @@ function Editor({ klinik, id, onDone, onBack }: { klinik: string; id: number | n
             </button>
           </div>
         ))}
-        <button onClick={() => setManual((x) => [...x, { nama: "", satuan: "", jumlah: "", urgensi: "MEDIUM", keterangan: "" }])} className="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+        <button onClick={() => setManual((x) => [...x, { nama: "", satuan: "", jumlah: "", urgensi: "MEDIUM", keterangan: "" }])} className="text-xs px-2.5 py-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
           + Tambah item
         </button>
       </div>
@@ -727,7 +727,7 @@ export function Detail({ id, onBack }: { id: number; onBack: () => void; onEdit?
       )}
       <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)]">
+          <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)]">
             <tr className="text-left">
               <th className="px-2 py-2">No</th>
               <th className="px-2 py-2">Uraian</th>
@@ -1152,7 +1152,7 @@ function KeputusanTabel({
   return (
     <div className="bg-white border border-[var(--border)] rounded-md overflow-auto max-h-[360px]">
       <table className="w-full text-sm">
-        <thead className="bg-[#f8fafc] text-xs text-[var(--text-secondary)] sticky top-0">
+        <thead className="bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)] sticky top-0">
           <tr className="text-left">
             <th className="px-2 py-1.5">No</th>
             <th className="px-2 py-1.5">Uraian</th>

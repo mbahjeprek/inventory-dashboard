@@ -166,7 +166,7 @@ export function SuratSakitModal({ k, onClose }: { k: Kunjungan; onClose: () => v
               {k.nama_pasien} · kunjungan {isoDisplay(k.tanggal_iso)}
             </p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>

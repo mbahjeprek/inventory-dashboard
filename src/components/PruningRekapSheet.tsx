@@ -18,7 +18,7 @@ const num = (n: number | null | undefined, d = 0) => {
 const pct = (n: number | null | undefined, d = 0) => (n === null || n === undefined || !Number.isFinite(n) ? "-" : `${(n * 100).toFixed(d)}%`);
 const inputCls = "text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-white";
 const th = "px-1.5 py-1 border border-[#c7d3c0] font-semibold whitespace-nowrap";
-const td = "px-1.5 py-0.5 border border-[#e2e8f0] whitespace-nowrap";
+const td = "px-1.5 py-0.5 border border-[var(--border-soft)] whitespace-nowrap";
 
 type Tampil = "semua" | "tutup" | number;
 
@@ -168,7 +168,7 @@ export function PruningRekapSheet({ estates, canEdit, version, onChanged }: { es
               </option>
             ))}
         </select>
-        <button onClick={excel} disabled={busy} className="ml-auto inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[#f1f5f9] disabled:opacity-50">
+        <button onClick={excel} disabled={busy} className="ml-auto inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-subtle)] disabled:opacity-50">
           <FileSpreadsheet size={16} className="text-[var(--accent-green)]" /> {busy ? "Membuat..." : "Excel (format sheet)"}
         </button>
       </div>
@@ -210,7 +210,7 @@ export function PruningRekapSheet({ estates, canEdit, version, onChanged }: { es
             {rows.map((b) => {
               const x: Hitung = h(b);
               return (
-                <tr key={b.id} className="hover:bg-[#f8fafc]">
+                <tr key={b.id} className="hover:bg-[var(--bg-zebra)]">
                   <td className={td}>{ESTATE_SHEET[b.estate] ?? b.estate}</td>
                   <td className={td}>{b.divisi}</td>
                   <td className={`${td} font-semibold`}>
@@ -248,7 +248,7 @@ export function PruningRekapSheet({ estates, canEdit, version, onChanged }: { es
               {monthCells(s.bulan, "tot")}
               {totalCells({ ...kelompokTotals(s), selisih: null, pct: area ? s.total / area : null })}
             </tr>
-            <tr className="bg-[#f8fafc]">
+            <tr className="bg-[var(--bg-zebra)]">
               <td className={td} colSpan={5}>
                 Total keseluruhan area
               </td>
@@ -412,7 +412,7 @@ function EditBaris({ b, onClose, onSaved }: { b: PruningRekapBaris; onClose: () 
         </div>
         {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button onClick={onClose} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[#f1f5f9]">
+          <button onClick={onClose} className="text-sm px-3.5 py-2 rounded-md border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
             Batal
           </button>
           <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 text-sm px-4 py-2 rounded-md bg-[var(--primary)] text-white disabled:opacity-50">

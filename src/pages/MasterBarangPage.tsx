@@ -211,7 +211,7 @@ export function MasterBarangPage() {
         <div className="table-scroll">
           <table className="data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <SortableHeader label="Kode" sortKey="kode" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <SortableHeader label="Nama Barang" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <FilterHeader label="Satuan" value={satuan} options={satuanOptions} onChange={(v) => { setSatuan(v); setPage(1); }} />
@@ -241,7 +241,7 @@ export function MasterBarangPage() {
                 </tr>
               ) : (
                 rows.map((item) => (
-                  <tr key={item.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={item.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-4 py-2.5 font-mono text-xs">{item.kode}</td>
                     <td className="col-grow px-4 py-2.5">
                       {item.nama}
@@ -254,7 +254,7 @@ export function MasterBarangPage() {
                         <button
                           onClick={() => setEditingItem(item)}
                           title="Edit data barang"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil size={14} />
                         </button>

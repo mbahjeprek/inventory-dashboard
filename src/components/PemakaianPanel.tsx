@@ -136,7 +136,7 @@ export function PemakaianButton({ module, estate }: { module: PakaiModule; estat
       <button
         onClick={() => setOpen(true)}
         title="Pemakaian per hari / minggu / bulan, rata-rata dan trennya"
-        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[#f1f5f9]"
+        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
       >
         <BarChart3 size={16} /> Analisa Pemakaian
       </button>
@@ -344,7 +344,7 @@ export function PemakaianPanel({ module, estate, onClose }: { module: PakaiModul
               <button
                 key={v}
                 onClick={() => setPer(v)}
-                className={`text-sm px-3 py-1.5 ${per === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-primary)] hover:bg-[#f1f5f9]"}`}
+                className={`text-sm px-3 py-1.5 ${per === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"}`}
               >
                 {v === "hari" ? "Harian" : v === "minggu" ? "Mingguan" : "Bulanan"}
               </button>
@@ -529,7 +529,7 @@ export function PemakaianPanel({ module, estate, onClose }: { module: PakaiModul
             <div className="table-scroll">
               <table className="grid-table data-table text-sm">
                 <thead>
-                  <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+                  <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                     <th className="px-3 py-2.5 text-right">No</th>
                     <th className="px-3 py-2.5 text-left">{itemLabel}</th>
                     {months.map((m) => (

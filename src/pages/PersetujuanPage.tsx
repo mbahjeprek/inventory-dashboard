@@ -22,9 +22,9 @@ const tgl = (iso: string) => iso.split("-").reverse().join("/");
 // Each list a card with clear lines: a firm border, the title as a header bar (blue stripe on the left), the column
 // heads shaded and a line under every row.
 const SEKSI = "bg-[var(--bg-card)] border border-[var(--border)] rounded-lg shadow-sm overflow-hidden";
-const SEKSI_JUDUL = "text-sm font-semibold text-[var(--text-primary)] px-4 py-2.5 bg-[#f1f5f9] border-b border-[var(--border)] border-l-4 border-l-[var(--accent-blue)]";
-const SEKSI_KEPALA = "bg-[#f8fafc] text-xs text-[var(--text-secondary)] border-b border-[var(--border)]";
-const SEKSI_BARIS = "border-t border-[var(--border-soft)] first:border-t-0 hover:bg-[#f8fafc] align-top";
+const SEKSI_JUDUL = "text-sm font-semibold text-[var(--text-primary)] px-4 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border)] border-l-4 border-l-[var(--accent-blue)]";
+const SEKSI_KEPALA = "bg-[var(--bg-zebra)] text-xs text-[var(--text-secondary)] border-b border-[var(--border)]";
+const SEKSI_BARIS = "border-t border-[var(--border-soft)] first:border-t-0 hover:bg-[var(--bg-zebra)] align-top";
 
 export function PersetujuanPage() {
   const [rows, setRows] = useState<PermintaanMenunggu[] | null>(null);

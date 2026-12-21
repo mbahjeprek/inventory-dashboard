@@ -25,7 +25,7 @@ const CETAK_W = 1000;
 const input = "text-sm rounded-md border border-[var(--border)] px-2.5 py-1.5 bg-white";
 const btn = "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border";
 const btnBiru = `${btn} bg-[var(--primary)] border-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50`;
-const btnPutih = `${btn} bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9] disabled:opacity-50`;
+const btnPutih = `${btn} bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50`;
 const th = "px-2 py-1.5 font-medium whitespace-nowrap";
 
 function Tabel({ head, children, kanan = [] }: { head: string[]; children: ReactNode; kanan?: number[] }) {
@@ -1068,7 +1068,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                 key={k}
                 onClick={() => setRentangHarian(k)}
                 className={`text-sm px-3 py-1 rounded-full border transition-colors ${
-                  rentangHarian === k ? "bg-[#1f6b45] border-[#1f6b45] text-white font-semibold" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                  rentangHarian === k ? "bg-[var(--primary)] border-[var(--primary)] text-white font-semibold" : "bg-white border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                 }`}
               >
                 {l}
@@ -1214,7 +1214,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
                       <td className={`${td} min-w-36`}>
                         {b.kerja?.pokok && b.pokok ? (
                           <div className="flex items-center gap-2">
-                            <div className="flex-1 h-1.5 rounded-full bg-[#e8edf3] overflow-hidden">
+                            <div className="flex-1 h-1.5 rounded-full bg-[var(--border-soft)] overflow-hidden">
                               <div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: C.pruning }} />
                             </div>
                             <span className="text-xs tabular-nums text-[var(--text-secondary)] w-12 text-right">{pct(b.kerja.pokok, b.pokok)}</span>

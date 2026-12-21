@@ -16,7 +16,7 @@ const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 p
 const STATUS: Record<KopOpname["status"], { label: string; cls: string }> = {
   DRAFT: { label: "Sedang dihitung", cls: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]" },
   SELESAI: { label: "Selesai", cls: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]" },
-  BATAL: { label: "Dibatalkan", cls: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-secondary)]" },
+  BATAL: { label: "Dibatalkan", cls: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-secondary)]" },
 };
 // "12" / "12,5" / "1.500" -> number; "" -> null.
 const parseFisik = (s: string): number | null => {
@@ -162,7 +162,7 @@ export function KoperasiOpname({ canInput, canEdit, isSuperuser, onChanged }: { 
               </tr>
             ) : (
               list.map((o) => (
-                <tr key={o.id} className="cursor-pointer hover:bg-[#f8fafc]" onClick={() => setOpen(o.id)}>
+                <tr key={o.id} className="cursor-pointer hover:bg-[var(--bg-zebra)]" onClick={() => setOpen(o.id)}>
                   <td className="px-3 py-2 text-[var(--text-muted)]">#{o.id}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {tanggalWaktu(o.tanggal_iso, o.created_at)}
@@ -406,7 +406,7 @@ function OpnameDetail({
         {head.catatan && <span className="text-xs text-[var(--text-muted)]">{head.catatan}</span>}
         {isSuperuser && !editMode && (
           <div className="ml-auto flex gap-2">
-            <button onClick={mulaiEdit} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+            <button onClick={mulaiEdit} className="inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
               <Pencil size={14} /> Edit
             </button>
             <button
@@ -540,12 +540,12 @@ function OpnameDetail({
             {dirty && <span className="text-xs text-[var(--accent-amber)]">Ada hitungan yang belum disimpan</span>}
             <div className="ml-auto flex flex-wrap gap-2">
               {canEdit && (
-                <button onClick={() => setConfirm("batal")} disabled={busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                <button onClick={() => setConfirm("batal")} disabled={busy} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                   <XCircle size={16} /> Batalkan opname
                 </button>
               )}
               {canInput && (
-                <button onClick={simpan} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50">
+                <button onClick={simpan} disabled={busy || !dirty} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50">
                   <Save size={16} /> Simpan hitungan
                 </button>
               )}

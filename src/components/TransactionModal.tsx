@@ -273,7 +273,7 @@ export function TransactionModal({
           </button>
         </div>
 
-        <div className="px-5 py-4 bg-[#f8fafc] border-b border-[var(--border)] space-y-2.5">
+        <div className="px-5 py-4 bg-[var(--bg-zebra)] border-b border-[var(--border)] space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[var(--text-secondary)]">Stock Tersedia</span>
             <span className="text-lg font-semibold text-[var(--text-primary)]">
@@ -437,7 +437,7 @@ export function TransactionModal({
                 {mode === "OUT" ? (isKlinik ? "Pasien / Penerima" : "Penerima / Pengambil") : "Diterima Oleh"}
               </label>
               {selfReceives ? (
-                <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-secondary)] bg-[#f8fafc]">{receiver}</div>
+                <div className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 text-[var(--text-secondary)] bg-[var(--bg-zebra)]">{receiver}</div>
               ) : (
                 <KaryawanAutocomplete estate={scope?.name ?? "NILAM"} value={penerima} onChange={setPenerima} />
               )}

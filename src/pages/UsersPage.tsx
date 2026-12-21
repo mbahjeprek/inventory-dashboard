@@ -156,7 +156,7 @@ export function UsersPage() {
         <div className="table-scroll">
           <table className="data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <SortableHeader label="Username" sortKey="username" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <SortableHeader label="Nama" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <th className="px-4 py-2.5 text-left">Akses</th>
@@ -179,7 +179,7 @@ export function UsersPage() {
                 </tr>
               ) : (
                 rows.map((u) => (
-                  <tr key={u.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc]">
+                  <tr key={u.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                     <td className="px-4 py-2.5 font-mono text-xs">
                       {u.username}
                       {currentUser?.id === u.id && (
@@ -198,7 +198,7 @@ export function UsersPage() {
                         <button
                           onClick={() => setEditingUser(u)}
                           title="Edit akun"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           <Pencil size={14} />
                         </button>

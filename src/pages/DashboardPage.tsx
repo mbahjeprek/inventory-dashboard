@@ -855,7 +855,7 @@ function PinjamanTelatPanel({ estates }: { estates: string[] }) {
       </div>
       <div className="divide-y divide-[var(--border)]">
         {rows.map((l) => (
-          <Link key={l.id} to={`/pinjaman?q=${l.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2 text-sm hover:bg-[#f8fafc] px-1 rounded">
+          <Link key={l.id} to={`/pinjaman?q=${l.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2 text-sm hover:bg-[var(--bg-zebra)] px-1 rounded">
             <span className="min-w-0">
               <span className="font-medium text-[var(--text-primary)]">{l.nama}</span>
               <span className="text-[var(--text-muted)]">

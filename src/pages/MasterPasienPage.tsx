@@ -247,7 +247,7 @@ export function MasterPasienPage() {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-3 py-2.5 text-right">No</th>
                 {!estate && <th className="px-3 py-2.5 text-left">Estate</th>}
                 <th className="px-3 py-2.5 text-left">Nama Pasien</th>
@@ -272,7 +272,7 @@ export function MasterPasienPage() {
                 rows.map((p, i) => {
                   const usia = usiaOf(p.tanggal_lahir_iso, today());
                   return (
-                    <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[#f8fafc] align-top">
+                    <tr key={p.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] align-top">
                       <td className="px-3 py-2 text-right text-[var(--text-muted)]">{(page - 1) * PAGE_SIZE + i + 1}</td>
                       {!estate && <td className="px-3 py-2">{LABEL[p.estate]}</td>}
                       <td className="px-3 py-2 whitespace-nowrap">{p.nama}</td>
@@ -301,7 +301,7 @@ export function MasterPasienPage() {
                         <td className="px-3 py-2 text-right">
                           <div className="inline-flex gap-1.5">
                             {canEdit && (
-                              <button onClick={() => setEditing(p)} title="Edit pasien" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                              <button onClick={() => setEditing(p)} title="Edit pasien" className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                                 <Pencil size={14} />
                               </button>
                             )}

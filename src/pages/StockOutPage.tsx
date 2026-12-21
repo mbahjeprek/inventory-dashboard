@@ -171,7 +171,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
         <div className="table-scroll">
           <table className="grid-table data-table text-sm">
             <thead>
-              <tr className="bg-[#f8fafc] text-left text-[var(--text-secondary)] text-xs uppercase">
+              <tr className="bg-[var(--bg-zebra)] text-left text-[var(--text-secondary)] text-xs uppercase">
                 <th className="px-4 py-2.5 whitespace-nowrap">Tgl Keluar</th>
                 <th className="px-4 py-2.5">Kode</th>
                 <th className="px-4 py-2.5">Nama Barang</th>
@@ -198,7 +198,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
                 </tr>
               ) : (
                 items.map((r) => (
-                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[#f8fafc] ${r.id === tx ? SOROT_ROW : ""}`}>
+                  <tr key={r.id} id={`tx-${r.id}`} className={`border-t border-[var(--border)] hover:bg-[var(--bg-zebra)] ${r.id === tx ? SOROT_ROW : ""}`}>
                     <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{tanggalWaktu(r.tanggal_keluar_iso, r.input_at ?? r.created_at, r.tanggal_keluar)}</td>
                     <td className="px-4 py-2.5 font-mono text-xs text-[var(--text-secondary)]">{r.kode}</td>
                     <td className="col-grow px-4 py-2.5">{r.nama}</td>
@@ -222,7 +222,7 @@ export function StockOutPage({ embedded = false }: { embedded?: boolean }) {
                           {canEditRow(user, "GUDANG", r) && (<button
                             onClick={() => setEditing(r)}
                             title="Edit"
-                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                            className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                           >
                             <Pencil size={14} />
                           </button>)}

@@ -270,7 +270,7 @@ export function LedgerHistory({ scope, type, refreshKey, onCopy }: { scope: Stoc
                               <button
                                 onClick={() => onCopy(r)}
                                 title="Salin: buka form dengan isian transaksi ini"
-                                className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                                className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                               >
                                 <Copy size={14} />
                               </button>
@@ -278,7 +278,7 @@ export function LedgerHistory({ scope, type, refreshKey, onCopy }: { scope: Stoc
                             {canEditRow(user, isKlinik ? "KLINIK" : "GUDANG", r) && (<button
                               onClick={() => setEditing(r)}
                               title="Edit transaksi"
-                              className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+                              className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                             >
                               <Pencil size={14} />
                             </button>)}

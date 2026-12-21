@@ -7,7 +7,7 @@ import { EvidenceInput, EvidenceLink } from "./EvidenceInput";
 import { PasienAutocomplete } from "./PasienAutocomplete";
 import { JENIS_KUNJUNGAN, MAX_TERAPI, STATUS_PASIEN, hariOf, kodeTglOf, periodeOf, usiaOf } from "../lib/kunjungan";
 
-const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-[var(--bg-card)] disabled:bg-[#f8fafc] disabled:text-[var(--text-muted)]";
+const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-[var(--bg-card)] disabled:bg-[var(--bg-zebra)] disabled:text-[var(--text-muted)]";
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -67,7 +67,7 @@ function Toggle<T extends string | boolean>({ value, options, onChange }: { valu
           key={String(o.v)}
           type="button"
           onClick={() => onChange(o.v)}
-          className={`text-sm py-2 ${value === o.v ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+          className={`text-sm py-2 ${value === o.v ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
         >
           {o.label}
         </button>
@@ -214,7 +214,7 @@ export function KunjunganModal({ klinik, kunjungan, onClose, onSaved }: { klinik
                     key={j}
                     type="button"
                     onClick={() => set("jenis_kunjungan", j)}
-                    className={`text-sm py-2 ${f.jenis_kunjungan === j ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[#f1f5f9]"}`}
+                    className={`text-sm py-2 ${f.jenis_kunjungan === j ? "bg-[var(--primary)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
                   >
                     {j}
                   </button>
@@ -424,11 +424,11 @@ export function KunjunganModal({ klinik, kunjungan, onClose, onSaved }: { klinik
         <div className="px-5 py-3 border-t border-[var(--border)] space-y-2">
           {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+            <button onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
               Batal
             </button>
             {!isEdit && (
-              <button onClick={() => save(true)} disabled={saving} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[#f4f6f9] disabled:opacity-50">
+              <button onClick={() => save(true)} disabled={saving} className="px-4 py-2 text-sm rounded-md border border-[var(--border)] bg-white text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50">
                 Simpan & input pasien berikutnya
               </button>
             )}

@@ -105,7 +105,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
     }
   };
 
-  const inputCls = "w-full text-sm rounded-lg border border-[var(--border)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1f6b45]/25";
+  const inputCls = "w-full text-sm rounded-lg border border-[var(--border)] px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/25";
   const labelCls = "text-xs font-medium text-[var(--text-secondary)] mb-1 block";
   const superAkun = role === "superuser";
 
@@ -117,7 +117,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
             <h3 className="font-bold text-base text-[var(--text-primary)]">{isEdit ? `Edit Akun: ${user.nama}` : "Tambah Akun Pengguna"}</h3>
             <p className="text-xs text-[var(--text-muted)]">Hak akses dibagi per bagian seperti menu di sidebar. Angka di tiap bagian = jumlah yang dicentang.</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[#f1f5f9] hover:text-[var(--text-primary)]">
+          <button onClick={onClose} className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]">
             <X size={18} />
           </button>
         </div>
@@ -221,7 +221,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                         key={t.label}
                         type="button"
                         onClick={() => setPerms((cur) => [...cur.filter((p) => !isModulePerm(p)), ...t.perms])}
-                        className="text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-white hover:bg-[#f4f6f9]"
+                        className="text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-white hover:bg-[var(--bg-subtle)]"
                       >
                         {t.label}
                       </button>
@@ -232,7 +232,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                         type="button"
                         title="Tambahkan ke modul yang sudah dicentang (atau semua modul kalau belum ada)"
                         onClick={() => setPerms((cur) => addOpnamePerm(cur, t.action))}
-                        className="text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-white hover:bg-[#f4f6f9]"
+                        className="text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-white hover:bg-[var(--bg-subtle)]"
                       >
                         {t.label}
                       </button>
@@ -241,7 +241,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                   <div className="overflow-x-auto border border-[var(--border-soft)] rounded-lg">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="bg-[#f4f6f9] text-[11px] uppercase tracking-wide text-[var(--text-secondary)]">
+                        <tr className="bg-[var(--bg-subtle)] text-[11px] uppercase tracking-wide text-[var(--text-secondary)]">
                           <th className="text-left px-3 py-2 font-semibold">Modul</th>
                           {ACTIONS.map((a) => (
                             <th key={a.key} className="px-2 py-2 font-semibold text-center">
@@ -253,7 +253,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                       </thead>
                       <tbody className="divide-y divide-[var(--border-soft)]">
                         {MODULES.map((m) => (
-                          <tr key={m} className="hover:bg-[#fafbfc]">
+                          <tr key={m} className="hover:bg-[var(--bg-zebra)]">
                             <td className="px-3 py-2.5 font-semibold text-[var(--text-primary)]">{MODULE_LABELS[m]}</td>
                             {ACTIONS.map((a) => (
                               <td key={a.key} className="px-2 py-2.5 text-center">
@@ -263,7 +263,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                                     aria-label={`${MODULE_LABELS[m]} ${a.label}`}
                                     checked={perms.includes(modulePerm(m, a.key))}
                                     onChange={() => toggleModule(m, a.key)}
-                                    className="w-4 h-4 cursor-pointer accent-[#1f6b45]"
+                                    className="w-4 h-4 cursor-pointer accent-[var(--primary)]"
                                   />
                                 ) : (
                                   <span className="text-[var(--text-muted)]">-</span>
@@ -276,7 +276,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                                 aria-label={`${MODULE_LABELS[m]} semua`}
                                 checked={MODULE_ACTIONS[m].every((a) => perms.includes(modulePerm(m, a)))}
                                 onChange={() => toggleRow(m)}
-                                className="w-4 h-4 cursor-pointer accent-[#1f6b45]"
+                                className="w-4 h-4 cursor-pointer accent-[var(--primary)]"
                               />
                             </td>
                           </tr>
@@ -314,7 +314,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
 
         <div className="px-5 py-3.5 border-t border-[var(--border-soft)] flex flex-wrap items-center gap-3">
           {error ? <p className="flex-1 text-sm text-[var(--accent-red)]">{error}</p> : <p className="flex-1 text-xs text-[var(--text-muted)]">{superAkun ? "Super User: semua akses" : `${estates.length} estate · ${perms.length} hak akses dicentang`}</p>}
-          <button onClick={onClose} className="text-sm px-4 py-2 rounded-lg border border-[var(--border)] bg-white hover:bg-[#f4f6f9]">
+          <button onClick={onClose} className="text-sm px-4 py-2 rounded-lg border border-[var(--border)] bg-white hover:bg-[var(--bg-subtle)]">
             Batal
           </button>
           <button onClick={submit} disabled={submitting} className="text-sm font-semibold px-5 py-2 rounded-lg bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50">
@@ -362,8 +362,8 @@ function Grup({ tab, perms, onToggle, onToggleGroup }: { tab: PermTab; perms: st
           >
             <div className="border border-[var(--border-soft)] rounded-lg divide-y divide-[var(--border-soft)]">
               {g.items.map((i) => (
-                <label key={i.key} className={`flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-[#fafbfc] ${perms.includes(i.key) ? "bg-[#f6fbf8]" : ""}`}>
-                  <input type="checkbox" checked={perms.includes(i.key)} onChange={() => onToggle(i.key)} className="mt-0.5 w-4 h-4 cursor-pointer accent-[#1f6b45]" />
+                <label key={i.key} className={`flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-[var(--bg-zebra)] ${perms.includes(i.key) ? "bg-[#f6fbf8]" : ""}`}>
+                  <input type="checkbox" checked={perms.includes(i.key)} onChange={() => onToggle(i.key)} className="mt-0.5 w-4 h-4 cursor-pointer accent-[var(--primary)]" />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-[var(--text-primary)]">{i.label}</span>
                     {i.ket && <span className="block text-xs text-[var(--text-muted)]">{i.ket}</span>}

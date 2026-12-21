@@ -15,7 +15,7 @@ export function OpnameLogButton({ module, estate, opnameId }: { module?: string;
     <>
       <button
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[#f1f5f9]"
+        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
       >
         <History size={16} /> Log
       </button>
@@ -70,7 +70,7 @@ function OpnameLogDialog({ module, estate, opnameId, onClose }: { module?: strin
               Buat, ubah tim, selesai hitung, ajukan, kembalikan, setujui, batal, hapus, dan koreksi stok hasil opname{estate ? ` · ${estate}` : ""}.
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[#e2e8f0]" title="Tutup">
+          <button onClick={onClose} className="p-1.5 rounded-md text-[var(--text-muted)] hover:bg-[var(--border-soft)]" title="Tutup">
             <X size={18} />
           </button>
         </div>

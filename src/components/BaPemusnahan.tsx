@@ -177,7 +177,7 @@ function waLink(j: BaJenis, ba: BeritaAcara) {
 const inputCls = "w-full text-sm rounded-md border border-[var(--border)] px-3 py-1.5 bg-white";
 const labelCls = "text-xs text-[var(--text-secondary)] mb-1 block";
 const btnPrimary = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-50";
-const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]";
+const btnOutline = "inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]";
 
 function Shell({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -188,7 +188,7 @@ function Shell({ title, subtitle, onClose, children, wide = false }: { title: st
             <h3 className="font-semibold text-[var(--text-primary)]">{title}</h3>
             {subtitle && <p className="text-xs text-[var(--text-muted)] mt-0.5">{subtitle}</p>}
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -280,7 +280,7 @@ export function BaForm({ jenis: j, items, onClose, onSaved }: { jenis: BaJenis; 
           </div>
           <div>
             <label className={labelCls}>Nomor berita acara</label>
-            <div className="text-sm rounded-md border border-dashed border-[var(--border)] px-3 py-1.5 text-[var(--text-muted)] bg-[#f8fafc]">Otomatis saat disimpan, mis. {j.contohNomor}</div>
+            <div className="text-sm rounded-md border border-dashed border-[var(--border)] px-3 py-1.5 text-[var(--text-muted)] bg-[var(--bg-zebra)]">Otomatis saat disimpan, mis. {j.contohNomor}</div>
           </div>
           <div>
             <label className={labelCls}>Rencana tanggal pemusnahan</label>
@@ -333,7 +333,7 @@ export function BaForm({ jenis: j, items, onClose, onSaved }: { jenis: BaJenis; 
               <p className="p-3 text-xs text-[var(--text-muted)]">Tidak ada barang disetujui yang belum masuk berita acara.</p>
             ) : (
               items.map((t) => (
-                <label key={t.id} className="flex items-start gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-[#f8fafc]">
+                <label key={t.id} className="flex items-start gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-[var(--bg-zebra)]">
                   <input
                     type="checkbox"
                     className="mt-1"
@@ -380,7 +380,7 @@ const STATUS: Record<BeritaAcara["status"], { label: string; cls: string }> = {
   MENUNGGU: { label: "Menunggu tanda tangan & persetujuan", cls: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]" },
   DISETUJUI: { label: "Disetujui, siap dimusnahkan", cls: "bg-[var(--accent-blue-bg)] border-[var(--accent-blue-border)] text-[var(--accent-blue)]" },
   SELESAI: { label: "Selesai, sudah dimusnahkan", cls: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]" },
-  BATAL: { label: "Batal", cls: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-muted)]" },
+  BATAL: { label: "Batal", cls: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-muted)]" },
 };
 
 // Jawaban WhatsApp: the manager / perwakilan answered YA (setuju) or TIDAK (tolak with the reason, the BA is
@@ -416,7 +416,7 @@ function SetujuModal({ ba, onClose, onDone }: { ba: BeritaAcara; onClose: () => 
     <button
       type="button"
       onClick={() => setJawab(v)}
-      className={`flex-1 text-sm px-3 py-2 rounded-md border font-medium ${jawab === v ? on : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[#f8fafc]"}`}
+      className={`flex-1 text-sm px-3 py-2 rounded-md border font-medium ${jawab === v ? on : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-zebra)]"}`}
     >
       {label}
     </button>
@@ -761,7 +761,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
                     {b.status === "BATAL" ? <span>Dibatalkan: {b.batal_alasan}</span> : <BaLangkah j={j} b={b} />}
                   </td>
                   <td className="px-3 py-2 text-right whitespace-nowrap space-x-1">
-                    <button onClick={() => cetakBa(j, b)} title="Cetak berita acara" className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[#f1f5f9]">
+                    <button onClick={() => cetakBa(j, b)} title="Cetak berita acara" className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
                       <Printer size={13} /> Cetak
                     </button>
                     {b.status === "MENUNGGU" && digital(b) && ttdLengkap(b) && canSetujui && (user?.role === "superuser" || b.ttd?.pj?.user_id !== user?.id) && (
@@ -773,7 +773,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
                       <button
                         onClick={() => setTandaTangan(b)}
                         title="Pelaksana dan kedua saksi memeriksa barang lalu tanda tangan, sebelum BA diajukan ke manager"
-                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded ${ttdLengkap(b) ? "border border-[var(--border)] hover:bg-[#f1f5f9]" : "bg-[var(--primary)] text-white hover:opacity-90"}`}
+                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded ${ttdLengkap(b) ? "border border-[var(--border)] hover:bg-[var(--bg-subtle)]" : "bg-[var(--primary)] text-white hover:opacity-90"}`}
                       >
                         <PenLine size={13} /> Tanda tangan{ttdLengkap(b) ? "" : ` (${TTD_MUSNAH.filter((k) => b.ttd?.[k]).length}/3)`}
                       </button>
@@ -789,7 +789,7 @@ export function BaDaftar({ jenis: j, items, reload, onChanged }: { jenis: BaJeni
                         >
                           <MessageCircle size={13} /> Kirim WA
                         </a>
-                        <button onClick={() => setSetuju(b)} title="Catat jawaban YA / TIDAK manager dengan capture WhatsApp-nya" className="text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => setSetuju(b)} title="Catat jawaban YA / TIDAK manager dengan capture WhatsApp-nya" className="text-xs px-2 py-1 rounded border border-[var(--border)] hover:bg-[var(--bg-subtle)]">
                           Catat jawaban WA
                         </button>
                       </>

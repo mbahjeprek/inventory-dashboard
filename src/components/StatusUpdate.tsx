@@ -48,7 +48,7 @@ const LEVEL_CLS: Record<string, string> = {
   ok: "bg-[var(--accent-green-bg)] text-[var(--accent-green)] border-[var(--accent-green-border)]",
   telat: "bg-[var(--accent-amber-bg)] text-[var(--accent-amber)] border-[var(--accent-amber-border)]",
   parah: "bg-[var(--accent-red-bg)] text-[var(--accent-red)] border-[var(--accent-red-border)]",
-  kosong: "bg-[#f8fafc] text-[var(--text-muted)] border-[var(--border)]",
+  kosong: "bg-[var(--bg-zebra)] text-[var(--text-muted)] border-[var(--border)]",
 };
 
 // Dashboard: estates x modules, the last date with data and how long ago, coloured by the limit.

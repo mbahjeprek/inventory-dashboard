@@ -1,32 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #eef2f7;
-  --bg-header: #1e3a5f;
-  --bg-sidebar: #1f6b45;
+  /* Agro theme: palm-leaf green on a soft cream page, warm neutrals, TBS yellow for warnings. */
+  --bg-page: #f6f5ef;
+  --bg-header: #1f4d36;
+  --bg-sidebar: #1f4d36;
   --bg-card: #ffffff;
-  --text-primary: #1a2634;
-  --text-secondary: #5b6b7c;
-  --text-muted: #94a3b8;
-  /* Lines of cards, tables and fields: firm enough to read the layout at a glance (was #e2e8f0); --border-soft for the
-     lines between rows inside a card. */
-  --border: #cbd5e1;
-  --border-soft: #e2e8f0;
+  /* Light fills: a table header / toolbar (--bg-subtle), a hovered or zebra row (--bg-hover / --bg-zebra). */
+  --bg-subtle: #f3f2ea;
+  --bg-hover: #eef5ef;
+  --bg-zebra: #fbfaf6;
+  --text-primary: #1f2a24;
+  --text-secondary: #55615a;
+  --text-muted: #8f978f;
+  /* Lines of cards, tables and fields; --border-soft for the lines between rows inside a card. */
+  --border: #d9d6c9;
+  --border-soft: #ebe8de;
 
-  /* The app's main colour (main buttons, the open tab, the picked option): Agro green. Blue stays for links and info. */
-  --primary: #1f6b45;
-  --accent-blue: #1e5bb5;
-  --accent-blue-bg: #e8f0fc;
-  --accent-blue-border: #bcd6f5;
-  --accent-green: #16a34a;
-  --accent-green-bg: #e7f7ed;
-  --accent-green-border: #b9ecc8;
-  --accent-amber: #d97706;
-  --accent-amber-bg: #fef3e2;
-  --accent-amber-border: #fbdca0;
-  --accent-red: #dc2626;
-  --accent-red-bg: #fdeaea;
-  --accent-red-border: #f6c2c2;
+  /* The app's main colour (main buttons, the open tab, the picked option): palm green. Blue stays for links and info. */
+  --primary: #2f7a4f;
+  --primary-dark: #1f4d36;
+  --accent-blue: #2563a8;
+  --accent-blue-bg: #ebf2fa;
+  --accent-blue-border: #c4d8ee;
+  --accent-green: #2f7a4f;
+  --accent-green-bg: #e9f4ec;
+  --accent-green-border: #bfdcc8;
+  --accent-amber: #b7790f;
+  --accent-amber-bg: #fbf3e0;
+  --accent-amber-border: #ecd29a;
+  --accent-red: #b83a2e;
+  --accent-red-bg: #fbecea;
+  --accent-red-border: #efc4be;
 }
 
 * {
@@ -35,7 +40,10 @@
 
 body {
   margin: 0;
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
+  font-family: "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* Figures line up in columns, so amounts read quickly. */
+  font-variant-numeric: tabular-nums;
   background: var(--bg-page);
   color: var(--text-primary);
 }
@@ -55,8 +63,8 @@ body {
   border-bottom: 1px solid var(--border-soft);
 }
 .grid-table thead th {
-  background: #f4f6f9;
-  color: #475467;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
   font-weight: 600;
   font-size: 11.5px;
   text-transform: uppercase;
@@ -67,10 +75,22 @@ body {
   border-bottom: 0;
 }
 .grid-table tbody tr:nth-child(even) {
-  background: #fafbfc;
+  background: var(--bg-zebra);
 }
 .grid-table tbody tr:hover {
-  background: #f1f7f3;
+  background: var(--bg-hover);
+}
+
+/* Cards and fields: soft corners and a faint shadow, focus ring in the main colour. */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  outline-offset: 0;
+  border-color: var(--primary);
+}
+::selection {
+  background: #cfe6d6;
 }
 
 /* iOS Safari zooms the page when focusing an input under 16px; keep phones at 16px. */
@@ -135,7 +155,7 @@ body {
   box-shadow: inset 0 -1px 0 var(--border);
 }
 .table-scroll.table-scroll .grid-table thead th {
-  box-shadow: inset 0 -1px 0 #b3d698;
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 :where(.table-scroll thead tr) {
   background-color: var(--bg-card);

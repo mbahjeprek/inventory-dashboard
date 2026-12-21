@@ -32,7 +32,7 @@ export function DokumenButton({ modul, estate }: { modul: string; estate: string
       <button
         onClick={() => setOpen((o) => !o)}
         title="Spreadsheet, Docs dan file terkait"
-        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[#f1f5f9]"
+        className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md border border-[var(--border)] bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
       >
         <FolderOpen size={16} /> Dokumen{rows.length > 0 && <span className="ml-0.5 min-w-5 h-5 px-1.5 rounded-full bg-[var(--accent-blue-bg)] text-[var(--accent-blue)] text-[11px] leading-5 text-center">{rows.length}</span>}
       </button>
@@ -53,7 +53,7 @@ export function DokumenButton({ modul, estate }: { modul: string; estate: string
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setOpen(false)}
-                    className="group flex items-center gap-2.5 px-3 py-2 hover:bg-[#f8fafc] border-b border-[var(--border)] last:border-0"
+                    className="group flex items-center gap-2.5 px-3 py-2 hover:bg-[var(--bg-zebra)] border-b border-[var(--border)] last:border-0"
                   >
                     <span className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center" style={{ background: j.bg, color: j.color }}>
                       <Icon size={16} />
@@ -74,7 +74,7 @@ export function DokumenButton({ modul, estate }: { modul: string; estate: string
           <Link
             to={`/dokumen?modul=${encodeURIComponent(modul)}&estate=${encodeURIComponent(estate)}`}
             onClick={() => setOpen(false)}
-            className="block px-3 py-2 text-xs text-center text-[var(--accent-blue)] bg-[#f8fafc] border-t border-[var(--border)] hover:underline"
+            className="block px-3 py-2 text-xs text-center text-[var(--accent-blue)] bg-[var(--bg-zebra)] border-t border-[var(--border)] hover:underline"
           >
             Buka semua di Dokumen & Link
           </Link>

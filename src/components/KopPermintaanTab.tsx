@@ -27,7 +27,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 // refuses it with an alasan, after which it is fixed and sent again. Once approved only Tgl Masuk can still be recorded.
 
 const STATUS: Record<KopPermintaanStatus, { label: string; cls: string }> = {
-  DRAFT: { label: "Draft", cls: "bg-[#f1f5f9] border-[var(--border)] text-[var(--text-secondary)]" },
+  DRAFT: { label: "Draft", cls: "bg-[var(--bg-subtle)] border-[var(--border)] text-[var(--text-secondary)]" },
   DIAJUKAN: { label: "Menunggu HR", cls: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]" },
   DISETUJUI: { label: "Disetujui HR", cls: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)]" },
   DITOLAK: { label: "Ditolak HR", cls: "bg-[var(--accent-red-bg)] border-[var(--accent-red-border)] text-[var(--accent-red)]" },
@@ -100,7 +100,7 @@ export function KopPermintaanTab({ canInput, canEdit }: { canInput: boolean; can
         <div className="table-scroll">
           <table className="data-table text-sm w-full">
             <thead>
-              <tr className="bg-[#f8fafc] text-left text-xs uppercase text-[var(--text-secondary)]">
+              <tr className="bg-[var(--bg-zebra)] text-left text-xs uppercase text-[var(--text-secondary)]">
                 <th className="px-3 py-2.5">Nomor</th>
                 <th className="px-3 py-2.5">Tanggal</th>
                 <th className="px-3 py-2.5">Status</th>
@@ -141,14 +141,14 @@ export function KopPermintaanTab({ canInput, canEdit }: { canInput: boolean; can
                     <td className="col-grow px-3 py-2 text-xs text-[var(--text-secondary)]">{r.catatan || "-"}</td>
                     <td className="px-3 py-2 text-xs whitespace-nowrap">{r.created_by || "-"}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button onClick={() => cetak(r.id)} title="Cetak" className="p-1.5 rounded text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                      <button onClick={() => cetak(r.id)} title="Cetak" className="p-1.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                         <Printer size={15} />
                       </button>
-                      <button onClick={() => setBuka(r.id)} title={canInput ? "Buka / ubah" : "Lihat"} className="p-1.5 rounded text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+                      <button onClick={() => setBuka(r.id)} title={canInput ? "Buka / ubah" : "Lihat"} className="p-1.5 rounded text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
                         <Pencil size={15} />
                       </button>
                       {canEdit && (r.status !== "DISETUJUI" || user?.role === "superuser") && (
-                        <button onClick={() => setHapus(r)} title="Hapus" className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[#f1f5f9]">
+                        <button onClick={() => setHapus(r)} title="Hapus" className="p-1.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[var(--bg-subtle)]">
                           <Trash2 size={15} />
                         </button>
                       )}
@@ -336,7 +336,7 @@ export function PermintaanForm({
             </h3>
             <p className="text-xs text-[var(--text-muted)] mt-0.5">Ketik kode / nama barang (atau barang baru di luar daftar). Jenis, satuan dan isi diambil dari permintaan terakhir barang itu.</p>
           </div>
-          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[#f1f5f9] text-[var(--text-muted)]">
+          <button onClick={onClose} title="Tutup" className="p-1 rounded hover:bg-[var(--bg-subtle)] text-[var(--text-muted)]">
             <X size={18} />
           </button>
         </div>
@@ -345,7 +345,7 @@ export function PermintaanForm({
         ) : (
           <div className="p-5 space-y-4">
             {tersimpan && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs rounded-md border border-[var(--border)] bg-[#f8fafc] px-3 py-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs rounded-md border border-[var(--border)] bg-[var(--bg-zebra)] px-3 py-2">
                 <StatusPermintaan status={sign.status} />
                 {sign.approval.dibuat && (
                   <span>
@@ -497,7 +497,7 @@ export function PermintaanForm({
                         )}
                         <td className="py-1 pt-1.5">
                           {!ro && (
-                            <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Hapus baris" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[#f1f5f9]">
+                            <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} title="Hapus baris" className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--accent-red)] hover:bg-[var(--bg-subtle)]">
                               <Trash2 size={14} />
                             </button>
                           )}

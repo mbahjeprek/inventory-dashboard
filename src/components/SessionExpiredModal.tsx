@@ -61,7 +61,7 @@ export function SessionExpiredModal() {
           readOnly={!!user}
           placeholder="Username"
           autoComplete="username"
-          className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 read-only:bg-[#f8fafc] read-only:text-[var(--text-secondary)]"
+          className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 read-only:bg-[var(--bg-zebra)] read-only:text-[var(--text-secondary)]"
         />
         <input
           type="password"

@@ -200,7 +200,7 @@ export function ChatWidget() {
           <button
             key={t.id}
             onClick={() => buka(t.room_id)}
-            className="w-full text-left rounded-lg border border-[var(--accent-blue-border)] bg-[var(--bg-card)] shadow-lg px-3 py-2 hover:bg-[#f8fafc]"
+            className="w-full text-left rounded-lg border border-[var(--accent-blue-border)] bg-[var(--bg-card)] shadow-lg px-3 py-2 hover:bg-[var(--bg-zebra)]"
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-blue)]">
               <MessageCircle size={13} /> {t.dari}
@@ -307,7 +307,7 @@ function DaftarRoom({ onPilih, onBaru, onGrup, onClose }: { onPilih: (id: number
           </div>
         ) : (
           shown.map((r) => (
-            <button key={r.id} onClick={() => onPilih(r.id)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[#f8fafc]">
+            <button key={r.id} onClick={() => onPilih(r.id)} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[var(--bg-zebra)]">
               <Avatar nama={r.nama} jenis={r.jenis} online={r.lawan_online} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -446,7 +446,7 @@ function Percakapan({ roomId, onBack, onRead }: { roomId: number; onBack: () => 
   return (
     <>
       <Header title={room?.nama ?? "..."} sub={room ? (room.jenis === "DM" ? (room.lawan_online ? "online" : "pesan pribadi") : room.jenis === "ESTATE" ? "semua pengguna estate ini" : `${room.n_member} anggota`) : ""} onBack={onBack} />
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 bg-[#f4f6f9]">
+      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1.5 bg-[var(--bg-subtle)]">
         {msgs === null ? (
           <p className="text-sm text-[var(--text-muted)] p-2">Memuat...</p>
         ) : !msgs.length ? (
@@ -522,13 +522,13 @@ function Percakapan({ roomId, onBack, onRead }: { roomId: number; onBack: () => 
       {error && <p className="px-3 pt-1 text-xs text-[var(--accent-red)]">{error}</p>}
       <div className="flex items-end gap-1.5 p-2 border-t border-[var(--border)]">
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pilihFoto(e.target.files?.[0])} />
-        <button onClick={() => fileRef.current?.click()} disabled={busy} title="Kirim foto" className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[#f1f5f9]">
+        <button onClick={() => fileRef.current?.click()} disabled={busy} title="Kirim foto" className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]">
           <ImagePlus size={18} />
         </button>
         <button
           onClick={() => setLampirHalaman((v) => !v)}
           title={`Tautkan halaman ini (${halamanLabel(halaman)})`}
-          className={`p-2 rounded-md hover:bg-[#f1f5f9] ${lampirHalaman ? "text-[var(--accent-blue)]" : "text-[var(--text-secondary)]"}`}
+          className={`p-2 rounded-md hover:bg-[var(--bg-subtle)] ${lampirHalaman ? "text-[var(--accent-blue)]" : "text-[var(--text-secondary)]"}`}
         >
           <Link2 size={18} />
         </button>
@@ -583,7 +583,7 @@ function ChatBaru({ onBack, onPilih }: { onBack: () => void; onPilih: (id: numbe
           <p className="p-4 text-sm text-[var(--text-muted)]">Memuat...</p>
         ) : (
           shown.map((u) => (
-            <button key={u.id} onClick={() => mulai(u.id)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-[#f8fafc]">
+            <button key={u.id} onClick={() => mulai(u.id)} className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-[var(--bg-zebra)]">
               <Avatar nama={u.nama || u.username} online={u.online} />
               <div className="min-w-0">
                 <div className="text-sm text-[var(--text-primary)] truncate">{u.nama || u.username}</div>
@@ -629,7 +629,7 @@ function GrupBaru({ onBack, onDibuat }: { onBack: () => void; onDibuat: (id: num
       </div>
       <div className="flex-1 overflow-y-auto divide-y divide-[var(--border)]">
         {(users ?? []).map((u) => (
-          <label key={u.id} className="flex items-center gap-2.5 px-3 py-2 hover:bg-[#f8fafc] cursor-pointer">
+          <label key={u.id} className="flex items-center gap-2.5 px-3 py-2 hover:bg-[var(--bg-zebra)] cursor-pointer">
             <input
               type="checkbox"
               checked={pilih.has(u.id)}
