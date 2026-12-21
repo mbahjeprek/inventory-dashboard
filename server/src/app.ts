@@ -4578,7 +4578,7 @@ app.get("/api/klinik-laporan/kunjungan", async (req, res) => {
 // Periode, Kode tgl, Hari and Usia follow from the dates; the obat given (Terapi 1-20) are report only
 // and do not move stock.
 const JENIS_KUNJUNGAN = ["Rawat Jalan", "MCU", "Kontrol", "Rawat Inap"];
-const STATUS_PASIEN = ["Pekerja", "Istri", "Anak", "Lainnya"];
+const STATUS_PASIEN = ["Pekerja", "Istri", "Suami", "Anak", "Lainnya"];
 function kunjunganPayload(b: any): { data?: Record<string, any>; obat?: { obat_kode: string; nama_obat: string; qty: number | null; satuan: string; buka_baru: boolean }[]; error?: string } {
   const t = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
   const tanggal_iso = t(b.tanggal_iso);

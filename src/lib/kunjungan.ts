@@ -3,7 +3,7 @@
 export const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 export const JENIS_KUNJUNGAN = ["Rawat Jalan", "MCU", "Kontrol", "Rawat Inap"];
-export const STATUS_PASIEN = ["Pekerja", "Istri", "Anak", "Lainnya"];
+export const STATUS_PASIEN = ["Pekerja", "Istri", "Suami", "Anak", "Lainnya"];
 // Terapi rows a kunjungan may have (was 8, the Daily Report sheet's columns; raised 2026-11-21 on request, a patient
 // can get more). Excel / Cetak keep 8 columns and add more only when a visit in the list has more.
 export const MAX_TERAPI = 20;

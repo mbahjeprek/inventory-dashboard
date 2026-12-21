@@ -278,7 +278,7 @@ export function KunjunganModal({ klinik, kunjungan, onClose, onSaved }: { klinik
                 className={inputCls}
               />
             </Field>
-            <Field label="Nama Yang Menanggung" span={2} hint="Untuk Istri / Anak: nama pekerja yang menanggung">
+            <Field label="Nama Yang Menanggung" span={2} hint="Untuk Istri / Suami / Anak: nama pekerja yang menanggung">
               <KaryawanAutocomplete estate={klinik} value={f.penanggung} onChange={(v) => set("penanggung", v)} placeholder="nama pekerja" />
             </Field>
             <Field label="Jabatan">
