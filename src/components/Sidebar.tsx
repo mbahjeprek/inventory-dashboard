@@ -6,6 +6,7 @@ import {
   Fuel,
   Truck,
   ChevronDown,
+  Search,
   ChevronsLeft,
   ChevronsRight,
   LogOut,
@@ -24,7 +25,6 @@ import {
   MapPin,
   Grid3x3,
   Map as MapIcon,
-  Check,
   ShoppingBasket,
   FolderOpen,
   HardHat,
@@ -173,39 +173,22 @@ function NavRow({
     <NavLink
       to={to}
       end={to === "/"}
-      title={minimized ? label : undefined}
-      className={`group relative flex items-center rounded-xl transition-all duration-200 ease-out ${
-        minimized ? "justify-center p-1.5" : `gap-3 px-2 ${active ? "py-2.5" : "py-1.5"}`
-      } ${active ? "bg-white text-[var(--primary-dark)] shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
+      title={minimized ? label : subtitle}
+      className={`group relative flex items-center rounded-lg transition-colors duration-150 ${minimized ? "justify-center h-10" : "gap-2.5 pl-3 pr-2 h-9"} ${
+        active ? "bg-white/[0.14] text-white" : "text-white/75 hover:bg-white/[0.07] hover:text-white"
+      }`}
     >
-      <span
-        className={`relative shrink-0 flex items-center justify-center rounded-lg transition-all duration-200 ${
-          active ? "w-8 h-8 bg-[var(--accent-green-bg)]" : "w-8 h-8"
-        }`}
-      >
-        <Icon size={17} className="transition-colors duration-200" style={{ color: active ? "#2f7a4f" : tone, opacity: active ? 1 : 0.85 }} />
+      {/* the open page: a gold bar on the left edge */}
+      {active && <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-[#e0b84c]" />}
+      <span className="relative shrink-0 flex items-center justify-center">
+        <Icon size={17} strokeWidth={active ? 2.2 : 1.9} style={{ color: active ? "#f3d27a" : tone, opacity: active ? 1 : 0.8 }} />
         {minimized && !!badge && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-[#ef4444] text-[10px] font-bold leading-4 text-center text-white">
-            {badge}
-          </span>
+          <span className="absolute -top-2 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#d9483b] text-[10px] font-bold leading-4 text-center text-white">{badge}</span>
         )}
       </span>
-      {!minimized && (
-        <span className="flex-1 min-w-0">
-          <span className={`block leading-tight transition-all duration-200 ${active ? "text-[15px] font-bold" : "text-sm font-semibold"}`}>
-            {label}
-          </span>
-          {subtitle && (
-            <span className={`grid transition-all duration-200 ease-out ${active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-              <span className="overflow-hidden">
-                <span className="block text-[11px] leading-tight mt-0.5 text-[var(--primary-dark)]/70 font-normal">{subtitle}</span>
-              </span>
-            </span>
-          )}
-        </span>
-      )}
+      {!minimized && <span className={`flex-1 min-w-0 truncate text-[13.5px] ${active ? "font-semibold" : "font-medium"}`}>{label}</span>}
       {!minimized && !!badge && (
-        <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-[#ef4444] text-[11px] font-bold leading-5 text-center text-white">{badge}</span>
+        <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-[#d9483b] text-[11px] font-bold leading-5 text-center text-white">{badge}</span>
       )}
     </NavLink>
   );
@@ -294,7 +277,12 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   const usable = (code: string) => shownEstates.includes(code) || (code === ALL && multi);
   const activeEstate = current && usable(current.estate) ? current.estate : usable(chosenEstate) ? chosenEstate : shownEstateList[0]?.code;
   const activeEstateLabel = activeEstate === ALL ? "Semua estate" : (ESTATES.find((e) => e.code === activeEstate)?.label ?? "");
-  const [estateMenuOpen, setEstateMenuOpen] = useState(false);
+  // Cari menu: narrows every section to the menus whose name (or note) has the words typed.
+  const [cariMenu, setCariMenu] = useState("");
+  const cocok = (it: NavItem) => {
+    const q = cariMenu.trim().toLowerCase();
+    return !q || `${it.label} ${it.subtitle ?? ""}`.toLowerCase().includes(q);
+  };
 
   useEffect(() => {
     if (!current) return;
@@ -333,7 +321,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
       } md:translate-x-0`}
     >
       <div
-        className={`flex items-center py-5 mb-2 border-b border-white/10 ${
+        className={`flex items-center py-4 mb-3 border-b border-white/10 ${
           minimized ? "flex-col gap-3 justify-center px-0" : "justify-between px-5 gap-2"
         }`}
       >
@@ -360,22 +348,47 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
         </button>
       </div>
 
-      <nav className="flex-1 px-3 space-y-4 overflow-y-auto overflow-x-hidden">
+      {!minimized && (
+        <div className="px-3 pb-2">
+          <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-white/[0.08] focus-within:bg-white/[0.12] focus-within:ring-1 focus-within:ring-white/25">
+            <Search size={15} className="shrink-0 text-white/50" />
+            <input
+              value={cariMenu}
+              onChange={(e) => setCariMenu(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setCariMenu("")}
+              placeholder="Cari menu..."
+              className="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder:text-white/45 outline-none !border-0 focus-visible:!outline-none"
+            />
+            {cariMenu && (
+              <button onClick={() => setCariMenu("")} title="Hapus" className="text-white/50 hover:text-white">
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <nav className="flex-1 px-3 pb-3 space-y-3 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent]">
         {visibleSections.map((section, i) => {
           // Sections start closed (except Inventory, or the only section an account has, e.g. Koperasi) so the
           // sidebar stays short; a closed section that holds the current page shows a dot so it's still clear where you are.
           const isOpen =
-            minimized || !section.collapsible
+            minimized || !!cariMenu || !section.collapsible
               ? true
               : !(groupCollapsed[section.title!] ?? (section.title !== "Inventory" && visibleSections.filter((x) => x.title).length > 1));
           const hasActive =
             section.items.some((it) => isPathActive(it.to, location.pathname) || !!it.children?.some((c) => isPathActive(c.to, location.pathname))) ||
             (section.title === "Inventory" && !!current);
 
+          if (
+            cariMenu &&
+            !section.items.some((it) => cocok(it) || it.children?.some(cocok)) &&
+            !(section.title === "Inventory" && moduleLinks.some((m) => cocok({ to: "", label: m.title, icon: m.icon, subtitle: m.subtitle })))
+          )
+            return null;
           return (
-            <div key={section.title ?? i} className="space-y-1">
+            <div key={section.title ?? i} className="space-y-0.5">
               {section.title && !minimized && !section.collapsible && (
-                <div className="flex items-center gap-2 px-2 pt-1 pb-1 text-[10px] font-semibold tracking-[0.14em] text-white/50 uppercase">
+                <div className="flex items-center gap-2 px-3 pt-2 pb-1 text-[10px] font-semibold tracking-[0.14em] text-white/45 uppercase">
                   <span className="shrink-0">{section.title}</span>
                   <span className="flex-1 h-px bg-white/10" />
                 </div>
@@ -386,71 +399,41 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                   onClick={() =>
                     setGroupCollapsed((c) => ({ ...c, [section.title!]: isOpen }))
                   }
-                  className="w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-[10px] font-semibold tracking-[0.14em] text-white/50 uppercase hover:text-white hover:bg-white/5"
+                  className="w-full flex items-center justify-between gap-2 px-3 pt-2 pb-1 rounded-md text-[10px] font-semibold tracking-[0.14em] text-white/45 uppercase hover:text-white"
                 >
                   <span className="flex items-center gap-2">
                       {section.title}
-                    {!isOpen && hasActive && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                    {!isOpen && hasActive && <span className="w-1.5 h-1.5 rounded-full bg-[#f3d27a]" />}
                   </span>
-                  <span className="flex-1 h-px bg-white/10" />
+                  <span className="flex-1" />
                   <ChevronDown size={12} className={`transition-transform ${isOpen ? "" : "-rotate-90"}`} />
                 </button>
               )}
 
-              {isOpen && section.title === "Inventory" && shownEstateList.length > 1 && (
-                <div className="pb-1">
-                  <button
-                    onClick={() => setEstateMenuOpen((o) => !o)}
-                    title="Pilih estate"
-                    className={`w-full flex items-center rounded-md bg-white/10 hover:bg-white/15 text-white transition-colors ${
-                      minimized ? "flex-col gap-0.5 py-1.5" : "gap-2 px-3 py-2"
-                    }`}
-                  >
-                    <MapPin size={minimized ? 14 : 16} className="shrink-0 text-[#b9f0c9]" />
-                    {minimized ? (
-                      <span className="text-[10px] font-semibold">{activeEstate === ALL ? "ALL" : activeEstateLabel.slice(0, 3).toUpperCase()}</span>
-                    ) : (
-                      <>
-                        <span className="flex-1 text-left text-sm">
-                          <span className="text-white/55 text-xs">Estate </span>
-                          <span className="font-semibold">{activeEstateLabel}</span>
-                        </span>
-                        <ChevronDown size={14} className={`transition-transform ${estateMenuOpen ? "rotate-180" : ""}`} />
-                      </>
-                    )}
-                  </button>
-                  {estateMenuOpen && (
-                    <div className="mt-1 py-1 rounded-md bg-black/15">
-                      {[{ code: ALL, label: "Semua estate" }, ...shownEstateList].map((e) => (
-                        <button
-                          key={e.code}
-                          onClick={() => {
-                            pickEstate(e.code);
-                            setEstateMenuOpen(false);
-                          }}
-                          className={`w-full flex items-center py-1.5 text-sm transition-colors ${
-                            minimized ? "justify-center text-[11px]" : "gap-2 pl-9 pr-3"
-                          } ${
-                            e.code === activeEstate
-                              ? "text-white font-semibold"
-                              : "text-white/65 hover:bg-white/10 hover:text-white"
-                          }`}
-                        >
-                          <span className={`flex-1 ${minimized ? "text-center" : "text-left"} ${e.code === ALL && !minimized ? "italic" : ""}`}>
-                            {minimized ? (e.code === ALL ? "ALL" : e.label.slice(0, 3).toUpperCase()) : e.label}
-                          </span>
-                          {!minimized && e.code === activeEstate && <Check size={14} className="text-[#b9f0c9]" />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              {isOpen && !cariMenu && section.title === "Inventory" && shownEstateList.length > 1 && (
+                <div className={minimized ? "pb-1 space-y-0.5" : "flex flex-wrap gap-1 px-1 pb-1.5"}>
+                  {[{ code: ALL, label: "Semua" }, ...shownEstateList].map((e) => {
+                    const on = e.code === activeEstate;
+                    return (
+                      <button
+                        key={e.code}
+                        onClick={() => pickEstate(e.code)}
+                        title={e.code === ALL ? "Semua estate" : `Estate ${e.label}`}
+                        className={`rounded-md text-[11px] font-semibold transition-colors ${minimized ? "w-full py-1" : "px-2 py-1"} ${
+                          on ? "bg-[#f3d27a] text-[var(--primary-dark)]" : "bg-white/[0.08] text-white/70 hover:bg-white/15 hover:text-white"
+                        }`}
+                      >
+                        {minimized ? (e.code === ALL ? "ALL" : e.label.slice(0, 3).toUpperCase()) : e.label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
               {isOpen &&
                 section.title === "Inventory" &&
                 activeEstate &&
-                moduleLinks.map((m) => (
+                moduleLinks.filter((m) => cocok({ to: "", label: m.title, icon: m.icon, subtitle: m.subtitle })).map((m) => (
                   <NavRow
                     key={m.key}
                     to={pathFor(m, activeEstate)}
@@ -466,21 +449,21 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               {isOpen &&
                 section.items.map((it) => {
                   if (!it.children) return null;
+                  const anak = cocok(it) ? it.children : it.children.filter(cocok);
+                  if (!anak.length) return null;
                   const anakAktif = it.children.some((c) => isPathActive(c.to, location.pathname));
-                  const buka = minimized || (subOpen[it.to] ?? anakAktif);
+                  const buka = minimized || !!cariMenu || (subOpen[it.to] ?? anakAktif);
                   return (
                     <div key={it.to}>
                       {!minimized && (
                         <button
                           onClick={() => setSubOpen((o) => ({ ...o, [it.to]: !buka }))}
-                          className={`group w-full flex items-center gap-3 px-2 py-1.5 rounded-xl text-sm font-semibold transition-colors ${
-                            anakAktif || buka ? "text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+                          className={`group w-full flex items-center gap-2.5 pl-3 pr-2 h-9 rounded-lg text-[13.5px] font-medium transition-colors ${
+                            anakAktif || buka ? "text-white" : "text-white/75 hover:bg-white/[0.07] hover:text-white"
                           }`}
                         >
-                          <span className="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center">
-                            <it.icon size={17} className="text-white/85" />
-                          </span>
-                          <span className="flex-1 text-left">{it.label}</span>
+                          <it.icon size={17} strokeWidth={1.9} className="shrink-0 text-white/80" />
+                          <span className="flex-1 text-left truncate">{it.label}</span>
                           <span className="text-[10px] text-white/50">{it.children.length} estate</span>
                           {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           <ChevronDown size={14} className={`transition-transform ${buka ? "" : "-rotate-90"}`} />
@@ -488,7 +471,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                       )}
                       {buka && (
                         <div className={minimized ? "space-y-1" : "ml-6 pl-2 mt-1 mb-1 border-l-2 space-y-0.5"} style={minimized ? undefined : { borderColor: "rgba(255,255,255,0.18)" }}>
-                          {it.children.map((c) => (
+                          {anak.map((c) => (
                             <NavRow
                               key={c.to}
                               {...c}
@@ -505,7 +488,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                 })}
 
               {isOpen &&
-                section.items.filter((it) => !it.children).map((it) => (
+                section.items.filter((it) => !it.children && cocok(it)).map((it) => (
                   <NavRow
                     key={it.to}
                     {...it}
