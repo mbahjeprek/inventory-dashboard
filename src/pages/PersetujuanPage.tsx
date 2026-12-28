@@ -79,7 +79,7 @@ export function PersetujuanPage() {
   if (open !== null) return <Detail id={open} onBack={() => setOpen(null)} />;
   if (openSb !== null) return <SuratBarangDetail id={openSb} onBack={() => setOpenSb(null)} />;
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Persetujuan</h1>
         <p className="text-sm text-[var(--text-secondary)]">Dokumen yang menunggu tanda tangan / persetujuan Anda.</p>
@@ -89,7 +89,7 @@ export function PersetujuanPage() {
       <OpnameTtdSaya />
       {bolehKoreksi && <KoreksiPengajuanList />}
       {bolehKop && (
-        <section className={SEKSI}>
+        <section className={`${SEKSI} ${kopMenunggu.length ? "" : "order-last"}`}>
           <h2 className={SEKSI_JUDUL}>
             Permintaan Barang Koperasi{" "}
             {kopMenunggu.length > 0 && <span className="ml-1 text-xs font-normal text-[var(--accent-amber)]">{kopMenunggu.length} menunggu</span>}
@@ -157,7 +157,7 @@ export function PersetujuanPage() {
         />
       )}
       {bolehBa && (
-        <section className={SEKSI}>
+        <section className={`${SEKSI} ${bas?.length ? "" : "order-last"}`}>
           <h2 className={SEKSI_JUDUL}>
             Berita Acara Pemusnahan{" "}
             {bas && bas.length > 0 && <span className="ml-1 text-xs font-normal text-[var(--accent-amber)]">{bas.length} menunggu</span>}
@@ -277,7 +277,7 @@ export function PersetujuanPage() {
         </section>
       )}
       {bolehPermintaan && (
-        <section className={SEKSI}>
+        <section className={`${SEKSI} ${rows?.length ? "" : "order-last"}`}>
           <h2 className={SEKSI_JUDUL}>
             Permintaan Obat <span className="ml-1 text-xs font-normal text-[var(--text-muted)]">4 tanda tangan, urutan bebas</span>
           </h2>

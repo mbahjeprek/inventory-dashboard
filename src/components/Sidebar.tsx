@@ -351,7 +351,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
     {mobileOpen && <div className="md:hidden fixed inset-0 z-40 bg-black/40" onClick={onMobileClose} />}
     <aside
       className={`${
-        minimized ? "w-[68px]" : "w-[260px] md:w-[220px]"
+        minimized ? "w-[68px]" : "w-[260px] md:w-[240px]"
       } shrink-0 bg-[var(--bg-sidebar)] text-white flex flex-col h-screen top-0 z-50 fixed left-0 md:sticky transition-[width,transform] duration-200 ${
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       } md:translate-x-0`}
@@ -499,14 +499,14 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                       {!minimized && (
                         <button
                           onClick={() => setSubOpen((o) => ({ ...o, [it.to]: !buka }))}
+                          title={`${it.label} · ${it.children.length} estate`}
                           className={`group w-full flex items-center gap-2.5 pl-3 pr-2 h-9 rounded-lg text-[13.5px] font-medium transition-colors ${
                             anakAktif || buka ? "text-white" : "text-white/75 hover:bg-white/[0.07] hover:text-white"
                           }`}
                         >
                           <it.icon size={17} strokeWidth={1.9} className="shrink-0 text-white/80" />
                           <span className="flex-1 text-left truncate">{it.label}</span>
-                          <span className="text-[10px] text-white/50">{it.children.length} estate</span>
-                          {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                                                    {!buka && anakAktif && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           <ChevronDown size={14} className={`transition-transform ${buka ? "" : "-rotate-90"}`} />
                         </button>
                       )}

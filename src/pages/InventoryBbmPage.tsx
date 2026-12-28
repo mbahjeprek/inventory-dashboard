@@ -1,3 +1,4 @@
+import { estateLabel } from "../lib/permintaanSurat";
 import { Link } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { Search, ChevronLeft, ChevronRight, Fuel, Droplet, PackagePlus, Pencil, Trash2, ListPlus, FileText, UserRound, Siren, Car } from "lucide-react";
@@ -247,7 +248,7 @@ export function InventoryBbmPage({ lokasiLock }: { lokasiLock?: string } = {}) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            Inventory BBM{lokasiLock ? ` - ${lokasiLock}` : ""}
+            Inventory BBM{lokasiLock ? ` - ${estateLabel(lokasiLock)}` : ""}
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">Monitoring stok & histori pemakaian Solar, Bensin dan Bensin Campur per lokasi</p>
         </div>

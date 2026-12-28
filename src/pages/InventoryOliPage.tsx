@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { estateLabel } from "../lib/permintaanSurat";
 import { useEffect, useState, useRef } from "react";
 import { Search, ChevronLeft, ChevronRight, Droplet, PackagePlus, ListPlus, Pencil, Trash2 } from "lucide-react";
 import { api, errorText, type OliRecord, type OliSummary } from "../lib/api";
@@ -165,7 +166,7 @@ export function InventoryOliPage({ estate }: { estate: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Oli - {estate}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Oli - {estateLabel(estate)}</h1>
           <p className="text-sm text-[var(--text-secondary)]">Monitoring stok, penerimaan & pemakaian oli per unit</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

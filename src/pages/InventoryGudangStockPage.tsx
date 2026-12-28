@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { estateLabel } from "../lib/permintaanSurat";
 import {
   Search,
   ChevronLeft,
@@ -262,7 +263,7 @@ export function InventoryGudangStockPage({ gudang }: { gudang: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Gudang - {gudang}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">Inventory Gudang - {estateLabel(gudang)}</h1>
           <p className="text-sm text-[var(--text-secondary)]">{total.toLocaleString("id-ID")} item barang</p>
         </div>
         {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
