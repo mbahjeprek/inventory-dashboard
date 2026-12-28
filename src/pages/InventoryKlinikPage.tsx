@@ -18,7 +18,9 @@ import {
   XCircle,
   CalendarClock,
   ArrowLeftRight,
+  FilePlus2,
 } from "lucide-react";
+import { EditObatModal } from "../components/EditObatModal";
 import { api, errorText, type KlinikStockItem, type KlinikSummary, type PickerItem, type LedgerTx } from "../lib/api";
 import { PinjamanCard } from "../components/PinjamanBanner";
 import { StatCard } from "../components/StatCard";
@@ -167,6 +169,10 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
   const canDelete = can(user, "klinik.delete");
   // "Transaksi" opens the Stok Masuk / Keluar / Koreksi form: shown when any of those is allowed.
   const canInput = can(user, "klinik.input");
+  // Obat / barang klinik baru (Master Obat, separate from barang gudang): kode filled in automatically.
+  const [obatBaru, setObatBaru] = useState<{ kategori: string[]; satuan: string[]; jenis: { kategori: string; jenis: string }[] } | null>(null);
+  const [obatBaruInfo, setObatBaruInfo] = useState("");
+  const bukaObatBaru = () => api.obatOptions().then(setObatBaru).catch(() => setObatBaru({ kategori: [], satuan: [], jenis: [] }));
   const canTx = canInput || user?.role === "superuser";
   // Aksi column: Riwayat (everyone), the per-row Transaksi shortcut plus Edit / Hapus.
   const showActions = true;
@@ -325,6 +331,11 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
             <LengkapiDataButton kind="klinik" estate={klinik} />
             <ActivityLogButton module="KLINIK" estate={klinik} />
           </MenuLainnya>
+          {canInput && (
+            <button onClick={bukaObatBaru} title="Tambah obat / barang klinik yang belum ada di daftar (kode otomatis)" className={btnBiasa}>
+              <FilePlus2 size={16} /> Obat/Barang Baru
+            </button>
+          )}
           {canInput && tab !== "laporan" && tab !== "permintaan" && (
             <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={btnBiasa}>
               <ListPlus size={16} /> Input Banyak
@@ -646,6 +657,27 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
           onSuccess={() => {
             setSelectedItem(null);
             setHistoryKey((k) => k + 1);
+            load();
+            loadSummary();
+          }}
+        />
+      )}
+
+      {obatBaruInfo && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-lg bg-[var(--primary-dark)] text-white text-sm px-4 py-2.5 shadow-lg">{obatBaruInfo}</div>
+      )}
+      {obatBaru && (
+        <EditObatModal
+          obat={null}
+          namaAwal={tab === "stok" ? search : ""}
+          kategoriOptions={obatBaru.kategori}
+          jenisOptions={obatBaru.jenis}
+          satuanOptions={obatBaru.satuan}
+          onClose={() => setObatBaru(null)}
+          onSuccess={() => {
+            setObatBaru(null);
+            setObatBaruInfo("Obat/barang baru tersimpan. Sekarang bisa dipilih di Catat Transaksi / Stock In.");
+            setTimeout(() => setObatBaruInfo(""), 6000);
             load();
             loadSummary();
           }}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { api, type Obat } from "../lib/api";
 
@@ -9,6 +9,7 @@ export function EditObatModal({
   kategoriOptions,
   jenisOptions,
   satuanOptions,
+  namaAwal,
   onClose,
   onSuccess,
 }: {
@@ -16,13 +17,15 @@ export function EditObatModal({
   kategoriOptions: string[];
   jenisOptions: { kategori: string; jenis: string }[];
   satuanOptions: string[];
+  /** Tambah: a name typed elsewhere (e.g. the Klinik search), so it doesn't have to be typed again. */
+  namaAwal?: string;
   onClose: () => void;
   onSuccess: () => void;
 }) {
   const isEdit = !!obat;
   const [form, setForm] = useState({
     kode: obat?.kode ?? "",
-    nama: obat?.nama ?? "",
+    nama: obat?.nama ?? (namaAwal ?? "").trim(),
     kategori: obat?.kategori ?? "",
     jenis: obat?.jenis ?? "",
     deskripsi: obat?.deskripsi ?? "",
@@ -41,6 +44,13 @@ export function EditObatModal({
   const [jenisBaru, setJenisBaru] = useState(false);
   const typingJenis = jenisBaru || (!!form.jenis && !jenisList.includes(form.jenis) && !jenisOptions.some((j) => j.jenis === form.jenis));
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // Tambah: the next kode is filled in already (it can still be changed).
+  useEffect(() => {
+    if (isEdit) return;
+    api.kodeObatBaru().then((r) => setForm((f) => (f.kode ? f : { ...f, kode: r.kode }))).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = async () => {
     if (!form.kode.trim() || !form.nama.trim()) {

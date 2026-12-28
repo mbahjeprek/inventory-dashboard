@@ -329,6 +329,9 @@ function requiredPerms(req: express.Request): Need {
   if (is(/^\/top-keluar$/)) return [q.source === "klinik" ? "klinik.view" : "gudang.view"];
   if (is(/^\/activity-log$/) && q.module === "SOP") return ["sop.view", "sop.edit", "sop.kunci"];
   if (is(/^\/activity-log$/)) return ACTIVITY_PERM[q.module] ? [`${ACTIVITY_PERM[q.module]}.view`] : "super";
+  // Klinik staff (Input Klinik) may add a new obat / barang klinik themselves, kode filled in automatically.
+  if (is(/^\/obat\/(options|kode-baru)$/) && m === "GET") return ["master.obat", "klinik.input"];
+  if (is(/^\/obat$/) && m === "POST") return ["master.obat", "klinik.input"];
   if (is(/^\/obat(\/|$)/)) return ["master.obat"];
   if (is(/^\/master-oli(\/|$)/)) return ["master.oli"];
   if (is(/^\/master-pupuk(\/|$)/)) return ["master.pupuk"];
@@ -4199,7 +4202,16 @@ const obatPayload = (body: any) => ({
   bhp: body.bhp === true,
 });
 
-app.get("/api/obat/options", requireSuperuser, async (_req, res) => {
+// Next free kode obat (OB- + 4 digits).
+const kodeObatBaru = async () => {
+  const r = await queryOne<{ m: number | null }>(`SELECT MAX(substring(kode from 4)::int) m FROM obat WHERE kode ~ '^OB-[0-9]+$'`, {});
+  return "OB-" + String((r?.m ?? 0) + 1).padStart(4, "0");
+};
+app.get("/api/obat/kode-baru", async (_req, res) => {
+  res.json({ kode: await kodeObatBaru() });
+});
+
+app.get("/api/obat/options", async (_req, res) => {
   const kategori = await queryMany<{ v: string }>("SELECT DISTINCT kategori v FROM obat WHERE kategori <> '' ORDER BY 1");
   const satuan = await queryMany<{ v: string }>("SELECT DISTINCT satuan v FROM obat WHERE satuan <> '' ORDER BY 1");
   const jenis = await queryMany<{ kategori: string; jenis: string }>("SELECT DISTINCT kategori, jenis FROM obat WHERE jenis <> '' ORDER BY 2");
@@ -4229,8 +4241,10 @@ app.get("/api/obat", requireSuperuser, async (req, res) => {
   res.json({ data, total: Number(total), page: parseInt(page), pageSize: limit });
 });
 
-app.post("/api/obat", requireSuperuser, async (req, res) => {
+app.post("/api/obat", async (req, res) => {
   const o = obatPayload(req.body);
+  // Kode left empty, or the suggested one taken meanwhile: the next free OB- code.
+  if (!o.kode || (/^OB-\d+$/.test(o.kode) && (await queryOne("SELECT 1 FROM obat WHERE kode = @kode", { kode: o.kode })))) o.kode = await kodeObatBaru();
   if (!o.kode || !o.nama) return res.status(400).json({ error: "Kode dan nama wajib diisi" });
   try {
     const row = await queryOne<{ id: number }>(
@@ -4239,7 +4253,7 @@ app.post("/api/obat", requireSuperuser, async (req, res) => {
       o
     );
     await logActivity(req, { module: "KLINIK", estate: null, aksi: "Tambah Obat", objek: `${o.kode} - ${o.nama}`, detail: `Kategori: ${o.kategori || "-"}; Satuan: ${o.satuan || "-"}${o.bhp ? "; Bahan habis pakai" : ""}` });
-    res.json({ success: true, id: row!.id });
+    res.json({ success: true, id: row!.id, kode: o.kode });
   } catch (e: any) {
     if (e.code === "23505") return res.status(409).json({ error: "Kode sudah digunakan obat lain" });
     throw e;

@@ -1506,6 +1506,7 @@ export const api = {
   gudangStockCorrection: (payload: { tanggal_iso?: string; gudang: string; item_kode: string; actual_qty: number; note?: string }) =>
     req<{ success: boolean; delta?: number; pending?: boolean }>("/api/gudang-stock/correction", { method: "POST", body: JSON.stringify(payload) }),
 
+  kodeObatBaru: () => req<{ kode: string }>("/api/obat/kode-baru"),
   obatOptions: () => req<{ kategori: string[]; satuan: string[]; jenis: { kategori: string; jenis: string }[] }>("/api/obat/options"),
 
   obat: (params: Record<string, string | number>) => {
