@@ -294,6 +294,7 @@ function requiredPerms(req: express.Request): Need {
   if (is(/^\/koreksi-pengajuan(\/|$)/)) return null;
   // items = the master barang list, which is also Nilam's gudang stock.
   if (is(/^\/items$/) && m === "GET") return ["gudang.view", "master.barang"];
+  if (is(/^\/items\/kode-baru$/)) return ["master.barang", "gudang.input"];
   if (is(/^\/items(\/\d+)?$/) && m !== "GET") return ["master.barang", `gudang.${act}`];
   if (is(/^\/satuan-options$/)) return ["gudang.view", "master.barang"];
   if (is(/^\/(summary|items|transactions|stock-in|stock-out|gudang-stock)(\/|$)/)) return [`gudang.${act}`];
@@ -935,6 +936,15 @@ app.get("/api/items", async (req, res) => {
   res.json({ data: items, total: Number(total), page: parseInt(page), pageSize: limit });
 });
 
+// Next free kode barang (AG + 4 digits), filled into Tambah Barang so nobody has to look it up.
+const kodeBarangBaru = async () => {
+  const r = await queryOne<{ m: number | null }>(`SELECT MAX(substring(kode from 3)::int) m FROM items WHERE kode ~ '^AG[0-9]+$'`, {});
+  return "AG" + String((r?.m ?? 0) + 1).padStart(4, "0");
+};
+app.get("/api/items/kode-baru", async (_req, res) => {
+  res.json({ kode: await kodeBarangBaru() });
+});
+
 app.get("/api/items/:id", requireEstate("NILAM"), async (req, res) => {
   const item = await queryOne("SELECT * FROM items WHERE id = @id", { id: req.params.id });
   if (!item) return res.status(404).json({ error: "Not found" });
@@ -947,7 +957,10 @@ app.get("/api/items/:id", requireEstate("NILAM"), async (req, res) => {
 
 // A new master barang: from Nilam's gudang page or by a Master Barang admin of any estate.
 app.post("/api/items", (req, res, next) => (req.user!.perms.includes("master.barang") ? next() : requireEstate("NILAM")(req, res, next)), async (req, res) => {
-  const { kode, nama, satuan, buffer_stock, alias } = req.body;
+  const { nama, satuan, buffer_stock, alias } = req.body;
+  // Kode left empty (or the suggested one taken meanwhile by someone else): the next free AG code.
+  let kode = String(req.body.kode ?? "").trim();
+  if (!kode || (/^AG\d+$/.test(kode) && (await queryOne("SELECT 1 FROM items WHERE kode = @kode", { kode })))) kode = await kodeBarangBaru();
   if (!kode || !String(kode).trim() || !nama || !String(nama).trim()) {
     return res.status(400).json({ error: "Kode dan nama wajib diisi" });
   }
@@ -970,7 +983,7 @@ app.post("/api/items", (req, res, next) => (req.user!.perms.includes("master.bar
       objek: `${String(kode).trim()} - ${String(nama).trim()}`,
       detail: `Satuan: ${satuan || "-"}; Buffer: ${buffer_stock ?? 0}`,
     });
-    res.json({ success: true, id: row!.id });
+    res.json({ success: true, id: row!.id, kode });
   } catch (e: any) {
     if (e.code === "23505") {
       return res.status(409).json({ error: "Kode sudah digunakan barang lain" });

@@ -1681,6 +1681,8 @@ export const api = {
     );
   },
 
+  kodeBarangBaru: () => req<{ kode: string }>("/api/items/kode-baru"),
+
   createItem: (payload: { kode: string; nama: string; satuan: string; buffer_stock: number; alias?: string }) =>
     req<{ success: boolean; id: number }>("/api/items", { method: "POST", body: JSON.stringify(payload) }),
 

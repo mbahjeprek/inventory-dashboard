@@ -236,7 +236,19 @@ export function MasterBarangPage() {
               ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-[var(--text-muted)]">
-                    Tidak ada data
+                    {search.trim() ? (
+                      <div className="space-y-2">
+                        <div>Belum ada barang "{search.trim()}".</div>
+                        <button
+                          onClick={() => setCreating(true)}
+                          className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-[var(--primary)] text-white hover:opacity-90"
+                        >
+                          <Plus size={16} /> Tambah "{search.trim().toUpperCase()}" sebagai barang baru
+                        </button>
+                      </div>
+                    ) : (
+                      "Tidak ada data"
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -311,6 +323,7 @@ export function MasterBarangPage() {
       {creating && (
         <EditItemModal
           item={null}
+          namaAwal={search}
           onClose={() => setCreating(false)}
           onSuccess={() => {
             setCreating(false);

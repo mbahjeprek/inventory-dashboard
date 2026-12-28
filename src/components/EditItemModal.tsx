@@ -5,16 +5,19 @@ import { rapikanUkuran } from "../lib/ukuran";
 
 export function EditItemModal({
   item,
+  namaAwal,
   onClose,
   onSuccess,
 }: {
   item: Item | null;
+  /** Tambah Barang: the name typed in the search box, so it doesn't have to be typed again. */
+  namaAwal?: string;
   onClose: () => void;
   onSuccess: () => void;
 }) {
   const isEdit = !!item;
   const [kode, setKode] = useState(item?.kode ?? "");
-  const [nama, setNama] = useState(item?.nama ?? "");
+  const [nama, setNama] = useState(item?.nama ?? (namaAwal ?? "").trim().toUpperCase());
   const [satuan, setSatuan] = useState(item?.satuan ?? "");
   const [bufferStock, setBufferStock] = useState(item?.buffer_stock ?? 0);
   const [alias, setAlias] = useState(item?.alias ?? "");
@@ -35,6 +38,13 @@ export function EditItemModal({
     }, 350);
     return () => clearTimeout(t);
   }, [nama, item?.id]);
+
+  // Tambah Barang: the next kode is filled in already (it can still be changed).
+  useEffect(() => {
+    if (isEdit) return;
+    api.kodeBarangBaru().then((r) => setKode((k) => k || r.kode)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = async () => {
     if (!kode.trim()) {
@@ -85,8 +95,10 @@ export function EditItemModal({
             <input
               value={kode}
               onChange={(e) => setKode(e.target.value)}
-              className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
+              placeholder={isEdit ? "" : "Memuat kode..."}
+              className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 font-mono"
             />
+            {!isEdit && <p className="text-[11px] text-[var(--text-muted)] mt-1">Terisi otomatis kode berikutnya. Kalau keduluan orang lain, sistem memberi kode berikutnya saat disimpan.</p>}
           </div>
 
           <div>
