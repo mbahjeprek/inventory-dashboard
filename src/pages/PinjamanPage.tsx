@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { ArrowLeftRight, ArrowRight, Building2, Plus, ListPlus, Search, UserRound, X } from "lucide-react";
 import { api, errorText, type OpnameModule, type Pinjaman, type PinjamanBarang, type PinjamanLog, type PinjamanLogAksi, type PinjamanRingkasan, type PinjamanStatus } from "../lib/api";
 import { useSearchParams } from "react-router-dom";
@@ -196,7 +197,7 @@ export function PinjamanPage() {
           {(["daftar", "transfer", "log"] as const).map((v) => (
             <button
               key={v}
-              onClick={() => setView(v)}
+              onClick={() => (tahanTinggiHalaman(), setView(v))}
               className={`px-3.5 py-2 ${view === v ? "bg-[var(--primary)] text-white" : "bg-white text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"}`}
             >
               {v === "daftar" ? "Daftar Pinjaman" : v === "transfer" ? "Daftar Transfer" : "Log Aktivitas"}

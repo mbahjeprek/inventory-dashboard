@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, BarChart3, Monitor, Briefcase, CalendarCheck, Database, FileUp, LandPlot, LayoutDashboard, RefreshCw, Scissors, Search, Sprout, UserCheck, Users } from "lucide-react";
 import { api, ApiError, type TkBlok, type TkData, type TkSimpanHasil, type TkSumber } from "../lib/api";
@@ -1029,7 +1030,7 @@ export function TenagaKerjaPage({ estate, kebun }: { estate: "KNS" | "WJA"; kebu
             {TABS.filter((t) => t.key !== "sumber" || bolehUbah || (data?.sumber.length ?? 0) > 0).map((t) => (
               <button
                 key={t.key}
-                onClick={() => setTab(t.key)}
+                onClick={() => (tahanTinggiHalaman(), setTab(t.key))}
                 className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-lg text-sm transition-colors ${
                   tab === t.key ? "bg-[var(--bg-sidebar)] text-white font-semibold shadow-sm" : "text-[var(--text-secondary)] hover:bg-[#eef3f0] hover:text-[var(--text-primary)]"
                 }`}

@@ -42,6 +42,16 @@ export function useInventoryTab(): [InventoryTab, (t: InventoryTab) => void] {
   return [tab, setTab];
 }
 
+// Switching tab: the page keeps its height for a moment while the new tab loads, so a shorter (still loading) tab
+// doesn't make the page jump up and down. Also used by the Koperasi tabs.
+let lepasTinggi: ReturnType<typeof setTimeout> | undefined;
+export function tahanTinggiHalaman() {
+  const root = document.documentElement;
+  root.style.minHeight = `${root.scrollHeight}px`;
+  clearTimeout(lepasTinggi);
+  lepasTinggi = setTimeout(() => (root.style.minHeight = ""), 1500);
+}
+
 // Stok · Stock In · Stock Out switcher shown under an inventory page's title.
 export function InventoryTabs({ value, onChange, laporan = false }: { value: InventoryTab; onChange: (t: InventoryTab) => void; laporan?: boolean }) {
   return (
@@ -49,7 +59,7 @@ export function InventoryTabs({ value, onChange, laporan = false }: { value: Inv
       {TABS.filter((t) => laporan || (t.key !== "laporan" && t.key !== "rusak" && t.key !== "permintaan")).map(({ key, label, icon: Icon, warna }) => {
         const active = value === key;
         return (
-          <button key={key} role="tab" aria-selected={active} onClick={() => onChange(key)} className={tabCls(active)}>
+          <button key={key} role="tab" aria-selected={active} onClick={() => (key !== value && tahanTinggiHalaman(), onChange(key))} className={tabCls(active)}>
             <Icon size={16} style={active ? undefined : { color: warna }} /> {label}
           </button>
         );

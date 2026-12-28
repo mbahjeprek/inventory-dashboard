@@ -326,7 +326,6 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
         <div className="flex flex-wrap items-center gap-2">
           {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
           <DokumenButton modul="KLINIK" estate={klinik} />
-          {tab === "stok" && <ExportButtons total={total} buildReport={buildReport} fileName={`inventory-klinik-${klinik.toLowerCase()}`} />}
           <MenuLainnya>
             <LengkapiDataButton kind="klinik" estate={klinik} />
             <ActivityLogButton module="KLINIK" estate={klinik} />
@@ -336,13 +335,13 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
               <FilePlus2 size={16} /> Obat/Barang Baru
             </button>
           )}
-          {canInput && tab !== "laporan" && tab !== "permintaan" && (
-            <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={btnBiasa}>
+          {canInput && (
+            <button onClick={() => setShowBatch(true)} title="Banyak transaksi sekaligus" className={`${btnBiasa} ${tab === "laporan" || tab === "permintaan" ? "invisible" : ""}`}>
               <ListPlus size={16} /> Input Banyak
             </button>
           )}
-          {canTx && tab !== "laporan" && tab !== "permintaan" && (
-            <button onClick={() => setShowPicker(true)} className={btnUtama}>
+          {canTx && (
+            <button onClick={() => setShowPicker(true)} className={`${btnUtama} ${tab === "laporan" || tab === "permintaan" ? "invisible" : ""}`}>
               <PackagePlus size={16} /> Catat Transaksi
             </button>
           )}
@@ -427,6 +426,7 @@ export function InventoryKlinikPage({ klinik }: { klinik: string }) {
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-blue-border)]"
               />
             </div>
+            <ExportButtons total={total} buildReport={buildReport} fileName={`inventory-klinik-${klinik.toLowerCase()}`} />
           </div>
 
           {deleteError && <p className="text-xs text-[var(--accent-red)]">{deleteError}</p>}

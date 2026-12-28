@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { AlertTriangle, CalendarDays, CheckCircle2, LayoutDashboard, List, Pencil, Plus, Search, Timer, Truck, Wrench, X } from "lucide-react";
 import { api, errorText, type KdHarian, type KdUnit, type KdUnitInput } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -99,7 +100,7 @@ export function KendaraanPage() {
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => (tahanTinggiHalaman(), setTab(t.key))}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-sm -mb-px border-b-2 ${
               tab === t.key ? "border-[var(--primary)] text-[var(--primary)] font-medium" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }`}

@@ -23,7 +23,7 @@ import { ExportButtons } from "../components/ExportButtons";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EvidenceInput, EvidenceLink, useEvidenceEnabled } from "../components/EvidenceInput";
 import { printTable } from "../lib/printTable";
-import { TAB_BAR, tabCls } from "../components/InventoryTabs";
+import { TAB_BAR, tabCls, tahanTinggiHalaman } from "../components/InventoryTabs";
 import { BaBelumBanner, BaDaftar, itemsKoperasi, jenisKoperasi } from "../components/BaPemusnahan";
 import { DepoAirTab } from "../components/DepoAirTab";
 import { KopPermintaanTab } from "../components/KopPermintaanTab";
@@ -276,7 +276,7 @@ export function KoperasiPage() {
 
       <div className={TAB_BAR} role="tablist">
         {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={tabCls(tab === t.key)}>
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => (t.key !== tab && tahanTinggiHalaman(), setTab(t.key))} className={tabCls(tab === t.key)}>
             <t.icon size={16} style={tab === t.key ? undefined : { color: t.warna }} /> {t.label}
           </button>
         ))}

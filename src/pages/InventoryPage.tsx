@@ -245,7 +245,6 @@ export function InventoryPage() {
         {/* One main action (Catat Transaksi); the less used ones under Lainnya. */}
         <div className="flex flex-wrap items-center gap-2">
           <DokumenButton modul="GUDANG" estate="NILAM" />
-          {tab === "stok" && <ExportButtons total={total} buildReport={buildReport} fileName="inventory-gudang-nilam" />}
           <MenuLainnya>
             <PemakaianButton module="GUDANG" estate="NILAM" />
             <LengkapiDataButton kind={["nilam_keluar", "nilam_masuk"]} estate="NILAM" />
@@ -323,6 +322,7 @@ export function InventoryPage() {
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-md border border-[var(--border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-blue-border)]"
               />
             </div>
+            <ExportButtons total={total} buildReport={buildReport} fileName="inventory-gudang-nilam" />
           </div>
 
           <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg overflow-hidden">

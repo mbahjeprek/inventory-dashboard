@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { useSearchParams } from "react-router-dom";
 import { Banknote, Droplet, Fuel, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
 import { api, errorText, type JualData, type JualKontraktor, type JualNota } from "../lib/api";
@@ -180,7 +181,7 @@ export function PenjualanBbmPage() {
             ).map(([k, l]) => (
               <button
                 key={k}
-                onClick={() => setTab(k)}
+                onClick={() => (tahanTinggiHalaman(), setTab(k))}
                 className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === k ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
               >
                 {l}

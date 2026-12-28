@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Download, Map as MapIcon, Pencil, Plus, Save, Search, Trash2, Upload, X } from "lucide-react";
 import { api, errorText, type PetaPruning, type PruningBlokOption, type PruningImportRow, type PruningLog } from "../lib/api";
@@ -42,7 +43,7 @@ export function PruningPage() {
 
   const tabBtn = (t: Tab, label: string) => (
     <button
-      onClick={() => setTab(t)}
+      onClick={() => (tahanTinggiHalaman(), setTab(t))}
       className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${tab === t ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
     >
       {label}
