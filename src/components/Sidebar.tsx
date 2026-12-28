@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Package,
@@ -123,7 +123,7 @@ const navSections: NavSection[] = [
       { to: "/master-oli", label: "Oli", icon: Droplet, subtitle: "Jenis oli" },
       { to: "/master-pupuk", label: "Pupuk", icon: Sprout, subtitle: "Jenis pupuk" },
       { to: "/karyawan", label: "Karyawan", icon: Users, subtitle: "Data karyawan" },
-      { to: "/alat-berat", label: "Alat Berat", icon: Truck, subtitle: "Unit & kendaraan" },
+      { to: "/alat-berat", label: "Kode Unit BBM", icon: Truck, subtitle: "Daftar unit yang dipilih saat input BBM" },
       { to: "/master-blok", label: "Blok", icon: Grid3x3, subtitle: "Blok kebun" },
       { to: "/peta-blok", label: "Peta Blok", icon: MapIcon, subtitle: "Peta kebun" },
     ],
@@ -283,6 +283,42 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
     const q = cariMenu.trim().toLowerCase();
     return !q || `${it.label} ${it.subtitle ?? ""}`.toLowerCase().includes(q);
   };
+  const cariRef = useRef<HTMLInputElement>(null);
+  // Every menu this account can open, flat: Enter in Cari menu opens the first match; the open one names the browser tab.
+  const semuaMenu: NavItem[] = [
+    ...moduleLinks.map((m) => ({ to: pathFor(m, activeEstate ?? ""), label: m.title, icon: m.icon, subtitle: m.subtitle })),
+    ...visibleSections.flatMap((s) => s.items.flatMap((it) => (it.children ? it.children : [it]))),
+  ];
+  const bukaHasilPertama = () => {
+    const first = semuaMenu.find(cocok);
+    if (!first) return;
+    setCariMenu("");
+    cariRef.current?.blur();
+    navigate(first.to);
+  };
+  // Ctrl+K (or "/" outside a field) jumps to Cari menu, opening the sidebar first when it is small.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const diField = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !diField)) {
+        if (!isDesktop) return;
+        e.preventDefault();
+        setMinimized(false);
+        setTimeout(() => cariRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isDesktop]);
+  // Browser tab title: the open menu (and estate), so several open tabs can be told apart.
+  useEffect(() => {
+    const nama = current
+      ? `${current.module.title} ${current.estate === ALL ? "Semua Estate" : (ESTATES.find((e) => e.code === current.estate)?.label ?? "")}`
+      : semuaMenu.filter((it) => isPathActive(it.to, location.pathname)).sort((a, b) => b.to.length - a.to.length)[0]?.label;
+    document.title = nama ? `${nama.trim()} · Inventory Agro` : "Inventory Agro Barokah";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, semuaMenu.length]);
 
   useEffect(() => {
     if (!current) return;
@@ -353,10 +389,15 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
           <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-white/[0.08] focus-within:bg-white/[0.12] focus-within:ring-1 focus-within:ring-white/25">
             <Search size={15} className="shrink-0 text-white/50" />
             <input
+              ref={cariRef}
               value={cariMenu}
               onChange={(e) => setCariMenu(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setCariMenu("")}
-              placeholder="Cari menu..."
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setCariMenu("");
+                if (e.key === "Enter") bukaHasilPertama();
+              }}
+              placeholder="Cari menu... (Ctrl+K)"
+              title="Ketik nama menu lalu Enter untuk membukanya"
               className="flex-1 min-w-0 bg-transparent text-[13px] text-white placeholder:text-white/45 outline-none !border-0 focus-visible:!outline-none"
             />
             {cariMenu && (
