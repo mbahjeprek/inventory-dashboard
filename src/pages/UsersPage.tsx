@@ -157,9 +157,9 @@ export function UsersPage() {
           <table className="data-table text-sm">
             <thead>
               <tr className="bg-[var(--bg-zebra)] text-[var(--text-secondary)] text-xs uppercase">
-                <SortableHeader label="Username" sortKey="username" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
-                <SortableHeader label="Nama" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
-                <th className="px-4 py-2.5 text-left">Akses</th>
+                <SortableHeader label="Pengguna" sortKey="nama" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
+                <th className="px-4 py-2.5 text-left">Estate</th>
+                <th className="px-4 py-2.5 text-left">Hak akses</th>
                 <SortableHeader label="Dibuat" sortKey="created_at" currentSort={sortBy} currentDir={sortDir} onSort={toggleSort} />
                 <th className="px-4 py-2.5 text-right">Aksi</th>
               </tr>
@@ -179,35 +179,39 @@ export function UsersPage() {
                 </tr>
               ) : (
                 rows.map((u) => (
-                  <tr key={u.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
-                    <td className="px-4 py-2.5 font-mono text-xs">
-                      {u.username}
-                      {currentUser?.id === u.id && (
-                        <span className="ml-2 text-[10px] text-[var(--accent-blue)] font-sans">(kamu)</span>
-                      )}
+                  <tr key={u.id} className="border-t border-[var(--border)] hover:bg-[var(--bg-hover)] align-middle">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3 min-w-[200px]">
+                        <span
+                          className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm font-semibold ${
+                            u.role === "superuser" ? "bg-[var(--primary)] text-white" : "bg-[var(--bg-subtle)] text-[var(--primary-dark)] border border-[var(--border)]"
+                          }`}
+                        >
+                          {(u.nama || u.username).trim().charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0 leading-tight">
+                          <div className="font-semibold text-[var(--text-primary)] truncate">
+                            {u.nama}
+                            {currentUser?.id === u.id && <span className="ml-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[var(--bg-hover)] text-[var(--primary)]">Anda</span>}
+                          </div>
+                          <div className="font-mono text-[11px] text-[var(--text-muted)] truncate">@{u.username}</div>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-4 py-2.5">{u.nama}</td>
-                    <td className="col-grow px-4 py-2.5">
+                    <td className="px-4 py-3">
+                      <EstateChips u={u} />
+                    </td>
+                    <td className="col-grow px-4 py-3">
                       <AksesChips u={u} />
                     </td>
-                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">
-                      {waktu(u.created_at)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="flex justify-end gap-2">
-                        <button
-                          onClick={() => setEditingUser(u)}
-                          title="Edit akun"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-                        >
-                          <Pencil size={14} />
+                    <td className="px-4 py-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">{waktu(u.created_at).split(" ")[0]}</td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex justify-end gap-1">
+                        <button onClick={() => setEditingUser(u)} title="Edit akun & hak akses" className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--primary)]">
+                          <Pencil size={15} />
                         </button>
-                        <button
-                          onClick={() => setConfirmDelete(u)}
-                          title="Hapus akun"
-                          className="p-1.5 rounded-md border border-[var(--border)] text-[var(--accent-red)] hover:bg-[#fef2f2]"
-                        >
-                          <Trash2 size={14} />
+                        <button onClick={() => setConfirmDelete(u)} title="Hapus akun" className="p-2 rounded-md text-[var(--text-muted)] hover:bg-[#fdf0ee] hover:text-[var(--accent-red)]">
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </td>
@@ -277,35 +281,47 @@ export function UsersPage() {
   );
 }
 
-// An account's access at a glance: Super User, or its estates then one label per part ("Inventory 8") with the ticks
-// listed on hover, and any temporary opening in amber. The full sentence stays in the Cetak / Excel export.
+const SEMUA_ESTATE = ["NILAM", "FIRUS", "ZAMRUD", "KNS", "WJA"];
+const estateNama = (e: string) => (e === "KNS" || e === "WJA" ? e : e.charAt(0) + e.slice(1).toLowerCase());
+
+// Estates: "Semua estate" when an account has all five, else their names; Super User sees everything.
+function EstateChips({ u }: { u: Parameters<typeof aksesPerBagian>[0] }) {
+  if (u.role === "superuser") return <span className="text-xs text-[var(--text-secondary)]">Semua estate</span>;
+  const est = aksesPerBagian(u).estates;
+  if (!est.length) return <span className="text-xs text-[var(--accent-red)]">Belum ada estate</span>;
+  if (SEMUA_ESTATE.every((e) => est.includes(e))) return <span className="text-xs font-medium text-[var(--text-primary)]">Semua estate</span>;
+  return (
+    <div className="flex flex-wrap gap-1 min-w-[90px]">
+      {est.map((e) => (
+        <span key={e} className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--bg-subtle)] border border-[var(--border-soft)] text-[var(--text-primary)]">
+          {estateNama(e)}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Hak akses: Super User, or one quiet line per part ("Inventory 20 · Klinik 6") with the ticks listed on hover,
+// and any temporary opening in amber. The full sentence stays in the Cetak / Excel export.
 function AksesChips({ u }: { u: Parameters<typeof aksesPerBagian>[0] }) {
   if (u.role === "superuser")
-    return <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#e8f3ec] text-[var(--primary)]">Super User · semua akses</span>;
+    return <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-hover)] text-[var(--primary)]">● Super User · semua akses</span>;
   const a = aksesPerBagian(u);
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {a.estates.length ? (
-        a.estates.map((e) => (
-          <span key={e} className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#f1f3f6] text-[var(--text-primary)]">
-            {e}
-          </span>
-        ))
-      ) : (
-        <span className="text-[11px] text-[var(--accent-red)]">tanpa estate</span>
-      )}
-      {a.estates.length > 0 && <span className="text-[var(--border)]">|</span>}
+    <div className="space-y-1">
       {a.bagian.length ? (
-        a.bagian.map((b) => (
-          <span key={b.label} title={b.isi.join(" · ")} className="text-[11px] px-2 py-0.5 rounded-full border border-[var(--border-soft)] bg-white text-[var(--text-secondary)] cursor-help">
-            {b.label} <b className="text-[var(--primary)]">{b.n}</b>
-          </span>
-        ))
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)]">
+          {a.bagian.map((b) => (
+            <span key={b.label} title={b.isi.join(" · ")} className="cursor-help whitespace-nowrap">
+              {b.label} <b className="font-semibold text-[var(--text-primary)] tabular-nums">{b.n}</b>
+            </span>
+          ))}
+        </div>
       ) : (
-        <span className="text-[11px] text-[var(--text-muted)]">tanpa hak akses</span>
+        <span className="text-xs text-[var(--text-muted)]">Belum ada hak akses</span>
       )}
       {a.catatan.map((c) => (
-        <span key={c} className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--accent-amber-bg)] text-[var(--accent-amber)]">
+        <span key={c} className="inline-block text-[11px] px-2 py-0.5 rounded-full bg-[var(--accent-amber-bg)] text-[var(--accent-amber)] mr-1">
           {c}
         </span>
       ))}
