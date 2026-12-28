@@ -81,7 +81,7 @@ export function EditObatModal({
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-lg shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
-          <h3 className="font-semibold text-sm text-[var(--text-primary)]">{isEdit ? "Edit Data Obat" : "Tambah Obat"}</h3>
+          <h3 className="font-semibold text-sm text-[var(--text-primary)]">{isEdit ? "Edit Data Obat / Barang Klinik" : "Tambah Obat / Barang Klinik"}</h3>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text-primary)]">
             <X size={18} />
           </button>
@@ -102,7 +102,7 @@ export function EditObatModal({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="text-xs text-[var(--text-secondary)] mb-1 block">Kategori</label>
-              <input value={form.kategori} onChange={set("kategori")} list="obat-kategori" className={inputCls} />
+              <input value={form.kategori} onChange={set("kategori")} list="obat-kategori" placeholder="Obat, BHP, Suplemen..." className={inputCls} />
               <datalist id="obat-kategori">
                 {kategoriOptions.map((k) => (
                   <option key={k} value={k} />
