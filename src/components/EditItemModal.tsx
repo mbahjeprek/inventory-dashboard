@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 import { api, type Item } from "../lib/api";
 import { rapikanUkuran } from "../lib/ukuran";
 
+const BARU = "__baru__";
+
 export function EditItemModal({
   item,
   namaAwal,
@@ -21,6 +23,22 @@ export function EditItemModal({
   const [satuan, setSatuan] = useState(item?.satuan ?? "");
   const [bufferStock, setBufferStock] = useState(item?.buffer_stock ?? 0);
   const [alias, setAlias] = useState(item?.alias ?? "");
+  // Satuan: picked from the ones already used; "+ Tambah satuan baru" switches to typing one.
+  const [satuanList, setSatuanList] = useState<string[]>([]);
+  const [satuanBaru, setSatuanBaru] = useState(false);
+  useEffect(() => {
+    api
+      .satuanOptions()
+      .then((l) => {
+        const list = [...new Set(l.map((x) => x.trim().toUpperCase()).filter(Boolean))].sort();
+        setSatuanList(list);
+        const cur = (item?.satuan ?? "").trim().toUpperCase();
+        if (cur && list.includes(cur)) setSatuan(cur);
+        else if (cur) setSatuanBaru(true);
+      })
+      .catch(() => setSatuanList([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   // Barang yang namanya mirip (two first words of the name), so a new kode isn't made for something already there.
@@ -138,11 +156,36 @@ export function EditItemModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-[var(--text-secondary)] mb-1 block">Satuan</label>
-              <input
-                value={satuan}
-                onChange={(e) => setSatuan(e.target.value)}
-                className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2"
-              />
+              {satuanBaru || !satuanList.length ? (
+                <div className="flex gap-1">
+                  <input
+                    autoFocus={satuanBaru}
+                    value={satuan}
+                    onChange={(e) => setSatuan(e.target.value.toUpperCase())}
+                    placeholder="Satuan baru, mis. KALENG"
+                    className="w-full min-w-0 text-sm rounded-md border border-[var(--border)] px-3 py-2"
+                  />
+                  {satuanList.length > 0 && (
+                    <button type="button" onClick={() => (setSatuanBaru(false), setSatuan(""))} title="Pilih dari daftar" className="shrink-0 px-2 text-xs rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]">
+                      Daftar
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <select
+                  value={satuan}
+                  onChange={(e) => (e.target.value === BARU ? (setSatuanBaru(true), setSatuan("")) : setSatuan(e.target.value))}
+                  className="w-full text-sm rounded-md border border-[var(--border)] px-3 py-2 bg-[var(--bg-card)]"
+                >
+                  <option value="">-- Pilih satuan --</option>
+                  {satuanList.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                  <option value={BARU}>+ Tambah satuan baru...</option>
+                </select>
+              )}
             </div>
             <div>
               <label className="text-xs text-[var(--text-secondary)] mb-1 block">Buffer Stock</label>
