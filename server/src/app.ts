@@ -1643,7 +1643,7 @@ app.get("/api/items/:id/movements", requireEstate("NILAM"), async (req, res) => 
       qty: r.qty,
       satuan: null,
       note: r.note,
-      ref: r.penerima && r.penerima.trim() ? r.penerima : "Input Manual",
+      ref: r.penerima && r.penerima.trim() ? r.penerima : "Opname",
       refCode: null,
       evidence_id: null,
     })),

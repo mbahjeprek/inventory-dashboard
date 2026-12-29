@@ -16,7 +16,7 @@ const TUJUAN_OPTIONS = ["NILAM", "FIRUS", "ZAMRUD", "KNS", "WJA"];
 const SOURCE_LABEL: Record<Movement["source"], string> = {
   STOCK_IN: "Penerimaan Vendor",
   STOCK_OUT: "Pengeluaran",
-  MANUAL: "Input Manual",
+  MANUAL: "Koreksi Stok",
 };
 
 function formatDate(m: Movement) {
@@ -63,7 +63,7 @@ export function ItemDetailPage() {
   }
 
   const filtered = movements.filter((m) => {
-    if (typeFilter && m.type !== typeFilter) return false;
+    if (typeFilter === "KOREKSI" ? m.source !== "MANUAL" : typeFilter && (m.type !== typeFilter || m.source === "MANUAL")) return false;
     if (tujuanFilter && m.tujuan !== tujuanFilter) return false;
     return true;
   });
@@ -165,6 +165,7 @@ export function ItemDetailPage() {
               <option value="">Semua Tipe</option>
               <option value="IN">Masuk</option>
               <option value="OUT">Keluar</option>
+              <option value="KOREKSI">Koreksi</option>
             </select>
             <select
               value={tujuanFilter}
@@ -209,7 +210,12 @@ export function ItemDetailPage() {
                     <tr key={`${m.source}-${m.id}-${i}`} className="border-t border-[var(--border)] hover:bg-[var(--bg-zebra)]">
                       <td className="px-4 py-2.5 whitespace-nowrap text-[var(--text-secondary)]">{formatDate(m)}</td>
                       <td className="px-4 py-2.5">
-                        {m.type === "IN" ? (
+                        {m.source === "MANUAL" ? (
+                          // Only Koreksi Stok rows come from transactions here (regular movements show via the logs).
+                          <span className="inline-flex items-center gap-1 text-xs text-amber-700">
+                            <Wrench size={14} /> Koreksi {m.type === "IN" ? "(+)" : "(−)"}
+                          </span>
+                        ) : m.type === "IN" ? (
                           <span className="inline-flex items-center gap-1 text-xs text-[var(--accent-green)]">
                             <ArrowDownCircle size={14} /> Masuk
                           </span>
