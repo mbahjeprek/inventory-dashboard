@@ -4,7 +4,7 @@ import { create } from "zustand";
 // Data kept current without F5: one clock for the whole app ticks when the browser tab / window comes back into view
 // and every AUTO_REFRESH_MS while it is in view (never while hidden). Pages reload on a tick silently - the rows stay
 // on screen, no "Memuat...".
-export const AUTO_REFRESH_MS = 30_000;
+export const AUTO_REFRESH_MS = 60_000;
 
 const useJam = create<{ tick: number }>(() => ({ tick: 0 }));
 let jalan = false;

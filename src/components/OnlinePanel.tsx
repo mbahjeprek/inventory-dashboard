@@ -55,7 +55,7 @@ export function OnlinePanel() {
         .then(setRows)
         .catch(() => setRows([]));
     load();
-    const t = setInterval(() => (load(), setTick((n) => n + 1)), 30_000);
+    const t = setInterval(() => document.visibilityState === "visible" && (load(), setTick((n) => n + 1)), 60_000);
     return () => clearInterval(t);
   }, []);
   const online = (rows ?? []).filter((r) => r.online);

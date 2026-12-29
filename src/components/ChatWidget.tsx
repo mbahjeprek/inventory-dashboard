@@ -175,7 +175,7 @@ export function ChatWidget() {
   }, []);
   useEffect(() => {
     cek();
-    const t = setInterval(() => document.visibilityState === "visible" && cek(), 20_000);
+    const t = setInterval(() => document.visibilityState === "visible" && cek(), 45_000);
     return () => clearInterval(t);
   }, [cek]);
   useEffect(() => {
@@ -270,7 +270,7 @@ function DaftarRoom({ onPilih, onBaru, onGrup, onClose }: { onPilih: (id: number
         .then(setRooms)
         .catch(() => setRooms([]));
     load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), 10_000);
+    const t = setInterval(() => document.visibilityState === "visible" && load(), 30_000);
     return () => clearInterval(t);
   }, []);
   const shown = (rooms ?? []).filter((r) => !q.trim() || r.nama.toLowerCase().includes(q.trim().toLowerCase()));
@@ -389,7 +389,7 @@ function Percakapan({ roomId, onBack, onRead }: { roomId: number; onBack: () => 
       } catch {
         /* retry next tick */
       }
-    }, 3000);
+    }, 6000);
     return () => {
       stop = true;
       clearInterval(t);
