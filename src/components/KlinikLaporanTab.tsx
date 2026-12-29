@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BedDouble, ChevronLeft, ChevronRight, ClipboardList, FileText, Hospital, LayoutDashboard, Pencil, Pill, Plus, Search, Stethoscope, Table2, Trash2 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, errorText, type Kunjungan, type LaporanCount, type LaporanKlinikSummary } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can, canEditRow } from "../lib/access";
@@ -258,6 +258,11 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
     }
     return { data: [...months.values()], perBulan: true };
   }, [summary, dateFrom, dateTo]);
+  const trendStat = useMemo(() => {
+    const d = trend.data;
+    const max = d.reduce((m, r) => (r.n > m.n ? r : m), d[0] ?? { key: "", label: "", n: 0, kecelakaan: 0 });
+    return { rata: d.length ? d.reduce((a, r) => a + r.n, 0) / d.length : 0, max };
+  }, [trend]);
 
   const t = summary?.totals;
   const periodText = `${tgl(dateFrom)} - ${tgl(dateTo)}`;
@@ -606,16 +611,45 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
             />
           </div>
 
-          <Panel title={trend.perBulan ? "Kunjungan per bulan" : "Kunjungan per hari"}>
+          <Panel
+            title={trend.perBulan ? "Kunjungan per bulan" : "Kunjungan per hari"}
+            right={
+              trend.data.length > 1 && (
+                <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
+                  <span>
+                    Rata-rata <b className="text-[var(--text-primary)]">{trendStat.rata.toLocaleString("id-ID", { maximumFractionDigits: 1 })}</b>
+                    {trend.perBulan ? "/bulan" : "/hari"}
+                  </span>
+                  <span>
+                    Tertinggi <b className="text-[var(--text-primary)]">{fmt(trendStat.max.n)}</b> ({trend.perBulan ? trendStat.max.label : tgl(trendStat.max.key)})
+                  </span>
+                </div>
+              )
+            }
+          >
             {trend.data.length ? (
-              <div className="h-56">
+              <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={trend.data} margin={{ top: 4, right: 8, bottom: 0, left: -16 }} barCategoryGap={2}>
+                  <AreaChart data={trend.data} margin={{ top: 16, right: 16, bottom: 0, left: -16 }}>
+                    <defs>
+                      <linearGradient id="kunjunganFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent-blue)" stopOpacity={0.28} />
+                        <stop offset="100%" stopColor="var(--accent-blue)" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid vertical={false} stroke="#e8edf3" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5b6b7c" }} axisLine={{ stroke: "#d5dde6" }} tickLine={false} interval="preserveStartEnd" minTickGap={12} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5b6b7c" }} axisLine={{ stroke: "#d5dde6" }} tickLine={false} interval="preserveStartEnd" minTickGap={12} padding={{ left: 8, right: 8 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#5b6b7c" }} axisLine={false} tickLine={false} width={40} />
+                    {trend.data.length > 1 && (
+                      <ReferenceLine
+                        y={trendStat.rata}
+                        stroke="#94a3b8"
+                        strokeDasharray="4 4"
+                        label={{ value: "rata-rata", position: "insideTopRight", fontSize: 10, fill: "#64748b" }}
+                      />
+                    )}
                     <Tooltip
-                      cursor={{ fill: "#f1f5f9" }}
+                      cursor={{ stroke: "#94a3b8", strokeDasharray: "3 3" }}
                       content={({ active, payload }) => {
                         const r = active && (payload?.[0]?.payload as (typeof trend.data)[number] | undefined);
                         if (!r) return null;
@@ -630,8 +664,29 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                         );
                       }}
                     />
-                    <Bar dataKey="n" fill="var(--accent-blue)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  </BarChart>
+                    <Area
+                      type="monotone"
+                      dataKey="n"
+                      stroke="var(--accent-blue)"
+                      strokeWidth={2.5}
+                      fill="url(#kunjunganFill)"
+                      activeDot={{ r: 5, strokeWidth: 2, stroke: "#fff" }}
+                      dot={(p: { cx?: number; cy?: number; index?: number; payload?: { n: number } }) => {
+                        const puncak = p.payload?.n === trendStat.max.n && p.payload.n > 0;
+                        return (
+                          <circle
+                            key={`d${p.index}`}
+                            cx={p.cx}
+                            cy={p.cy}
+                            r={puncak ? 5 : 3}
+                            fill={puncak ? "#f59e0b" : "var(--accent-blue)"}
+                            stroke="#fff"
+                            strokeWidth={puncak ? 2 : 1.5}
+                          />
+                        );
+                      }}
+                    />
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
             ) : (
