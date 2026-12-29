@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BedDouble, ChevronLeft, ChevronRight, ClipboardList, FileText, Hospital, LayoutDashboard, Pencil, Pill, Plus, Search, Stethoscope, Table2, Trash2 } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, errorText, type Kunjungan, type LaporanCount, type LaporanKlinikSummary } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { can, canEditRow } from "../lib/access";
@@ -630,7 +630,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
             {trend.data.length ? (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trend.data} margin={{ top: 16, right: 16, bottom: 0, left: -16 }}>
+                  <AreaChart data={trend.data} margin={{ top: 24, right: 16, bottom: 0, left: -16 }}>
                     <defs>
                       <linearGradient id="kunjunganFill" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="var(--accent-blue)" stopOpacity={0.28} />
@@ -685,7 +685,30 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                           />
                         );
                       }}
-                    />
+                    >
+                      <LabelList
+                        dataKey="n"
+                        position="top"
+                        offset={8}
+                        content={(p: any) => {
+                          const n = Number(p.value);
+                          const puncak = n === trendStat.max.n && n > 0;
+                          return (
+                            <text
+                              key={`l${p.index}`}
+                              x={Number(p.x)}
+                              y={Number(p.y) - 8}
+                              textAnchor="middle"
+                              fontSize={puncak ? 12 : 10.5}
+                              fontWeight={puncak ? 700 : 600}
+                              fill={puncak ? "#b45309" : "#334155"}
+                            >
+                              {fmt(n)}
+                            </text>
+                          );
+                        }}
+                      />
+                    </Area>
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
