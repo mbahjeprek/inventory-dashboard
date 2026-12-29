@@ -5,7 +5,7 @@ import { api, errorText, type Kunjungan, type LaporanCount, type LaporanKlinikSu
 import { useAuth } from "../context/AuthContext";
 import { can, canEditRow } from "../lib/access";
 import { StatCard } from "./StatCard";
-import { TAB_BAR, tabCls } from "./InventoryTabs";
+import { SEG_BAR, segCls } from "./InventoryTabs";
 import { ExportButtons } from "./ExportButtons";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EvidenceLink } from "./EvidenceInput";
@@ -28,16 +28,16 @@ const FLAG_LABEL: Record<Exclude<Flag, "">, string> = { kecelakaan: "Kecelakaan 
 // Each kind its own colour on the counters beside the filter (solid while it filters the list).
 const WARNA_FLAG: Record<Exclude<Flag, "">, { biasa: string; aktif: string }> = {
   kecelakaan: {
-    biasa: "bg-[var(--accent-red-bg)] border-[var(--accent-red-border)] text-[var(--accent-red)] hover:border-[var(--accent-red)]",
+    biasa: "bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--text-primary)]",
     aktif: "bg-[var(--accent-red)] border-[var(--accent-red)] text-white",
   },
   istirahat: {
-    biasa: "bg-[var(--accent-amber-bg)] border-[var(--accent-amber-border)] text-[var(--accent-amber)] hover:border-[var(--accent-amber)]",
+    biasa: "bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--text-primary)]",
     aktif: "bg-[var(--accent-amber)] border-[var(--accent-amber)] text-white",
   },
-  rujukan: { biasa: "bg-[#f5f3ff] border-[#ddd6fe] text-[#7c3aed] hover:border-[#7c3aed]", aktif: "bg-[#7c3aed] border-[#7c3aed] text-white" },
+  rujukan: { biasa: "bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--text-primary)]", aktif: "bg-[var(--accent-blue)] border-[var(--accent-blue)] text-white" },
   mcu: {
-    biasa: "bg-[var(--accent-green-bg)] border-[var(--accent-green-border)] text-[var(--accent-green)] hover:border-[var(--accent-green)]",
+    biasa: "bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--text-primary)]",
     aktif: "bg-[var(--accent-green)] border-[var(--accent-green)] text-white",
   },
 };
@@ -179,7 +179,6 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
       .catch(() => setJumlah(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, klinik, dateFrom, dateTo, reloadKey, tick]);
-  const jumlahFlag = (f: Flag) => (!jumlah ? null : f === "" ? jumlah.total : jumlah[f]);
 
   const listQuery = (p: number, ps: number) => (tx ? { ...range, id: tx, page: 1, pageSize: ps } : { ...range, search, flag, page: p, pageSize: ps });
   useEffect(() => {
@@ -494,7 +493,6 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
   );
 
   const totalPages = Math.max(Math.ceil(total / PAGE_SIZE), 1);
-  const WARNA_VIEW: Record<View, string> = { data: "var(--accent-blue)", ringkasan: "var(--accent-green)", konsumsi: "#7c3aed" };
   const tab = (v: View, label: string, Icon: typeof Table2) => (
     <button
       onClick={() => {
@@ -502,27 +500,41 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
         // Konsumsi Obat reads per month: a day / week / this month alone says little.
         if (v === "konsumsi" && ["hari", "7", "bulan"].includes(preset)) pickPreset("tahun");
       }}
-      className={tabCls(view === v)}
+      className={segCls(view === v)}
+      role="tab"
+      aria-selected={view === v}
     >
-      <Icon size={16} style={view === v ? undefined : { color: WARNA_VIEW[v] }} /> {label}
+      <Icon size={14} /> {label}
     </button>
   );
 
   return (
     <div className="space-y-4">
-      {/* One row: what to see, which period, and the actions. */}
-      <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg p-3 flex flex-wrap items-center gap-2">
-        <div className={`${TAB_BAR} !inline-flex`} role="tablist">
+      {/* Row 1: what to see (left) and the actions (right). Row 2: the period. */}
+      <div className="bg-[var(--bg-card)] border border-[var(--border)] rounded-lg p-3 space-y-2.5">
+       <div className="flex flex-wrap items-center gap-2">
+        <div className={SEG_BAR} role="tablist">
           {tab("data", "Data Kunjungan", Table2)}
           {tab("ringkasan", "Ringkasan KPI", LayoutDashboard)}
           {tab("konsumsi", "Konsumsi Obat", Pill)}
         </div>
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          {view === "data" && <ExportButtons total={total} buildReport={buildReport} fileName={`laporan-harian-klinik-${klinik.toLowerCase()}`} />}
+          {view === "ringkasan" && summary && <ExportButtons total={0} buildReport={buildKpiReport} fileName={`ringkasan-kpi-klinik-${klinik.toLowerCase()}`} />}
+          {canInput && (
+            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--primary)] text-white hover:opacity-90">
+              <Plus size={16} /> Input Kunjungan
+            </button>
+          )}
+        </div>
+       </div>
+       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex flex-wrap rounded-md border border-[var(--border)] overflow-hidden" role="group" aria-label="Periode">
           {P.map((p) => (
             <button
               key={p.key}
               onClick={() => pickPreset(p.key)}
-              className={`text-xs px-3 py-2 border-r last:border-r-0 border-[var(--border)] font-medium ${preset === p.key ? "bg-[var(--primary)] text-white" : "text-[var(--text-primary)] hover:bg-[var(--accent-blue-bg)]"}`}
+              className={`text-xs px-3 py-2 border-r last:border-r-0 border-[var(--border)] font-medium ${preset === p.key ? "bg-[var(--primary)] text-white" : "text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"}`}
             >
               {p.label}
             </button>
@@ -536,7 +548,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
               setDateFrom(e.target.value);
               setPreset("");
             }}
-            className="text-sm rounded-md border border-[var(--border)] px-2 py-1.5"
+            className="text-xs rounded-md border border-[var(--border)] px-2 py-1.5"
             aria-label="Dari tanggal"
           />
           <span className="text-[var(--text-muted)]">-</span>
@@ -547,19 +559,11 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
               setDateTo(e.target.value);
               setPreset("");
             }}
-            className="text-sm rounded-md border border-[var(--border)] px-2 py-1.5"
+            className="text-xs rounded-md border border-[var(--border)] px-2 py-1.5"
             aria-label="Sampai tanggal"
           />
         </div>
-        <div className="flex flex-wrap gap-2 ml-auto">
-          {view === "data" && <ExportButtons total={total} buildReport={buildReport} fileName={`laporan-harian-klinik-${klinik.toLowerCase()}`} />}
-          {view === "ringkasan" && summary && <ExportButtons total={0} buildReport={buildKpiReport} fileName={`ringkasan-kpi-klinik-${klinik.toLowerCase()}`} />}
-          {canInput && (
-            <button onClick={() => setEditing("new")} className="inline-flex items-center gap-1.5 text-sm px-3.5 py-2 rounded-md font-medium bg-[var(--primary)] text-white hover:opacity-90">
-              <Plus size={16} /> Input Kunjungan
-            </button>
-          )}
-        </div>
+       </div>
       </div>
 
       {loadError && <p className="text-sm text-[var(--accent-red)]">{loadError}</p>}
@@ -823,17 +827,17 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                 className="w-full text-sm rounded-md border border-[var(--border)] pl-8 pr-3 py-1.5"
               />
             </div>
-            <select value={flag} onChange={(e) => setFlag(e.target.value as Flag)} className="text-sm rounded-md border border-[var(--border)] px-2 py-1.5" aria-label="Filter">
-              <option value="">Semua kunjungan{jumlah ? ` (${fmt(jumlah.total)})` : ""}</option>
-              {(Object.keys(FLAG_LABEL) as Exclude<Flag, "">[]).map((k) => (
-                <option key={k} value={k}>
-                  {FLAG_LABEL[k]}
-                  {jumlahFlag(k) !== null ? ` (${fmt(jumlahFlag(k)!)})` : ""}
-                </option>
-              ))}
-            </select>
             {jumlah && (
               <div className="flex flex-wrap items-center gap-1.5" title={`Jumlah per jenis, periode ${periodText}`}>
+                <button
+                  onClick={() => setFlag("")}
+                  className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full border font-medium transition ${
+                    flag === "" ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "bg-[var(--bg-card)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  Semua
+                  <span className={`min-w-[1.25rem] text-center rounded-full px-1.5 font-semibold ${flag === "" ? "bg-white/25" : "bg-[var(--bg-subtle)] text-[var(--text-primary)]"}`}>{fmt(jumlah.total)}</span>
+                </button>
                 {(Object.keys(FLAG_LABEL) as Exclude<Flag, "">[]).map((k) => {
                   const n = jumlah[k];
                   const aktif = flag === k;
@@ -847,18 +851,20 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                       } ${!aktif && n === 0 ? "opacity-60" : ""}`}
                     >
                       {FLAG_LABEL[k]}
-                      <span className={`min-w-[1.25rem] text-center rounded-full px-1.5 font-semibold ${aktif ? "bg-white/25" : "bg-white/80"}`}>{fmt(n)}</span>
+                      <span className={`min-w-[1.25rem] text-center rounded-full px-1.5 font-semibold ${aktif ? "bg-white/25" : k === "kecelakaan" && n > 0 ? "bg-[var(--accent-red-bg)] text-[var(--accent-red)]" : "bg-[var(--bg-subtle)] text-[var(--text-primary)]"}`}>{fmt(n)}</span>
                       {k === "istirahat" && n > 0 && <span className="font-normal opacity-80">{fmt(jumlah.hari_istirahat)} hari</span>}
                     </button>
                   );
                 })}
               </div>
             )}
+            <span className="text-xs text-[var(--text-muted)] ml-auto">{flag || search.trim() ? `${fmt(total)} kunjungan · ` : ""}{periodText}</span>
+            {user?.role === "superuser" && <span className="h-4 w-px bg-[var(--border)]" aria-hidden />}
             {user?.role === "superuser" && (
               <button
                 onClick={() => setCocokkan(true)}
                 title="Nama terapi yang diketik manual dan belum cocok dengan master obat"
-                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                className="text-xs px-2 py-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
               >
                 Cocokkan Nama Obat
               </button>
@@ -868,14 +874,11 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                 onClick={() => runSinkron(true)}
                 disabled={sinkronBusy}
                 title="Cek terapi kunjungan sejak stok opname terakhir yang belum tercatat di Stock Out klinik"
-                className="text-sm px-3 py-1.5 rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-50"
+                className="text-xs px-2 py-1.5 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-50"
               >
                 {sinkronBusy ? "Memeriksa..." : "Sinkron Stok"}
               </button>
             )}
-            <span className="text-xs text-[var(--text-muted)] ml-auto">
-              {fmt(total)} kunjungan · {periodText}
-            </span>
           </div>
           {(sinkron || sinkronError) && (
             <div className="mx-3 my-3 rounded-md border border-[var(--accent-blue-border)] bg-[var(--accent-blue-bg)] px-3 py-2 text-xs text-[var(--text-primary)] space-y-1.5">
@@ -1000,7 +1003,17 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                           {hariOf(k.tanggal_iso)} · {periodeOf(k.tanggal_iso)}
                         </div>
                       </td>
-                      <td className="px-3 py-2 whitespace-nowrap text-[var(--text-secondary)]">{k.jenis_kunjungan}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+                            k.jenis_kunjungan === "Rawat Jalan"
+                              ? "bg-[var(--bg-subtle)] border-[var(--border-soft)] text-[var(--text-secondary)]"
+                              : "bg-[var(--accent-blue-bg)] border-[var(--accent-blue-border)] text-[var(--accent-blue)]"
+                          }`}
+                        >
+                          {k.jenis_kunjungan}
+                        </span>
+                      </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {k.nama_pasien}
                         <div className="text-[11px] text-[var(--text-muted)]">
@@ -1019,7 +1032,7 @@ export function KlinikLaporanTab({ klinik }: { klinik: string }) {
                         {k.tempat_tinggal || "-"}
                         {k.asal_pasien && <div className="text-[11px] text-[var(--text-muted)]">{k.asal_pasien}</div>}
                       </td>
-                      <td className="col-grow px-3 py-2">{k.diagnosis || "-"}</td>
+                      <td className="col-grow px-3 py-2 min-w-[10rem]">{k.diagnosis || "-"}</td>
                       <td className="px-3 py-2 text-xs whitespace-normal min-w-[8rem] max-w-[13rem]">
                         {medisBadges(k) ?? <span className="text-[var(--text-muted)]">-</span>}
                       </td>

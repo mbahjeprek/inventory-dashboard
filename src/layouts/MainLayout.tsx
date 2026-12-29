@@ -47,7 +47,7 @@ export function MainLayout() {
           <span className="font-semibold text-sm">Management Inventory Agro</span>
         </header>
 
-        <main className="flex-1 min-w-0 p-4 md:p-6">
+        <main className="flex-1 min-w-0 p-4 pb-24 md:p-6 md:pb-24">
           <StatusUpdateBanner />
           <PinjamanBanner />
           <Suspense fallback={<div className="py-10 text-center text-sm text-[var(--text-muted)]">Memuat...</div>}>

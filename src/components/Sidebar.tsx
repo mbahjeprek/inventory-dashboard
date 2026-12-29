@@ -89,7 +89,7 @@ const navSections: NavSection[] = [
     collapsible: true,
     items: [
       { to: OPNAME_PATH, label: "Stok Opname", icon: ClipboardCheck, subtitle: "Hitung fisik vs sistem" },
-      { to: PINJAMAN_PATH, label: "Pinjaman & Transfer", icon: ArrowLeftRight, subtitle: "Antar estate" },
+      { to: PINJAMAN_PATH, label: "Pinjaman", icon: ArrowLeftRight, subtitle: "Pinjaman & transfer antar estate" },
     ],
   },
   // Usaha: what the company sells (Koperasi; Penjualan BBM later).
@@ -167,8 +167,9 @@ function NavRow({
   active,
   minimized,
   badge,
+  badgeInfo,
   tone = "#b9f0c9",
-}: NavItem & { active: boolean; minimized: boolean; badge?: number; tone?: string }) {
+}: NavItem & { active: boolean; minimized: boolean; badge?: number; badgeInfo?: boolean; tone?: string }) {
   return (
     <NavLink
       to={to}
@@ -183,12 +184,12 @@ function NavRow({
       <span className="relative shrink-0 flex items-center justify-center">
         <Icon size={17} strokeWidth={active ? 2.2 : 1.9} style={{ color: active ? "#f3d27a" : tone, opacity: active ? 1 : 0.8 }} />
         {minimized && !!badge && (
-          <span className="absolute -top-2 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#d9483b] text-[10px] font-bold leading-4 text-center text-white">{badge}</span>
+          <span className={`absolute -top-2 -right-2.5 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold leading-4 text-center text-white ${badgeInfo ? "bg-white/25" : "bg-[#d9483b]"}`}>{badge}</span>
         )}
       </span>
       {!minimized && <span className={`flex-1 min-w-0 truncate text-[13.5px] ${active ? "font-semibold" : "font-medium"}`}>{label}</span>}
       {!minimized && !!badge && (
-        <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-[#d9483b] text-[11px] font-bold leading-5 text-center text-white">{badge}</span>
+        <span className={`shrink-0 min-w-5 h-5 px-1.5 rounded-full text-[11px] leading-5 text-center ${badgeInfo ? "bg-white/15 text-white/80 font-semibold" : "bg-[#d9483b] text-white font-bold"}`}>{badge}</span>
       )}
     </NavLink>
   );
@@ -537,6 +538,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
                     minimized={minimized}
                     tone={toneOf(section.title, it.to)}
                     badge={it.to === PINJAMAN_PATH && openLoans > 0 ? openLoans : it.to === PERSETUJUAN_PATH && menunggu > 0 ? menunggu : undefined}
+                    // Open loans are a count to know, not a task: a quiet badge. Red stays for Persetujuan (waiting on you).
+                    badgeInfo={it.to === PINJAMAN_PATH}
                   />
                 ))}
             </div>
