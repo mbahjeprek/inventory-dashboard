@@ -176,7 +176,7 @@ app.get("/api/evidence-status", (_req, res) => res.json({ enabled: evidenceEnabl
 app.post("/api/cron/tk-sync", async (req, res) => {
   const rahasia = process.env.CRON_SECRET ?? "";
   const dikirim = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-  if (rahasia.length < 16) return res.status(503).json({ error: "CRON_SECRET belum diatur di Vercel" });
+  if (rahasia.length < 16) return res.status(503).json({ error: "CRON_SECRET belum diatur di .env server" });
   const a = Buffer.from(dikirim);
   const b = Buffer.from(rahasia);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return res.status(401).json({ error: "Not authenticated" });
