@@ -1,15 +1,24 @@
+# systemd unit Inventory Agro Barokah (API di 127.0.0.1:8120; dist disajikan langsung oleh Nginx).
+# Salin ke /etc/systemd/system/agrobarokah.service, lalu: systemctl daemon-reload && systemctl enable --now agrobarokah
+# Rahasia (DATABASE_URL, JWT_SECRET, SUPABASE_*) ada di /opt/agrobarokah/.env - dibaca dotenv di serve.ts.
 [Unit]
-Description=Inventory Dashboard Agro Barokah
-After=network.target postgresql.service
-Requires=postgresql.service
+Description=Inventory Agro Barokah API
+After=network-online.target
+Wants=network-online.target
 
 [Service]
+Type=simple
 User=agro
+Group=agro
 WorkingDirectory=/opt/agrobarokah
-EnvironmentFile=/opt/agrobarokah/.env
-ExecStart=/usr/bin/npx tsx server/src/serve.ts
+Environment=NODE_ENV=production
+Environment=PORT=8120
+ExecStart=/usr/bin/node --import tsx server/src/serve.ts
 Restart=always
-RestartSec=3
+RestartSec=5
+TimeoutStopSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
