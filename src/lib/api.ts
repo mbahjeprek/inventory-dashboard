@@ -21,6 +21,8 @@ export type AuthUser = {
   // gets every estate and permission.
   estates: string[];
   perms: string[];
+  // Modul per estate: in an estate listed here only these modules apply (e.g. { ZAMRUD: ["bbm"] }); unlisted = all.
+  estateModul?: Record<string, string[]>;
   // Until when it may edit (not delete) earlier months' transactions; null = only the current month.
   editLampauUntil?: string | null;
 };
@@ -33,6 +35,8 @@ export type UserAccount = {
   // Comma separated, e.g. "ZAMRUD,FIRUS" and "gudang.view,gudang.input"; null for a superuser.
   estates: string | null;
   perms: string | null;
+  // Modul per estate, "ZAMRUD:bbm;NILAM:gudang,bbm" (null = every ticked module in every estate).
+  estate_modul?: string | null;
   // Temporary full inventory access in its own estates until this moment (null = none).
   temp_full_until?: string | null;
   // Edit & hapus bulan lalu until this moment; null = none.
@@ -2011,12 +2015,12 @@ export const api = {
     return req<{ data: UserAccount[]; total: number; page: number; pageSize: number }>(`/api/users?${qs}`);
   },
 
-  createUser: (payload: { username: string; password: string; nama: string; role: Role; estates?: string[]; perms?: string[] }) =>
+  createUser: (payload: { username: string; password: string; nama: string; role: Role; estates?: string[]; perms?: string[]; estate_modul?: Record<string, string[]> }) =>
     req<{ success: boolean; id: number }>("/api/users", { method: "POST", body: JSON.stringify(payload) }),
 
   updateUser: (
     id: number,
-    payload: { username: string; nama: string; password?: string; role: Role; estates?: string[]; perms?: string[]; edit_lampau_until?: string | null }
+    payload: { username: string; nama: string; password?: string; role: Role; estates?: string[]; perms?: string[]; estate_modul?: Record<string, string[]>; edit_lampau_until?: string | null }
   ) => req<{ success: boolean }>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
 
   deleteUser: (id: number) => req<{ success: boolean }>(`/api/users/${id}`, { method: "DELETE" }),

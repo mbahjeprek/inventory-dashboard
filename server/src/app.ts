@@ -8,7 +8,7 @@ import { queryMany, queryOne, execute, withTransaction, txTime } from "./db.js";
 import { canonProvider, labelKey, splitDiagnosis } from "./klinikLaporan.js";
 import { namaKey, namaMirip, sameTahun } from "./pasien.js";
 import { TK_KEBUN, tkKebun, PERIODE_RE, tkTeks, TkError, simpanBkm, sheetIdOf, syncSumber, type TkSumber } from "./tkSync.js";
-import { COOKIE_NAME, hashPassword, verifyPassword, signSession, verifySession, ESTATES, ALL_PERMS, MODULE_PERMS, parseList, type SessionUser } from "./auth.js";
+import { COOKIE_NAME, hashPassword, verifyPassword, signSession, verifySession, ESTATES, ALL_PERMS, MODULE_PERMS, parseList, parseEstateModul, estateModulValue, modulDiEstate, ESTATE_MODULES, type SessionUser } from "./auth.js";
 
 export const app = express();
 // Frontend and API are always same-origin (one Vercel domain in production, Vite's dev proxy
@@ -43,6 +43,7 @@ type UserRow = {
   temp_full_until: Date | null;
   temp_full_modules?: string | null;
   edit_lampau_until?: Date | null;
+  estate_modul?: string | null;
 };
 
 // Temporary full access (users.temp_full_until): until it expires, every action (edit, hapus,
@@ -71,6 +72,7 @@ function toSessionUser(row: UserRow): SessionUser {
       ? [...ALL_PERMS]
       : withTempFull(parseList(row.perms, ALL_PERMS), row.temp_full_until, row.temp_full_modules),
     editLampauUntil: row.edit_lampau_until && row.edit_lampau_until > new Date() ? row.edit_lampau_until.toISOString() : null,
+    estateModul: superuser ? {} : parseEstateModul(row.estate_modul, estates),
   };
 }
 
@@ -111,7 +113,7 @@ async function sessionFromCookie(req: express.Request, res?: express.Response): 
     return u;
   }
   const row = await queryOne<UserRow & { pv: string }>(
-    "SELECT id, username, nama, role, estate, estates, perms, temp_full_until, temp_full_modules, edit_lampau_until, left(password_hash, 16) AS pv FROM users WHERE id = @id",
+    "SELECT id, username, nama, role, estate, estates, perms, temp_full_until, temp_full_modules, edit_lampau_until, estate_modul, left(password_hash, 16) AS pv FROM users WHERE id = @id",
     { id: claims.id }
   );
   if (!row) return null;
@@ -395,15 +397,48 @@ const permLabel = (p: string) => {
   return other[p] ?? (m === "master" ? `Master ${a.charAt(0).toUpperCase()}${a.slice(1)}` : p);
 };
 
-app.use("/api", (req, res, next) => {
+app.use("/api", async (req, res, next) => {
   if (req.user!.role === "superuser") return next();
   const need = requiredPerms(req);
   if (need === "super") return res.status(403).json({ error: "Hanya Super User yang bisa melakukan ini" });
   if (need && !need.some((p) => req.user!.perms.includes(p))) {
     return res.status(403).json({ error: `Akun ini tidak punya hak ${permLabel(need[0])}. Minta Super User mencentangnya di menu Pengguna.` });
   }
+  // Modul per estate: for this request the account holds only the estates where the request's module is allowed, so
+  // every estate check below (estateAllowed, listEstates, u.estates...) follows it.
+  if (Object.keys(req.user!.estateModul ?? {}).length) {
+    const modul = await modulOfRequest(req, need);
+    if (modul) req.user = { ...req.user!, estates: req.user!.estates.filter((e) => modulDiEstate(req.user!, e, modul)) };
+  }
   next();
 });
+
+// The module a request works in, for the per-estate limit: from its required perms, else from the route
+// (Penjualan BBM, a ?module= / body module, or the opname / pinjaman / pengajuan koreksi it names).
+async function modulOfRequest(req: express.Request, need: Need): Promise<string | null> {
+  const isMod = (m: string) => (ESTATE_MODULES as readonly string[]).includes(m);
+  if (Array.isArray(need)) {
+    const m = need.map((p) => p.split(".")[0]).find(isMod);
+    if (m) return m;
+  }
+  const p = (req.baseUrl + req.path).replace(/^\/api/, "");
+  if (/^\/jual-bbm(\/|$)/.test(p)) return "jualbbm";
+  const given = String((req.query as any)?.module ?? req.body?.module ?? "").toLowerCase();
+  if (isMod(given)) return given;
+  const row = p.match(/^\/(stock-opname|pinjaman|koreksi-pengajuan)\/(\d+)(\/|$)/);
+  if (row) {
+    const table = { "stock-opname": "opname", pinjaman: "pinjaman", "koreksi-pengajuan": "koreksi_pengajuan" }[row[1]]!;
+    const r = await queryOne<{ module: string }>(`SELECT module FROM ${table} WHERE id = @id`, { id: row[2] });
+    const m = String(r?.module ?? "").toLowerCase();
+    if (isMod(m)) return m;
+  }
+  return null;
+}
+// estate:module pairs the account may see, for lists that mix modules ("NILAM:gudang"); null = no per-estate limit.
+function estateModulPairs(u: SessionUser): string[] | null {
+  if (u.role === "superuser" || !Object.keys(u.estateModul ?? {}).length) return null;
+  return u.estates.flatMap((e) => ESTATE_MODULES.filter((m) => modulDiEstate(u, e, m)).map((m) => `${e}:${m}`));
+}
 
 // ---- Stok Opname lock: while a location has an open opname (DRAFT / SUBMITTED) its stock can't move ----
 type OpnameModule = "GUDANG" | "KLINIK" | "BBM" | "PUPUK" | "OLI";
@@ -2368,7 +2403,7 @@ app.get("/api/users", requireSuperuser, async (req, res) => {
   const offset = (Math.max(parseInt(page) || 1, 1) - 1) * limit;
 
   const data = await queryMany(
-    `SELECT id, username, nama, role, estates, perms, temp_full_until, edit_lampau_until, created_at FROM users ${where} ORDER BY ${sortCol} ${dir} LIMIT @limit OFFSET @offset`,
+    `SELECT id, username, nama, role, estates, perms, estate_modul, temp_full_until, edit_lampau_until, created_at FROM users ${where} ORDER BY ${sortCol} ${dir} LIMIT @limit OFFSET @offset`,
     { ...params, limit, offset }
   );
 
@@ -2376,12 +2411,12 @@ app.get("/api/users", requireSuperuser, async (req, res) => {
 });
 
 // A superuser has every estate and permission; an estate account needs at least one estate.
-function userAccess(body: any): { role: "superuser" | "estate"; estates: string; perms: string; error?: string } {
+function userAccess(body: any): { role: "superuser" | "estate"; estates: string; perms: string; estateModul: string | null; error?: string } {
   const role = body.role === "estate" ? "estate" : "superuser";
-  if (role === "superuser") return { role, estates: "", perms: "" };
+  if (role === "superuser") return { role, estates: "", perms: "", estateModul: null };
   const estates = listValue(body.estates, ESTATES);
-  if (!estates) return { role, estates, perms: "", error: "Pilih minimal satu estate untuk akun estate" };
-  return { role, estates, perms: listValue(body.perms, ALL_PERMS) };
+  if (!estates) return { role, estates, perms: "", estateModul: null, error: "Pilih minimal satu estate untuk akun estate" };
+  return { role, estates, perms: listValue(body.perms, ALL_PERMS), estateModul: estateModulValue(body.estate_modul, estates.split(",")) };
 }
 
 // A Pengguna admin who isn't a Super User hands out only what it has itself: estates and permissions
@@ -2416,8 +2451,8 @@ app.post("/api/users", requireSuperuser, async (req, res) => {
 
   try {
     const row = await queryOne<{ id: number }>(
-      `INSERT INTO users (username, password_hash, nama, role, estate, estates, perms)
-       VALUES (@username, @password_hash, @nama, @role, @estate, @estates, @perms) RETURNING id`,
+      `INSERT INTO users (username, password_hash, nama, role, estate, estates, perms, estate_modul)
+       VALUES (@username, @password_hash, @nama, @role, @estate, @estates, @perms, @estate_modul) RETURNING id`,
       {
         username: String(username).trim(),
         password_hash: hashPassword(password),
@@ -2426,6 +2461,7 @@ app.post("/api/users", requireSuperuser, async (req, res) => {
         estate: access.estates.split(",")[0] || null,
         estates: access.estates || null,
         perms: access.role === "estate" ? access.perms : null,
+        estate_modul: access.estateModul,
       }
     );
     res.json({ success: true, id: row!.id });
@@ -2475,7 +2511,7 @@ app.put("/api/users/:id", requireSuperuser, async (req, res) => {
   try {
     await execute(
       `UPDATE users SET username = @username, nama = @nama, password_hash = @password_hash, role = @role,
-         estate = @estate, estates = @estates, perms = @perms, modules = NULL, edit_lampau_until = @lampau WHERE id = @id`,
+         estate = @estate, estates = @estates, perms = @perms, estate_modul = @estate_modul, modules = NULL, edit_lampau_until = @lampau WHERE id = @id`,
       {
         username: String(username).trim(),
         nama: String(nama).trim(),
@@ -2484,6 +2520,7 @@ app.put("/api/users/:id", requireSuperuser, async (req, res) => {
         estate: access.estates.split(",")[0] || null,
         estates: access.estates || null,
         perms: access.role === "estate" ? access.perms : null,
+        estate_modul: access.estateModul,
         lampau,
         id: req.params.id,
       }
@@ -7814,6 +7851,11 @@ app.get("/api/stock-opname", async (req, res) => {
     estates: listEstates(u, estate, estates),
   };
   const conditions = ["o.module = ANY(@mods::text[])", "o.estate = ANY(@estates::text[])"];
+  const pairs = estateModulPairs(u);
+  if (pairs) {
+    conditions.push("(o.estate || ':' || lower(o.module)) = ANY(@pairs::text[])");
+    params.pairs = pairs;
+  }
   if (status === "OPEN") conditions.push("o.status IN ('DRAFT', 'SUBMITTED')");
   else if (status) {
     conditions.push("o.status = @status");
@@ -9663,6 +9705,11 @@ app.get("/api/pinjaman", async (req, res) => {
   // PINJAMAN: every loan whatever its status, without the transfers (they have their own list).
   else if (status === "PINJAMAN") conditions.push("p.status <> 'TRANSFER'");
   const params: Record<string, unknown> = { modules, estates, status };
+  const pairs = estateModulPairs(u);
+  if (pairs) {
+    conditions.push("((p.dari_estate || ':' || lower(p.module)) = ANY(@pairs::text[]) OR (p.ke_estate || ':' || lower(p.module)) = ANY(@pairs::text[]))");
+    params.pairs = pairs;
+  }
   if (satu === null) conditions.push(...pinjamanCari(q, params));
   const where = `WHERE ${conditions.join(" AND ")}`;
   const total = (await queryOne<{ c: number }>(`SELECT COUNT(*)::int c FROM pinjaman p ${where}`, params))!.c;
@@ -11023,7 +11070,7 @@ app.get("/api/koreksi-pengajuan", async (req, res) => {
     { semua: status === "SEMUA", module, estate }
   );
   const data = rows
-    .filter((k) => estateAllowed(u, k.estate) && (u.role === "superuser" || u.perms.includes(`${k.module.toLowerCase()}.view`) || u.perms.includes("koreksi.approve")))
+    .filter((k) => estateAllowed(u, k.estate) && modulDiEstate(u, k.estate, String(k.module).toLowerCase()) && (u.role === "superuser" || u.perms.includes(`${k.module.toLowerCase()}.view`) || u.perms.includes("koreksi.approve")))
     .map((k) => ({
       ...k,
       bisa_setujui: k.status === "MENUNGGU" && bolehSetujuiKoreksi(u, k.estate) && (u.role === "superuser" || k.diajukan_oleh !== u.id),
@@ -14109,7 +14156,7 @@ app.get("/api/status-update", async (req, res) => {
   const today = jakartaToday();
   const days = (d: string) => Math.max(Math.round((Date.parse(today) - Date.parse(d)) / 86400000), 0);
   const data = rows
-    .filter((r) => (ESTATES as readonly string[]).includes(r.estate) && estateAllowed(req.user!, r.estate) && canLoan(req.user!, UPDATE_MODULE[r.modul], "view"))
+    .filter((r) => (ESTATES as readonly string[]).includes(r.estate) && estateAllowed(req.user!, r.estate) && canLoan(req.user!, UPDATE_MODULE[r.modul], "view") && modulDiEstate(req.user!, r.estate, String(UPDATE_MODULE[r.modul]).toLowerCase()))
     .map((r) => ({ ...r, hari: r.terakhir ? days(r.terakhir) : null, batas: UPDATE_LIMIT[r.modul] }));
   res.json({ today, limits: UPDATE_LIMIT, data });
 });

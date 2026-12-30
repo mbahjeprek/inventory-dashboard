@@ -20,7 +20,7 @@ export function RequireEstate({ estate, children }: { estate: string; children: 
   const { pathname } = useLocation();
   if (!user) return null;
   const m = moduleOfPath(pathname);
-  if (userEstates(user).includes(estate) && (!m || canModule(user, m))) return <>{children}</>;
+  if (userEstates(user, m ?? undefined).includes(estate) && (!m || canModule(user, m))) return <>{children}</>;
   return <Navigate to={homeRouteFor(user)} replace />;
 }
 

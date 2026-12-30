@@ -11,6 +11,7 @@ import {
   OPNAME_TEMPLATES,
   addOpnamePerm,
   modulePerm,
+  ESTATE_MODULES,
   type Action,
   type Module,
   type PermTab,
@@ -45,6 +46,27 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
   const [role, setRole] = useState<Role>(user?.role ?? "estate");
   const [estates, setEstates] = useState<string[]>((user?.estates ?? "").split(",").filter(Boolean));
   const [perms, setPerms] = useState<string[]>((user?.perms ?? "").split(",").filter(Boolean));
+  // Modul per estate: estate -> the modules allowed there; an estate not in it = every ticked module.
+  const [estateModul, setEstateModul] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries(
+      String(user?.estate_modul ?? "")
+        .split(";")
+        .filter((x) => x.includes(":"))
+        .map((x) => {
+          const [e, m] = x.split(":");
+          return [e, m.split(",").filter(Boolean)];
+        })
+    )
+  );
+  const toggleBatasi = (e: string) =>
+    setEstateModul((cur) => {
+      const next = { ...cur };
+      if (next[e]) delete next[e];
+      else next[e] = ESTATE_MODULES.map((m) => m.key).filter((m) => perms.some((p) => p.startsWith(`${m}.`)));
+      return next;
+    });
+  const toggleEstateModul = (e: string, m: string) =>
+    setEstateModul((cur) => ({ ...cur, [e]: cur[e]?.includes(m) ? cur[e].filter((x) => x !== m) : [...(cur[e] ?? []), m] }));
   // Edit bulan lalu sementara (Super User): the last day (WIB) it may edit earlier months; "" = closed.
   const wibDay = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
   const today = wibDay(new Date().toISOString());
@@ -91,7 +113,14 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
     setSubmitting(true);
     setError("");
     try {
-      const payload = { username: username.trim(), nama: nama.trim(), role, estates: role === "estate" ? estates : undefined, perms: role === "estate" ? perms : undefined };
+      const payload = {
+        username: username.trim(),
+        nama: nama.trim(),
+        role,
+        estates: role === "estate" ? estates : undefined,
+        perms: role === "estate" ? perms : undefined,
+        estate_modul: role === "estate" ? Object.fromEntries(Object.entries(estateModul).filter(([e]) => estates.includes(e))) : undefined,
+      };
       if (isEdit) {
         await api.updateUser(user.id, { ...payload, password: password || undefined, ...(meSuper && role === "estate" ? { edit_lampau_until: lampau || null } : {}) });
       } else {
@@ -201,6 +230,42 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                           {e}
                         </label>
                       ))}
+                    </div>
+                  </Bagian>
+                )}
+                {!superAkun && estates.length > 1 && (
+                  <Bagian
+                    judul="Modul per estate"
+                    ket="Biarkan 'Semua modul' bila hak akses yang dicentang berlaku sama di setiap estate. Matikan untuk memilih modul apa saja yang boleh dibuka di estate itu (mis. di ZAMRUD hanya BBM)."
+                  >
+                    <div className="rounded-lg border border-[var(--border)] divide-y divide-[var(--border-soft)]">
+                      {ESTATES.filter((e) => estates.includes(e)).map((e) => {
+                        const lim = estateModul[e];
+                        const dipakai = ESTATE_MODULES.filter((m) => perms.some((p) => p.startsWith(`${m.key}.`)));
+                        return (
+                          <div key={e} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
+                            <span className="w-20 text-sm font-semibold">{e}</span>
+                            <label className="flex items-center gap-1.5 text-sm cursor-pointer">
+                              <input type="checkbox" checked={!lim} onChange={() => toggleBatasi(e)} />
+                              Semua modul
+                            </label>
+                            {lim && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {dipakai.map((m) => (
+                                  <label
+                                    key={m.key}
+                                    className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border cursor-pointer ${lim.includes(m.key) ? "border-[var(--primary)] bg-[#f1f8f4] font-semibold" : "border-[var(--border)] text-[var(--text-secondary)]"}`}
+                                  >
+                                    <input type="checkbox" checked={lim.includes(m.key)} onChange={() => toggleEstateModul(e, m.key)} />
+                                    {m.label}
+                                  </label>
+                                ))}
+                                {!lim.length && <span className="text-xs text-[var(--accent-red)]">Tidak ada modul - estate ini tidak bisa dibuka</span>}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </Bagian>
                 )}

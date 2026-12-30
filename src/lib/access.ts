@@ -227,10 +227,33 @@ export function canModule(user: AuthUser | null, m: Module): boolean {
   return can(user, modulePerm(m, "view"));
 }
 
-// Estates this account can open (all five for a superuser).
-export function userEstates(user: AuthUser | null): string[] {
+// Modules a per-estate limit can name (as the server's ESTATE_MODULES), with their labels.
+export const ESTATE_MODULES: { key: string; label: string }[] = [
+  { key: "gudang", label: "Gudang" },
+  { key: "bbm", label: "BBM" },
+  { key: "pupuk", label: "Pupuk" },
+  { key: "oli", label: "Oli" },
+  { key: "klinik", label: "Klinik" },
+  { key: "koperasi", label: "Koperasi" },
+  { key: "kendaraan", label: "Kendaraan" },
+  { key: "pruning", label: "Pruning" },
+  { key: "tk", label: "Tenaga Kerja" },
+  { key: "jualbbm", label: "Penjualan BBM" },
+];
+// May the account use `modul` (e.g. "bbm" or "BBM") in `estate`? Estate access itself is checked separately.
+export function modulDiEstate(user: AuthUser | null, estate: string, modul: string): boolean {
+  if (!user) return false;
+  if (user.role === "superuser") return true;
+  const lim = user.estateModul?.[estate];
+  const m = modul.toLowerCase();
+  return !lim || !ESTATE_MODULES.some((x) => x.key === m) || lim.includes(m);
+}
+
+// Estates this account can open (all five for a superuser); with `modul`, only those where that module is allowed.
+export function userEstates(user: AuthUser | null, modul?: string): string[] {
   if (!user) return [];
-  return user.estates ?? (user.estate ? [user.estate] : []);
+  const all = user.estates ?? (user.estate ? [user.estate] : []);
+  return modul ? all.filter((e) => modulDiEstate(user, e, modul)) : all;
 }
 
 // Which module an inventory page path belongs to ("/inventory-bbm-kns" -> BBM).

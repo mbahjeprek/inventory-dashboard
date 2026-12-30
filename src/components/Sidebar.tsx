@@ -34,7 +34,7 @@ import { useEstateFilter } from "../hooks/useEstateFilter";
 import { usePersetujuan } from "../hooks/usePersetujuan";
 import { useOpenPinjaman } from "../hooks/useOpenPinjaman";
 import { ChangePasswordModal } from "./ChangePasswordModal";
-import { canModule, hasDashboard, pageAllowed, persetujuanMenu, userEstates, OPNAME_PATH, PINJAMAN_PATH, PASIEN_PATH, KOPERASI_PATH, KENDARAAN_PATH, TK_KEBUN, DOKUMEN_PATH, PENJUALAN_BBM_PATH, SOP_PATH, PERSETUJUAN_PATH, type Module } from "../lib/access";
+import { canModule, modulDiEstate, hasDashboard, pageAllowed, persetujuanMenu, userEstates, OPNAME_PATH, PINJAMAN_PATH, PASIEN_PATH, KOPERASI_PATH, KENDARAAN_PATH, TK_KEBUN, DOKUMEN_PATH, PENJUALAN_BBM_PATH, SOP_PATH, PERSETUJUAN_PATH, type Module } from "../lib/access";
 
 // subtitle: shown only on the active menu, which grows into a gold card (see NavRow). children: a menu that opens
 // its own sub-menus when clicked (e.g. WJA > Lubakan, Tagul); `to` is then unused.
@@ -277,6 +277,8 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   const multi = shownEstateList.length > 1;
   const usable = (code: string) => shownEstates.includes(code) || (code === ALL && multi);
   const activeEstate = current && usable(current.estate) ? current.estate : usable(chosenEstate) ? chosenEstate : shownEstateList[0]?.code;
+  // Modul per estate: the module links of the chosen estate are only the modules allowed there.
+  const linksHere = moduleLinks.filter((m) => !activeEstate || activeEstate === ALL || modulDiEstate(user, activeEstate, m.key));
   const activeEstateLabel = activeEstate === ALL ? "Semua estate" : (ESTATES.find((e) => e.code === activeEstate)?.label ?? "");
   // Cari menu: narrows every section to the menus whose name (or note) has the words typed.
   const [cariMenu, setCariMenu] = useState("");
@@ -287,7 +289,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
   const cariRef = useRef<HTMLInputElement>(null);
   // Every menu this account can open, flat: Enter in Cari menu opens the first match; the open one names the browser tab.
   const semuaMenu: NavItem[] = [
-    ...moduleLinks.map((m) => ({ to: pathFor(m, activeEstate ?? ""), label: m.title, icon: m.icon, subtitle: m.subtitle })),
+    ...linksHere.map((m) => ({ to: pathFor(m, activeEstate ?? ""), label: m.title, icon: m.icon, subtitle: m.subtitle })),
     ...visibleSections.flatMap((s) => s.items.flatMap((it) => (it.children ? it.children : [it]))),
   ];
   const bukaHasilPertama = () => {
@@ -475,7 +477,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: { mobileOpen?: bo
               {isOpen &&
                 section.title === "Inventory" &&
                 activeEstate &&
-                moduleLinks.filter((m) => cocok({ to: "", label: m.title, icon: m.icon, subtitle: m.subtitle })).map((m) => (
+                linksHere.filter((m) => cocok({ to: "", label: m.title, icon: m.icon, subtitle: m.subtitle })).map((m) => (
                   <NavRow
                     key={m.key}
                     to={pathFor(m, activeEstate)}

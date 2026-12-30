@@ -101,9 +101,39 @@ export type SessionUser = {
   estate: Estate | null;
   estates: string[];
   perms: string[];
+  // Modul per estate (users.estate_modul): for an estate listed here, only these modules apply there; an estate not
+  // listed = every module ticked. Empty = no per-estate limit.
+  estateModul?: Record<string, string[]>;
   // Until when it may edit earlier months' transactions (users.edit_lampau_until), only while that is ahead.
   editLampauUntil?: string | null;
 };
+
+// The modules a per-estate limit can name (the prefix of their perms).
+export const ESTATE_MODULES = ["gudang", "bbm", "pupuk", "oli", "klinik", "koperasi", "kendaraan", "pruning", "tk", "jualbbm"] as const;
+// users.estate_modul "ZAMRUD:bbm;NILAM:gudang,bbm" -> { ZAMRUD: ["bbm"], NILAM: ["gudang", "bbm"] } (known values only).
+export function parseEstateModul(v: string | null | undefined, estates: readonly string[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const part of String(v ?? "").split(";")) {
+    const [e, mods = ""] = part.split(":");
+    const est = (e ?? "").trim().toUpperCase();
+    if (!estates.includes(est)) continue;
+    out[est] = mods.split(",").map((m) => m.trim()).filter((m) => (ESTATE_MODULES as readonly string[]).includes(m));
+  }
+  return out;
+}
+export function estateModulValue(v: unknown, estates: readonly string[]): string | null {
+  if (!v || typeof v !== "object") return null;
+  const parts = Object.entries(v as Record<string, unknown>)
+    .filter(([e, mods]) => estates.includes(e) && Array.isArray(mods))
+    .map(([e, mods]) => `${e}:${ESTATE_MODULES.filter((m) => (mods as unknown[]).includes(m)).join(",")}`);
+  return parts.length ? parts.join(";") : null;
+}
+// May the account use `modul` in `estate`? (estate access itself is checked separately)
+export function modulDiEstate(u: Pick<SessionUser, "role" | "estateModul">, estate: string, modul: string): boolean {
+  if (u.role === "superuser") return true;
+  const lim = u.estateModul?.[estate];
+  return !lim || !(ESTATE_MODULES as readonly string[]).includes(modul) || lim.includes(modul);
+}
 
 // Comma separated users.estates / users.perms -> list of known values.
 export function parseList(v: string | null | undefined, known: readonly string[]): string[] {

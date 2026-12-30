@@ -26,6 +26,8 @@ UPDATE users SET estates = estate WHERE estates IS NULL AND estate IS NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS temp_full_until TIMESTAMPTZ;
 -- Narrows temp_full_until to these modules (comma list, e.g. "bbm"); NULL / empty = all it holds.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS temp_full_modules TEXT;
+-- Modul per estate: "ZAMRUD:bbm;NILAM:gudang,bbm" - in a listed estate only those modules apply (NULL = no limit).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS estate_modul TEXT;
 UPDATE users SET perms = (
   SELECT string_agg(lower(trim(m)) || '.view,' || lower(trim(m)) || '.input', ',')
   FROM unnest(string_to_array(COALESCE(NULLIF(modules, ''), 'GUDANG,BBM,PUPUK,KLINIK'), ',')) m
