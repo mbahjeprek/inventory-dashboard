@@ -32,7 +32,8 @@ export const modulePerm = (m: Module, a: Action) => `${m.toLowerCase()}.${a}`;
 // short name (also the account's access summary, after ringkas); ket: what it allows, shown small under it.
 export type PermTab = "inventory" | "klinik" | "usaha" | "operasional" | "master" | "admin";
 export type PermItem = { key: string; label: string; ket?: string };
-export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items: PermItem[] }[] = [
+// butuh: the estates the feature lives in - ticked without one of them, the ticks do nothing (the form warns).
+export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; butuh?: string[]; items: PermItem[] }[] = [
   {
     tab: "inventory",
     group: "Koreksi Stok",
@@ -78,6 +79,7 @@ export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items
     tab: "usaha",
     group: "Koperasi PT.AKSS",
     ringkas: "Koperasi: ",
+    butuh: ["NILAM"],
     items: [
       { key: "koperasi.view", label: "Lihat" },
       { key: "koperasi.input", label: "Input", ket: "Pengambilan, pembelian, barang rusak" },
@@ -101,6 +103,7 @@ export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items
     tab: "operasional",
     group: "Tenaga Kerja & Areal (KNS / WJA)",
     ringkas: "Tenaga Kerja: ",
+    butuh: ["KNS", "WJA"],
     items: [
       { key: "tk.view", label: "Lihat", ket: "Dashboard tenaga kerja & areal estate yang dicentang" },
       { key: "tk.edit", label: "Ubah", ket: "Upload BKM per bulan, hapus BKM satu bulan, hubungkan Google Sheet" },
@@ -161,10 +164,31 @@ export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items
   },
 ];
 
+// Ticks that only work with another one: ticking it ticks that one too, unticking that one clears it.
+export const PERM_BUTUH: Record<string, string> = {
+  "master.peta_edit": "master.peta",
+  "klinik.ttd_dibuat": "klinik.view",
+  "klinik.ttd_diketahui": "klinik.view",
+  "klinik.ttd_disetujui1": "klinik.view",
+  "klinik.ttd_disetujui2": "klinik.view",
+  "klinik.permintaan_approve": "klinik.view",
+  "klinik.ttd_offline": "klinik.view",
+  "klinik.barang_ttd_diperiksa": "klinik.view",
+  "klinik.barang_ttd_disetujui": "klinik.view",
+};
+// The "Lihat" a group's other ticks need (koperasi.input -> koperasi.view); Penjualan BBM's roles already include it.
+export function permLihat(key: string): string | null {
+  if (PERM_BUTUH[key]) return PERM_BUTUH[key];
+  const [m, a] = key.split(".");
+  if (a === "view" || m === "jualbbm" || m === "dokumen" || m === "master" || m === "monitor" || m === "koreksi" || m === "ba") return null;
+  return ALL_PERMS_SET.has(`${m}.view`) ? `${m}.view` : null;
+}
+
 export const ALL_PERMS: string[] = [
   ...MODULES.flatMap((m) => MODULE_ACTIONS[m].map((a) => modulePerm(m, a))),
   ...OTHER_PERMS.flatMap((g) => g.items.map((i) => i.key)),
 ];
+const ALL_PERMS_SET = new Set(ALL_PERMS);
 
 // Quick presets for the Pengguna form; the boxes stay editable afterwards.
 const viewInput = (mods: Module[]) => mods.flatMap((m) => [modulePerm(m, "view"), modulePerm(m, "input")]);

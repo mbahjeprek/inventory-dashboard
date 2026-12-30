@@ -12,6 +12,7 @@ import {
   addOpnamePerm,
   modulePerm,
   ESTATE_MODULES,
+  permLihat,
   type Action,
   type Module,
   type PermTab,
@@ -81,7 +82,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
     setPerms((cur) => {
       const key = modulePerm(m, a);
       const view = modulePerm(m, "view");
-      if (cur.includes(key)) return a === "view" ? cur.filter((p) => !p.startsWith(`${m.toLowerCase()}.`)) : cur.filter((p) => p !== key);
+      if (cur.includes(key)) return a === "view" ? cur.filter((p) => !p.startsWith(`${m.toLowerCase()}.`) && permLihat(p) !== key) : cur.filter((p) => p !== key);
       return [...new Set([...cur, key, view])];
     });
   const toggleRow = (m: Module) =>
@@ -89,9 +90,22 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
       const all = MODULE_ACTIONS[m].map((a) => modulePerm(m, a));
       return all.every((p) => cur.includes(p)) ? cur.filter((p) => !all.includes(p)) : [...new Set([...cur, ...all])];
     });
-  const togglePerm = (key: string) => setPerms((cur) => (cur.includes(key) ? cur.filter((p) => p !== key) : [...cur, key]));
+  // A tick that needs another (Input needs Lihat, Ubah Peta needs Lihat Peta, TTD Klinik needs Lihat Klinik) ticks it
+  // too; unticking the needed one clears what depends on it - no tick that silently does nothing.
+  const togglePerm = (key: string) =>
+    setPerms((cur) => {
+      if (cur.includes(key)) return cur.filter((p) => p !== key && permLihat(p) !== key);
+      const need = permLihat(key);
+      return [...new Set([...cur, key, ...(need ? [need] : [])])];
+    });
   const toggleGroup = (keys: string[]) =>
-    setPerms((cur) => (keys.every((k) => cur.includes(k)) ? cur.filter((p) => !keys.includes(p)) : [...new Set([...cur, ...keys])]));
+    setPerms((cur) =>
+      keys.every((k) => cur.includes(k))
+        ? cur.filter((p) => !keys.includes(p) && !keys.includes(permLihat(p) ?? ""))
+        : [...new Set([...cur, ...keys, ...keys.map(permLihat).filter((x): x is string => !!x)])]
+    );
+  // Ticks that do nothing for this account: a feature of estates it doesn't have.
+  const percuma = OTHER_PERMS.filter((g) => g.butuh && g.items.some((i) => perms.includes(i.key)) && !g.butuh.some((e) => estates.includes(e)));
 
   // How many ticks each tab holds (the badge on the tab).
   const jumlah = (t: Tab) =>
@@ -350,7 +364,7 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
                     </table>
                   </div>
                 </Bagian>
-                <Grup tab="inventory" perms={perms} onToggle={togglePerm} onToggleGroup={toggleGroup} />
+                <Grup tab="inventory" perms={perms} estates={estates} onToggle={togglePerm} onToggleGroup={toggleGroup} />
                 {isEdit && meSuper && (
                   <Bagian judul="Edit & hapus transaksi bulan lalu (sementara)">
                     <div className="rounded-lg border border-[var(--accent-amber-border)] bg-[var(--accent-amber-bg)] p-3 space-y-2">
@@ -373,12 +387,28 @@ export function UserFormModal({ user, onClose, onSuccess }: { user: UserAccount 
               </>
             )}
 
-            {tab !== "akun" && tab !== "inventory" && !superAkun && <Grup tab={tab} perms={perms} onToggle={togglePerm} onToggleGroup={toggleGroup} />}
+            {tab === "klinik" && !superAkun && (
+              <p className="text-xs rounded-lg bg-[var(--bg-subtle)] text-[var(--text-secondary)] px-3 py-2">
+                Lihat / Input / Edit / Hapus / Opname <b>Klinik</b> ada di bagian <b>Inventory</b>. Tanda tangan di sini otomatis mencentang Lihat Klinik.
+              </p>
+            )}
+            {tab !== "akun" && tab !== "inventory" && !superAkun && <Grup tab={tab} perms={perms} estates={estates} onToggle={togglePerm} onToggleGroup={toggleGroup} />}
           </div>
         </div>
 
         <div className="px-5 py-3.5 border-t border-[var(--border-soft)] flex flex-wrap items-center gap-3">
-          {error ? <p className="flex-1 text-sm text-[var(--accent-red)]">{error}</p> : <p className="flex-1 text-xs text-[var(--text-muted)]">{superAkun ? "Super User: semua akses" : `${estates.length} estate · ${perms.length} hak akses dicentang`}</p>}
+          {error ? (
+            <p className="flex-1 text-sm text-[var(--accent-red)]">{error}</p>
+          ) : (
+            <p className="flex-1 text-xs text-[var(--text-muted)]">
+              {superAkun ? "Super User: semua akses" : `${estates.length} estate · ${perms.length} hak akses dicentang`}
+              {!superAkun && percuma.length > 0 && (
+                <span className="ml-2 text-[var(--accent-amber)] font-medium">
+                  · {percuma.map((g) => g.group).join(", ")} tidak berlaku (butuh estate {[...new Set(percuma.flatMap((g) => g.butuh!))].join(" / ")})
+                </span>
+              )}
+            </p>
+          )}
           <button onClick={onClose} className="text-sm px-4 py-2 rounded-lg border border-[var(--border)] bg-white hover:bg-[var(--bg-subtle)]">
             Batal
           </button>
@@ -407,7 +437,7 @@ function Bagian({ judul, ket, children, aksi }: { judul: string; ket?: string; c
 }
 
 // The groups of one tab: each a card with its ticks one under another, how many are ticked, and select all.
-function Grup({ tab, perms, onToggle, onToggleGroup }: { tab: PermTab; perms: string[]; onToggle: (k: string) => void; onToggleGroup: (keys: string[]) => void }) {
+function Grup({ tab, perms, estates, onToggle, onToggleGroup }: { tab: PermTab; perms: string[]; estates: string[]; onToggle: (k: string) => void; onToggleGroup: (keys: string[]) => void }) {
   return (
     <>
       {OTHER_PERMS.filter((g) => g.tab === tab).map((g) => {
@@ -425,6 +455,12 @@ function Grup({ tab, perms, onToggle, onToggleGroup }: { tab: PermTab; perms: st
               )
             }
           >
+            {g.butuh && !g.butuh.some((e) => estates.includes(e)) && (
+              <p className="mb-2 text-xs rounded-md px-3 py-1.5 bg-[var(--accent-amber-bg)] border border-[var(--accent-amber-border)] text-[var(--text-secondary)]">
+                Fitur ini hanya ada di estate <b>{g.butuh.join(" / ")}</b>. Centang estatenya di Akun & Estate{" "}
+                (bisa dibatasi hanya modul ini lewat Modul per estate), kalau tidak centang di sini tidak berlaku.
+              </p>
+            )}
             <div className="border border-[var(--border-soft)] rounded-lg divide-y divide-[var(--border-soft)]">
               {g.items.map((i) => (
                 <label key={i.key} className={`flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-[var(--bg-zebra)] ${perms.includes(i.key) ? "bg-[#f6fbf8]" : ""}`}>
