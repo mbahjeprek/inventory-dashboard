@@ -93,7 +93,8 @@ export const OTHER_PERMS: { tab: PermTab; group: string; ringkas?: string; items
     items: [
       { key: "jualbbm.view", label: "Lihat", ket: "Station PT dari estate yang dicentang (AKSS = Nilam / Firus / Zamrud)" },
       { key: "jualbbm.input", label: "Petugas Station", ket: "Buat nota penjualan, catat BBM masuk tangki, tambah kontraktor" },
-      { key: "jualbbm.keuangan", label: "Admin Keuangan", ket: "Atur harga, catat pembayaran, batalkan nota, koreksi stok tangki, ubah kontraktor" },
+      { key: "jualbbm.keuangan", label: "Admin Keuangan", ket: "Catat pembayaran, batalkan nota, koreksi stok tangki, ubah kontraktor" },
+      { key: "jualbbm.harga", label: "Lihat & Atur Harga", ket: "Buka tab Harga: lihat daftar harga jual dan ubah harga per liter" },
     ],
   },
   {
@@ -356,7 +357,7 @@ export function pageAllowed(user: AuthUser | null, path: string): boolean {
   if (path === KOPERASI_PATH) return can(user, "koperasi.view") && userEstates(user).includes(KOPERASI_ESTATE);
   if (path === KENDARAAN_PATH) return can(user, "kendaraan.view");
   if (path === PENJUALAN_BBM_PATH)
-    return ["jualbbm.view", "jualbbm.input", "jualbbm.keuangan"].some((p) => can(user, p)) && Object.values(JUAL_PT).some((es) => es.some((e) => userEstates(user).includes(e)));
+    return ["jualbbm.view", "jualbbm.input", "jualbbm.keuangan", "jualbbm.harga"].some((p) => can(user, p)) && Object.values(JUAL_PT).some((es) => es.some((e) => userEstates(user).includes(e)));
   {
     const tk = TK_KEBUN.find((k) => k.path === path);
     if (tk) return ["tk.view", "tk.edit"].some((p) => can(user, p)) && userEstates(user).includes(tk.pt);

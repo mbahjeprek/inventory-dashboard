@@ -178,7 +178,7 @@ export function PenjualanBbmPage() {
                 ["kontraktor", "Kontraktor"],
                 ["harga", "Harga"],
               ] as const
-            ).map(([k, l]) => (
+            ).filter(([k]) => k !== "harga" || hak.harga).map(([k, l]) => (
               <button
                 key={k}
                 onClick={() => (tahanTinggiHalaman(), setTab(k))}
@@ -329,10 +329,10 @@ export function PenjualanBbmPage() {
             </Kartu>
           )}
 
-          {tab === "harga" && (
+          {tab === "harga" && hak.harga && (
             <Kartu
               aksi={
-                hak.keuangan && (
+                hak.harga && (
                   <button onClick={() => setModal({ kind: "harga" })} className={btnBiasa}>
                     <Banknote size={16} /> Ubah Harga
                   </button>

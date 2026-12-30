@@ -730,7 +730,7 @@ export type JualData = {
   kontraktor: JualKontraktor[];
   nota: JualNota[];
   stokLog: { id: number; jenis_bbm: string; tanggal_iso: string; tipe: "MASUK" | "KOREKSI"; liter: number; no_do: string; keterangan: string; oleh: string; created_at: string }[];
-  hak: { input: boolean; keuangan: boolean; hapus?: boolean };
+  hak: { input: boolean; keuangan: boolean; harga?: boolean; hapus?: boolean };
 };
 
 export type BbmSummary = {

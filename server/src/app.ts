@@ -14680,10 +14680,10 @@ const nilamEvidenceRows = (table: "stock_in_log" | "stock_out_log", id: unknown)
 const JUAL_PT: Record<string, string[]> = { AKSS: ["NILAM", "FIRUS", "ZAMRUD"], WJA: ["WJA"], KNS: ["KNS"] };
 const JUAL_JENIS = ["SOLAR", "BENSIN"];
 const jualPtBoleh = (u: SessionUser, pt: string) => !!JUAL_PT[pt] && (u.role === "superuser" || JUAL_PT[pt].some((e) => u.estates.includes(e)));
-const jualBisa = (u: SessionUser, p: "view" | "input" | "keuangan") =>
-  u.role === "superuser" || u.perms.includes(`jualbbm.${p}`) || (p === "view" && ["jualbbm.input", "jualbbm.keuangan"].some((x) => u.perms.includes(x)));
+const jualBisa = (u: SessionUser, p: "view" | "input" | "keuangan" | "harga") =>
+  u.role === "superuser" || u.perms.includes(`jualbbm.${p}`) || (p === "view" && ["jualbbm.input", "jualbbm.keuangan", "jualbbm.harga"].some((x) => u.perms.includes(x)));
 // The station of the request (:pt), or null after answering why not.
-function jualPt(req: express.Request, res: express.Response, perlu: "view" | "input" | "keuangan"): string | null {
+function jualPt(req: express.Request, res: express.Response, perlu: "view" | "input" | "keuangan" | "harga"): string | null {
   const pt = String(req.params.pt ?? "").toUpperCase();
   if (!JUAL_PT[pt]) {
     res.status(400).json({ error: "Station tidak valid" });
@@ -14694,7 +14694,7 @@ function jualPt(req: express.Request, res: express.Response, perlu: "view" | "in
     return null;
   }
   if (!jualBisa(req.user!, perlu)) {
-    res.status(403).json({ error: perlu === "keuangan" ? "Hanya Admin Keuangan / Super User" : "Akun ini tidak punya hak Penjualan BBM" });
+    res.status(403).json({ error: perlu === "keuangan" ? "Hanya Admin Keuangan / Super User" : perlu === "harga" ? "Akun ini tidak punya hak Lihat & Atur Harga BBM" : "Akun ini tidak punya hak Penjualan BBM" });
     return null;
   }
   return pt;
@@ -14769,6 +14769,7 @@ app.get("/api/jual-bbm/:pt", async (req, res) => {
     ),
   ]);
   const u = req.user!;
+  const bolehHarga = jualBisa(u, "harga");
   res.json({
     pt,
     bulan,
@@ -14776,12 +14777,13 @@ app.get("/api/jual-bbm/:pt", async (req, res) => {
     stok,
     bulanIni,
     piutang,
-    harga: hargaNow,
-    hargaRiwayat,
+    // Today's price goes to whoever writes notas (the nota needs it); the price list only to jualbbm.harga.
+    harga: bolehHarga || jualBisa(u, "input") ? hargaNow : [],
+    hargaRiwayat: bolehHarga ? hargaRiwayat : [],
     kontraktor,
     nota,
     stokLog,
-    hak: { input: jualBisa(u, "input"), keuangan: jualBisa(u, "keuangan"), hapus: u.role === "superuser" },
+    hak: { input: jualBisa(u, "input"), keuangan: jualBisa(u, "keuangan"), harga: bolehHarga, hapus: u.role === "superuser" },
   });
 });
 
@@ -15004,7 +15006,7 @@ app.put("/api/jual-bbm/:pt/kontraktor/:id", async (req, res) => {
 
 // Harga per liter from a day on (admin keuangan / Super User); earlier notas keep the price of their day.
 app.post("/api/jual-bbm/:pt/harga", async (req, res) => {
-  const pt = jualPt(req, res, "keuangan");
+  const pt = jualPt(req, res, "harga");
   if (!pt) return;
   const b = req.body ?? {};
   const jenis = String(b.jenis_bbm ?? "").toUpperCase();
