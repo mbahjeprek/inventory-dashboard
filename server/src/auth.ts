@@ -106,6 +106,8 @@ export type SessionUser = {
   estateModul?: Record<string, string[]>;
   // Lihat sebagai: the Super User (nama) viewing the app as this account - read-only.
   lihatOleh?: string;
+  // Bertindak sebagai: the Super User (nama) acting for this account - saves allowed, its nama carries "(diwakili ...)".
+  wakilOleh?: string;
   // Until when it may edit earlier months' transactions (users.edit_lampau_until), only while that is ahead.
   editLampauUntil?: string | null;
 };

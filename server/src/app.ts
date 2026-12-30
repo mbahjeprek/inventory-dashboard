@@ -213,14 +213,19 @@ app.post("/api/cron/tk-sync", async (req, res) => {
 // (see the /api gate below), so a Super User sees exactly the menus and data it can open without its password.
 const VIEW_AS_COOKIE = "view_as";
 async function withViewAs(req: express.Request, real: SessionUser | null): Promise<SessionUser | null> {
-  const id = Number(req.cookies?.[VIEW_AS_COOKIE] ?? 0);
+  const [rawId, mode] = String(req.cookies?.[VIEW_AS_COOKIE] ?? "").split(":");
+  const id = Number(rawId || 0);
   if (!real || real.role !== "superuser" || !id || id === real.id) return real;
   const row = await queryOne<UserRow>(
     "SELECT id, username, nama, role, estate, estates, perms, temp_full_until, temp_full_modules, edit_lampau_until, estate_modul FROM users WHERE id = @id",
     { id }
   );
   if (!row || row.role === "superuser") return real;
-  return { ...toSessionUser(row), lihatOleh: real.nama || real.username };
+  const siapa = real.nama || real.username;
+  const t = toSessionUser(row);
+  // Bertindak sebagai: whatever it saves carries both names (records and Log Aktivitas), so it is never mistaken for the account's own work.
+  if (mode === "act") return { ...t, nama: `${t.nama} (diwakili ${siapa})`, wakilOleh: siapa };
+  return { ...t, lihatOleh: siapa };
 }
 app.post("/api/auth/view-as", async (req, res) => {
   const real = await sessionFromCookie(req, res);
@@ -233,7 +238,7 @@ app.post("/api/auth/view-as", async (req, res) => {
   const t = await queryOne<{ role: string; nama: string }>("SELECT role, nama FROM users WHERE id = @id", { id });
   if (!t) return res.status(404).json({ error: "Akun tidak ditemukan" });
   if (t.role === "superuser") return res.status(400).json({ error: "Akun Super User sudah melihat semuanya" });
-  res.cookie(VIEW_AS_COOKIE, String(id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 8 * 3600_000 });
+  res.cookie(VIEW_AS_COOKIE, req.body?.act ? `${id}:act` : String(id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 8 * 3600_000 });
   res.json({ success: true });
 });
 

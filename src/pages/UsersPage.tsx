@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2, Plus, Eye } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2, Plus, Eye, UserCog } from "lucide-react";
 import { api, type UserAccount } from "../lib/api";
 import { UserFormModal } from "../components/UserFormModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -217,6 +217,21 @@ export function UsersPage() {
                             className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--primary)]"
                           >
                             <Eye size={15} />
+                          </button>
+                        )}
+                        {currentUser?.role === "superuser" && u.role !== "superuser" && (
+                          <button
+                            onClick={async () => {
+                              if (!window.confirm(`Bertindak mewakili ${u.nama}?
+
+Anda bisa menyimpan / mengubah data dengan hak akses akun ini. Semua yang disimpan tercatat sebagai "${u.nama} (diwakili ${currentUser.nama || currentUser.username})".`)) return;
+                              await api.viewAs(u.id, true);
+                              window.location.href = "/";
+                            }}
+                            title="Bertindak mewakili akun ini (bisa menyimpan, tercatat atas nama Anda juga)"
+                            className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-amber)]"
+                          >
+                            <UserCog size={15} />
                           </button>
                         )}
                         <button onClick={() => setEditingUser(u)} title="Edit akun & hak akses" className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--primary)]">

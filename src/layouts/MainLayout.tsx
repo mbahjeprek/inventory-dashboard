@@ -48,12 +48,18 @@ export function MainLayout() {
           <span className="font-semibold text-sm">Management Inventory Agro</span>
         </header>
 
-        {user?.lihatOleh && (
+        {(user?.lihatOleh || user?.wakilOleh) && (
           <div className="sticky top-0 z-40 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm bg-[var(--accent-amber-bg)] border-b border-[var(--accent-amber-border)] text-[var(--text-primary)]">
             <Eye size={16} className="text-[var(--accent-amber)]" />
-            <span>
-              Melihat sebagai <b>{user.nama}</b> ({user.username}) - hanya melihat, tidak bisa menyimpan.
-            </span>
+            {user.wakilOleh ? (
+              <span>
+                <b>Bertindak mewakili {user.username}</b> - yang Anda simpan tercatat sebagai "<b>{user.nama}</b>".
+              </span>
+            ) : (
+              <span>
+                Melihat sebagai <b>{user.nama}</b> ({user.username}) - hanya melihat, tidak bisa menyimpan.
+              </span>
+            )}
             <button
               onClick={async () => {
                 await api.viewAs(0);
