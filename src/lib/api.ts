@@ -23,6 +23,8 @@ export type AuthUser = {
   perms: string[];
   // Modul per estate: in an estate listed here only these modules apply (e.g. { ZAMRUD: ["bbm"] }); unlisted = all.
   estateModul?: Record<string, string[]>;
+  // Lihat sebagai: the Super User viewing the app as this account (read-only).
+  lihatOleh?: string;
   // Until when it may edit (not delete) earlier months' transactions; null = only the current month.
   editLampauUntil?: string | null;
 };
@@ -1424,6 +1426,8 @@ export const api = {
   logout: () => req<{ success: boolean }>("/api/auth/logout", { method: "POST" }),
 
   me: () => req<{ user: AuthUser }>("/api/auth/me"),
+  // Lihat sebagai (Super User): id = the account to view as, 0 = back to one's own.
+  viewAs: (id: number) => req<{ success: boolean }>("/api/auth/view-as", { method: "POST", body: JSON.stringify({ id }) }),
   chatRooms: () => req<ChatRoom[]>("/api/chat/rooms"),
   chatUnread: (after: number) => req<{ total: number; max: number; baru: { id: number; room_id: number; isi: string; foto: boolean; dari: string; room_nama: string | null }[] }>(`/api/chat/unread?after=${after}`),
   chatUsers: () => req<{ id: number; username: string; nama: string; role: string; estates: string | null; online: boolean }[]>("/api/chat/users"),

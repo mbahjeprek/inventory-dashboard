@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2, Plus } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, ArrowUp, ArrowDown, ArrowUpDown, Pencil, Trash2, Plus, Eye } from "lucide-react";
 import { api, type UserAccount } from "../lib/api";
 import { UserFormModal } from "../components/UserFormModal";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -207,6 +207,18 @@ export function UsersPage() {
                     <td className="px-4 py-3 text-xs text-[var(--text-secondary)] whitespace-nowrap">{waktu(u.created_at).split(" ")[0]}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-1">
+                        {currentUser?.role === "superuser" && u.role !== "superuser" && (
+                          <button
+                            onClick={async () => {
+                              await api.viewAs(u.id);
+                              window.location.href = "/";
+                            }}
+                            title="Lihat sebagai akun ini (hanya melihat)"
+                            className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--primary)]"
+                          >
+                            <Eye size={15} />
+                          </button>
+                        )}
                         <button onClick={() => setEditingUser(u)} title="Edit akun & hak akses" className="p-2 rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--primary)]">
                           <Pencil size={15} />
                         </button>

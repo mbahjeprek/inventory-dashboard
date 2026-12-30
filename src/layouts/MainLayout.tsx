@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, Eye } from "lucide-react";
+import { api } from "../lib/api";
 import { Sidebar } from "../components/Sidebar";
 import { PinjamanBanner, PinjamanNotif } from "../components/PinjamanBanner";
 import { SessionExpiredModal } from "../components/SessionExpiredModal";
@@ -19,7 +20,7 @@ export function MainLayout() {
   const refreshPinjaman = useOpenPinjaman((s) => s.refresh);
   const refreshStatus = useStatusUpdate((s) => s.refresh);
   const refreshPersetujuan = usePersetujuan((s) => s.refresh);
-  const { refresh: refreshUser } = useAuth();
+  const { refresh: refreshUser, user } = useAuth();
   // Every list table can be dragged with the mouse, up / down and sideways.
   useTableDragScroll();
 
@@ -47,6 +48,23 @@ export function MainLayout() {
           <span className="font-semibold text-sm">Management Inventory Agro</span>
         </header>
 
+        {user?.lihatOleh && (
+          <div className="sticky top-0 z-40 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm bg-[var(--accent-amber-bg)] border-b border-[var(--accent-amber-border)] text-[var(--text-primary)]">
+            <Eye size={16} className="text-[var(--accent-amber)]" />
+            <span>
+              Melihat sebagai <b>{user.nama}</b> ({user.username}) - hanya melihat, tidak bisa menyimpan.
+            </span>
+            <button
+              onClick={async () => {
+                await api.viewAs(0);
+                window.location.href = "/users";
+              }}
+              className="ml-auto px-3 py-1 rounded-md bg-[var(--primary)] text-white text-xs font-semibold hover:bg-[var(--primary-dark)]"
+            >
+              Kembali ke akun saya
+            </button>
+          </div>
+        )}
         <main className="flex-1 min-w-0 p-4 pb-24 md:p-6 md:pb-24">
           <StatusUpdateBanner />
           <PinjamanBanner />

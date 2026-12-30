@@ -104,6 +104,8 @@ export type SessionUser = {
   // Modul per estate (users.estate_modul): for an estate listed here, only these modules apply there; an estate not
   // listed = every module ticked. Empty = no per-estate limit.
   estateModul?: Record<string, string[]>;
+  // Lihat sebagai: the Super User (nama) viewing the app as this account - read-only.
+  lihatOleh?: string;
   // Until when it may edit earlier months' transactions (users.edit_lampau_until), only while that is ahead.
   editLampauUntil?: string | null;
 };

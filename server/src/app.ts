@@ -166,6 +166,7 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.post("/api/auth/logout", (_req, res) => {
   res.clearCookie(COOKIE_NAME);
+  res.clearCookie("view_as");
   res.json({ success: true });
 });
 
@@ -208,8 +209,36 @@ app.post("/api/cron/tk-sync", async (req, res) => {
   res.json({ disinkron: hasil.length, berhasil: hasil.filter((h) => h.ok).length, sisa: sisa?.n ?? 0, hasil });
 });
 
+// Lihat sebagai (Super User): a cookie naming another account makes every request run as that account, read-only
+// (see the /api gate below), so a Super User sees exactly the menus and data it can open without its password.
+const VIEW_AS_COOKIE = "view_as";
+async function withViewAs(req: express.Request, real: SessionUser | null): Promise<SessionUser | null> {
+  const id = Number(req.cookies?.[VIEW_AS_COOKIE] ?? 0);
+  if (!real || real.role !== "superuser" || !id || id === real.id) return real;
+  const row = await queryOne<UserRow>(
+    "SELECT id, username, nama, role, estate, estates, perms, temp_full_until, temp_full_modules, edit_lampau_until, estate_modul FROM users WHERE id = @id",
+    { id }
+  );
+  if (!row || row.role === "superuser") return real;
+  return { ...toSessionUser(row), lihatOleh: real.nama || real.username };
+}
+app.post("/api/auth/view-as", async (req, res) => {
+  const real = await sessionFromCookie(req, res);
+  if (!real || real.role !== "superuser") return res.status(403).json({ error: "Hanya Super User" });
+  const id = Number(req.body?.id ?? 0);
+  if (!id) {
+    res.clearCookie(VIEW_AS_COOKIE);
+    return res.json({ success: true });
+  }
+  const t = await queryOne<{ role: string; nama: string }>("SELECT role, nama FROM users WHERE id = @id", { id });
+  if (!t) return res.status(404).json({ error: "Akun tidak ditemukan" });
+  if (t.role === "superuser") return res.status(400).json({ error: "Akun Super User sudah melihat semuanya" });
+  res.cookie(VIEW_AS_COOKIE, String(id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 8 * 3600_000 });
+  res.json({ success: true });
+});
+
 app.get("/api/auth/me", async (req, res) => {
-  const user = await sessionFromCookie(req, res);
+  const user = await withViewAs(req, await sessionFromCookie(req, res));
   if (!user) return res.status(401).json({ error: "Not authenticated" });
   res.json({ user });
 });
@@ -224,9 +253,12 @@ declare global {
 
 // ---- Everything else under /api requires a valid session ----
 app.use("/api", async (req, res, next) => {
-  const user = await sessionFromCookie(req, res);
-  if (!user) return res.status(401).json({ error: "Not authenticated" });
-  req.user = user;
+  const real = await sessionFromCookie(req, res);
+  if (!real) return res.status(401).json({ error: "Not authenticated" });
+  const user = await withViewAs(req, real);
+  // Lihat sebagai is read-only: nothing is saved in another account's name.
+  if (user!.lihatOleh && req.method !== "GET") return res.status(403).json({ error: `Mode Lihat sebagai ${user!.nama}: hanya melihat, tidak bisa menyimpan. Kembali ke akun Anda dulu.` });
+  req.user = user!;
   next();
 });
 
