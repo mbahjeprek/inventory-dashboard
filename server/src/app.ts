@@ -14900,7 +14900,14 @@ app.post("/api/jual-bbm/:pt/nota", async (req, res) => {
       const k = await queryOne<{ id: number; nama: string; aktif: boolean }>("SELECT id, nama, aktif FROM jual_bbm_kontraktor WHERE id = @id AND pt = @pt", { id: kontraktorId, pt }, client);
       if (!k || !k.aktif) throw new StockError("Pilih kontraktor yang aktif");
       const harga = await jualHarga(pt, jenis, tanggal, client);
-      if (harga === null) throw new StockError(`Harga ${jenis} station ${pt} belum diatur - minta Admin / Super User mengisinya di tab Harga`);
+      if (harga === null) {
+        const awal = await queryOne<{ m: string }>("SELECT min(berlaku_mulai) m FROM jual_bbm_harga WHERE pt = @pt AND jenis_bbm = @jenis", { pt, jenis }, client);
+        throw new StockError(
+          awal?.m
+            ? `Harga ${jenis} station ${pt} baru berlaku mulai ${awal.m.split("-").reverse().join("/")} - nota tanggal ${tanggal.split("-").reverse().join("/")} belum punya harga. Minta pemegang hak Atur Harga mengisi harga yang berlaku mulai tanggal itu.`
+            : `Harga ${jenis} station ${pt} belum diatur - minta pemegang hak Atur Harga mengisinya di tab Harga`
+        );
+      }
       const stok = await jualStok(pt, jenis, client);
       if (liter > stok) throw new StockError(`Stok ${jenis} di tangki tinggal ${literTeks(stok)}`);
       const total = Math.round(harga * liter * 100) / 100;
