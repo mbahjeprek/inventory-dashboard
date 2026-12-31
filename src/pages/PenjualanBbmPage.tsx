@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { useSearchParams } from "react-router-dom";
-import { Banknote, Droplet, Fuel, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
+import { Banknote, Copy, Droplet, Eye, Fuel, Share2, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
 import { api, errorText, type JualData, type JualKontraktor, type JualNota } from "../lib/api";
 import { StatCard } from "../components/StatCard";
 import { ActivityLogButton } from "../components/ActivityLogButton";
@@ -52,6 +52,7 @@ export function PenjualanBbmPage() {
     | { kind: "stok"; koreksi: boolean }
     | { kind: "bayar"; nota: JualNota }
     | { kind: "batal"; nota: JualNota }
+    | { kind: "lihat"; nota: JualNota }
     | { kind: "kontraktor"; k?: JualKontraktor }
     | { kind: "harga" }
     | null
@@ -220,6 +221,9 @@ export function PenjualanBbmPage() {
                       <StatusNota n={n} />
                     </td>
                     <td className="text-right whitespace-nowrap">
+                      <button onClick={() => setModal({ kind: "lihat", nota: n })} className={btnHalus} title="Lihat nota & bagikan (WA)">
+                        <Eye size={14} /> Lihat
+                      </button>
                       <button onClick={() => cetak(n)} className={btnHalus} title="Cetak nota">
                         <Printer size={14} />
                       </button>
@@ -369,6 +373,7 @@ export function PenjualanBbmPage() {
           {modal.kind === "nota" && <NotaModal data={data} onClose={() => setModal(null)} onDone={(n) => (selesai(), n && cetak(n))} />}
           {modal.kind === "stok" && <StokModal data={data} koreksi={modal.koreksi} onClose={() => setModal(null)} onDone={selesai} />}
           {modal.kind === "bayar" && <BayarModal pt={pt} nota={modal.nota} onClose={() => setModal(null)} onDone={selesai} />}
+          {modal.kind === "lihat" && <LihatNotaModal pt={pt} nota={modal.nota} onClose={() => setModal(null)} onCetak={() => cetak(modal.nota)} />}
           {modal.kind === "batal" && <BatalModal pt={pt} nota={modal.nota} onClose={() => setModal(null)} onDone={selesai} />}
           {modal.kind === "kontraktor" && <KontraktorModal pt={pt} k={modal.k} onClose={() => setModal(null)} onDone={selesai} />}
           {modal.kind === "harga" && <HargaModal data={data} onClose={() => setModal(null)} onDone={selesai} />}
@@ -796,6 +801,75 @@ function HargaModal({ data, onClose, onDone }: { data: JualData; onClose: () => 
         {error && <p className="text-xs text-[var(--accent-red)]">{error}</p>}
         <Simpan busy={busy} teks="Simpan Harga" />
       </form>
+    </Modal>
+  );
+}
+
+// The nota as plain text for WhatsApp (*bold* is WA markup).
+function notaTeks(pt: string, n: JualNota) {
+  const status = n.status === "BATAL" ? "BATAL" : n.metode === "TUNAI" ? "TUNAI - LUNAS" : n.status === "LUNAS" ? "TEMPO - LUNAS" : `TEMPO - sisa ${rp(n.total - n.dibayar)}`;
+  return [
+    `*NOTA PENJUALAN BBM*`,
+    `${PERUSAHAAN_PT[pt] ?? PERUSAHAAN} - Station ${pt}`.trim(),
+    `No. ${n.nomor}`,
+    ``,
+    `Tanggal    : ${tgl(n.tanggal_iso)}`,
+    `Kontraktor : ${n.kontraktor}${n.perusahaan ? ` (${n.perusahaan})` : ""}`,
+    `Unit       : ${n.unit || "-"}${n.hm_km ? ` · HM/KM ${n.hm_km}` : ""}`,
+    `BBM        : ${n.jenis_bbm}`,
+    `Jumlah     : ${lt(n.liter)} × ${rp(n.harga)}`,
+    ``,
+    `*TOTAL : ${rp(n.total)}*`,
+    `Status : ${status}`,
+    ...(n.catatan ? [`Catatan: ${n.catatan}`] : []),
+    ``,
+    `Petugas: ${n.oleh}`,
+  ].join("\n");
+}
+
+function LihatNotaModal({ pt, nota, onClose, onCetak }: { pt: string; nota: JualNota; onClose: () => void; onCetak: () => void }) {
+  const teks = notaTeks(pt, nota);
+  const [disalin, setDisalin] = useState(false);
+  const salin = async () => {
+    try {
+      await navigator.clipboard.writeText(teks);
+    } catch {
+      const t = document.createElement("textarea");
+      t.value = teks;
+      document.body.appendChild(t);
+      t.select();
+      document.execCommand("copy");
+      t.remove();
+    }
+    setDisalin(true);
+    setTimeout(() => setDisalin(false), 2000);
+  };
+  const bagikan = () => (navigator.share ? navigator.share({ title: nota.nomor, text: teks }).catch(() => {}) : salin());
+  return (
+    <Modal title="Lihat Nota" subtitle={nota.nomor} onClose={onClose}>
+      <div className="p-4 space-y-3">
+        <iframe title="Nota" srcDoc={notaHtml(pt, nota)} className="w-full h-[420px] rounded-lg border border-[var(--border)] bg-white" />
+        <div>
+          <div className="text-xs font-medium text-[var(--text-secondary)] mb-1">Teks untuk WhatsApp / pesan</div>
+          <pre className="text-xs whitespace-pre-wrap bg-[var(--bg-subtle)] rounded-lg p-3 max-h-48 overflow-auto font-mono">{teks}</pre>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button onClick={onCetak} className={btnBiasa}>
+            <Printer size={16} /> Cetak / PDF
+          </button>
+          <button onClick={salin} className={btnBiasa}>
+            <Copy size={16} /> {disalin ? "Tersalin ✓" : "Salin Teks"}
+          </button>
+          <a href={`https://wa.me/?text=${encodeURIComponent(teks)}`} target="_blank" rel="noreferrer" className={btnUtama}>
+            <Share2 size={16} /> Kirim WA
+          </a>
+          {"share" in navigator && (
+            <button onClick={bagikan} className={btnBiasa}>
+              <Share2 size={16} /> Bagikan…
+            </button>
+          )}
+        </div>
+      </div>
     </Modal>
   );
 }
