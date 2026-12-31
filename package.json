@@ -37,6 +37,7 @@
     "dotenv": "^17.2.3",
     "exceljs": "^4.4.0",
     "express": "^5.2.1",
+    "html-to-image": "^2.3.99",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^1.45.0",
     "pg": "^8.16.3",

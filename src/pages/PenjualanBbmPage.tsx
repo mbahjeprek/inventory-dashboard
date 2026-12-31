@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tahanTinggiHalaman } from "../components/InventoryTabs";
 import { useSearchParams } from "react-router-dom";
-import { Banknote, Copy, Droplet, Eye, Fuel, Share2, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
+import { Banknote, Droplet, Eye, Fuel, Image as ImageIcon, PackagePlus, Plus, Printer, Receipt, Trash2, Users, X } from "lucide-react";
 import { api, errorText, type JualData, type JualKontraktor, type JualNota } from "../lib/api";
 import { StatCard } from "../components/StatCard";
 import { ActivityLogButton } from "../components/ActivityLogButton";
@@ -805,69 +805,53 @@ function HargaModal({ data, onClose, onDone }: { data: JualData; onClose: () => 
   );
 }
 
-// The nota as plain text for WhatsApp (*bold* is WA markup).
-function notaTeks(pt: string, n: JualNota) {
-  const status = n.status === "BATAL" ? "BATAL" : n.metode === "TUNAI" ? "TUNAI - LUNAS" : n.status === "LUNAS" ? "TEMPO - LUNAS" : `TEMPO - sisa ${rp(n.total - n.dibayar)}`;
-  return [
-    `*NOTA PENJUALAN BBM*`,
-    `${PERUSAHAAN_PT[pt] ?? PERUSAHAAN} - Station ${pt}`.trim(),
-    `No. ${n.nomor}`,
-    ``,
-    `Tanggal    : ${tgl(n.tanggal_iso)}`,
-    `Kontraktor : ${n.kontraktor}${n.perusahaan ? ` (${n.perusahaan})` : ""}`,
-    `Unit       : ${n.unit || "-"}${n.hm_km ? ` · HM/KM ${n.hm_km}` : ""}`,
-    `BBM        : ${n.jenis_bbm}`,
-    `Jumlah     : ${lt(n.liter)} × ${rp(n.harga)}`,
-    ``,
-    `*TOTAL : ${rp(n.total)}*`,
-    `Status : ${status}`,
-    ...(n.catatan ? [`Catatan: ${n.catatan}`] : []),
-    ``,
-    `Petugas: ${n.oleh}`,
-  ].join("\n");
-}
-
 function LihatNotaModal({ pt, nota, onClose, onCetak }: { pt: string; nota: JualNota; onClose: () => void; onCetak: () => void }) {
-  const teks = notaTeks(pt, nota);
-  const [disalin, setDisalin] = useState(false);
-  const salin = async () => {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [status, setStatus] = useState<"" | "proses" | "ok" | "unduh" | "gagal">("");
+  // The nota as a PNG, drawn from the preview; copied to the clipboard (paste into WA), or downloaded where the browser can't.
+  const gambar = async () => {
+    const body = frame.current?.contentDocument?.body;
+    if (!body) return;
+    setStatus("proses");
+    const { toBlob } = await import("html-to-image");
+    const blobP = toBlob(body, { pixelRatio: 2, backgroundColor: "#ffffff", width: 600, style: { padding: "24px", width: "600px", margin: "0" } }).then((b) => {
+      if (!b) throw new Error("gagal");
+      return b;
+    });
     try {
-      await navigator.clipboard.writeText(teks);
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blobP })]);
+      setStatus("ok");
     } catch {
-      const t = document.createElement("textarea");
-      t.value = teks;
-      document.body.appendChild(t);
-      t.select();
-      document.execCommand("copy");
-      t.remove();
+      try {
+        const url = URL.createObjectURL(await blobP);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${nota.nomor.replace(/[^\w-]+/g, "_")}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus("unduh");
+      } catch {
+        setStatus("gagal");
+      }
     }
-    setDisalin(true);
-    setTimeout(() => setDisalin(false), 2000);
+    setTimeout(() => setStatus(""), 2500);
   };
-  const bagikan = () => (navigator.share ? navigator.share({ title: nota.nomor, text: teks }).catch(() => {}) : salin());
   return (
     <Modal title="Lihat Nota" subtitle={nota.nomor} onClose={onClose}>
       <div className="p-4 space-y-3">
-        <iframe title="Nota" srcDoc={notaHtml(pt, nota)} className="w-full h-[420px] rounded-lg border border-[var(--border)] bg-white" />
-        <div>
-          <div className="text-xs font-medium text-[var(--text-secondary)] mb-1">Teks untuk WhatsApp / pesan</div>
-          <pre className="text-xs whitespace-pre-wrap bg-[var(--bg-subtle)] rounded-lg p-3 max-h-48 overflow-auto font-mono">{teks}</pre>
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <iframe ref={frame} title="Nota" srcDoc={notaHtml(pt, nota)} className="w-full h-[520px] rounded-lg border border-[var(--border)] bg-white" />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {status && status !== "proses" && (
+            <span className={`text-xs mr-auto ${status === "gagal" ? "text-[var(--accent-red)]" : "text-[var(--primary)]"}`}>
+              {status === "ok" ? "Gambar tersalin - tempel (paste) di WA" : status === "unduh" ? "Browser tidak bisa menyalin gambar - gambar diunduh" : "Gagal membuat gambar"}
+            </span>
+          )}
           <button onClick={onCetak} className={btnBiasa}>
             <Printer size={16} /> Cetak / PDF
           </button>
-          <button onClick={salin} className={btnBiasa}>
-            <Copy size={16} /> {disalin ? "Tersalin ✓" : "Salin Teks"}
+          <button onClick={gambar} disabled={status === "proses"} className={btnUtama}>
+            <ImageIcon size={16} /> {status === "proses" ? "Membuat gambar…" : status === "ok" ? "Tersalin ✓" : "Salin Gambar"}
           </button>
-          <a href={`https://wa.me/?text=${encodeURIComponent(teks)}`} target="_blank" rel="noreferrer" className={btnUtama}>
-            <Share2 size={16} /> Kirim WA
-          </a>
-          {"share" in navigator && (
-            <button onClick={bagikan} className={btnBiasa}>
-              <Share2 size={16} /> Bagikan…
-            </button>
-          )}
         </div>
       </div>
     </Modal>
@@ -923,7 +907,7 @@ function notaHtml(pt: string, n: JualNota) {
       <tbody><tr><td><b>${esc(n.jenis_bbm)}</b></td><td class="r">${esc(lt(n.liter))}</td><td class="r">${esc(rp(n.harga))}</td><td class="r">${esc(rp(n.total))}</td></tr></tbody>
     </table>
     <div class="tot"><div><span>TOTAL</span><span>${esc(rp(n.total))}</span></div></div>
-    ${n.catatan ? `<div class="cat">Catatan: ${esc(n.catatan)}</div>` : ""}
+    ${n.catatan && n.catatan.trim() !== "-" ? `<div class="cat">Catatan: ${esc(n.catatan)}</div>` : ""}
     <div class="ttd">
       <div>Petugas Station<span></span><b>${esc(n.oleh || "")}</b></div>
       <div>Penerima / Kontraktor<span></span><b>${esc(n.kontraktor)}</b></div>
