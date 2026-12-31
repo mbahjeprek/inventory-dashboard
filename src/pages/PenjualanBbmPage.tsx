@@ -803,35 +803,57 @@ function HargaModal({ data, onClose, onDone }: { data: JualData; onClose: () => 
 // The printed nota: the PT's letterhead, the sale, and two signature boxes.
 function notaHtml(pt: string, n: JualNota) {
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  const baris = (a: string, b: string) => `<tr><td class="l">${esc(a)}</td><td>${esc(b)}</td></tr>`;
+  const info = (a: string, b: string) => `<div class="i"><span>${esc(a)}</span><b>${esc(b)}</b></div>`;
+  const tunai = n.metode === "TUNAI";
+  const batal = n.status === "BATAL";
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(n.nomor)}</title><style>
     @page { size: A5 portrait; margin: 10mm; }
-    body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: #1a2634; font-size: 10pt; margin: 0; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; color: #1a2634; font-size: 9.5pt; margin: 0; position: relative; }
     ${KOP_CSS}
-    h1 { font-size: 13pt; text-align: center; margin: 10px 0 2px; letter-spacing: .04em; }
-    .no { text-align: center; color: #5b6b7c; margin-bottom: 10px; }
-    table.d { width: 100%; border-collapse: collapse; }
-    table.d td { padding: 3px 0; vertical-align: top; }
-    td.l { width: 38%; color: #5b6b7c; }
-    .tot { margin-top: 8px; border-top: 1.5px solid #1a2634; padding-top: 6px; display: flex; justify-content: space-between; font-size: 12pt; font-weight: 700; }
-    .ttd { display: flex; gap: 16px; margin-top: 22px; text-align: center; }
-    .ttd div { flex: 1; } .ttd span { display: block; height: 48px; } .ttd b { display: block; border-top: 1px solid #1a2634; padding-top: 2px; font-weight: 600; }
+    .head { display: flex; justify-content: space-between; align-items: flex-end; margin: 12px 0 10px; }
+    h1 { font-size: 14pt; margin: 0; letter-spacing: .06em; }
+    .no { color: #5b6b7c; font-size: 9pt; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .badge { border: 1.5px solid; border-radius: 4px; padding: 3px 10px; font-weight: 700; font-size: 9pt; letter-spacing: .05em; }
+    .lunas { color: #15803d; } .tempo { color: #b45309; } .batal { color: #b91c1c; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; background: #f4f6f8; border-radius: 6px; padding: 9px 12px; }
+    .i span { display: block; font-size: 7.5pt; color: #5b6b7c; text-transform: uppercase; letter-spacing: .05em; }
+    .i b { font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
+    th { background: #1a2634; color: #fff; font-size: 8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 6px 8px; text-align: left; }
+    td { padding: 8px; border-bottom: 1px solid #dde3e9; }
+    .r { text-align: right; }
+    .tot { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .tot div { min-width: 55%; border-top: 2px solid #1a2634; padding-top: 6px; display: flex; justify-content: space-between; font-size: 12pt; font-weight: 700; }
+    .cat { margin-top: 10px; font-size: 8.5pt; color: #5b6b7c; }
+    .ttd { display: flex; gap: 24px; margin-top: 26px; text-align: center; font-size: 9pt; }
+    .ttd div { flex: 1; } .ttd span { display: block; height: 52px; }
+    .ttd b { display: block; border-top: 1px solid #1a2634; padding-top: 3px; font-weight: 600; min-height: 1.4em; }
+    .foot { margin-top: 18px; font-size: 7.5pt; color: #8a97a5; text-align: center; }
+    .wm { position: fixed; top: 40%; left: 0; right: 0; text-align: center; font-size: 60pt; font-weight: 800; color: rgba(185,28,28,.12); transform: rotate(-20deg); }
   </style></head><body>
     ${kopHtml(PERUSAHAAN_PT[pt] ?? PERUSAHAAN, `Station BBM ${pt}`)}
-    <h1>NOTA PENJUALAN BBM</h1>
-    <div class="no">${esc(n.nomor)}</div>
-    <table class="d">
-      ${baris("Tanggal", tgl(n.tanggal_iso))}
-      ${baris("Kontraktor", n.kontraktor + (n.perusahaan ? ` (${n.perusahaan})` : ""))}
-      ${baris("Unit / No. Polisi", n.unit || "-")}
-      ${n.hm_km ? baris("HM / KM", n.hm_km) : ""}
-      ${baris("Jenis BBM", n.jenis_bbm)}
-      ${baris("Jumlah", lt(n.liter))}
-      ${baris("Harga / liter", rp(n.harga))}
-      ${baris("Cara bayar", n.metode === "TUNAI" ? "Tunai (lunas)" : "Tempo (piutang)")}
-      ${n.catatan ? baris("Catatan", n.catatan) : ""}
+    ${batal ? `<div class="wm">BATAL</div>` : ""}
+    <div class="head">
+      <div><h1>NOTA PENJUALAN BBM</h1><div class="no">No. ${esc(n.nomor)}</div></div>
+      <div class="badge ${batal ? "batal" : tunai ? "lunas" : "tempo"}">${batal ? "BATAL" : tunai ? "TUNAI · LUNAS" : "TEMPO"}</div>
+    </div>
+    <div class="grid">
+      ${info("Tanggal", tgl(n.tanggal_iso))}
+      ${info("Kontraktor", n.kontraktor + (n.perusahaan ? ` (${n.perusahaan})` : ""))}
+      ${info("Unit / No. Polisi", n.unit || "-")}
+      ${info("HM / KM", n.hm_km || "-")}
+    </div>
+    <table>
+      <thead><tr><th>Uraian</th><th class="r">Jumlah</th><th class="r">Harga / L</th><th class="r">Subtotal</th></tr></thead>
+      <tbody><tr><td><b>${esc(n.jenis_bbm)}</b></td><td class="r">${esc(lt(n.liter))}</td><td class="r">${esc(rp(n.harga))}</td><td class="r">${esc(rp(n.total))}</td></tr></tbody>
     </table>
-    <div class="tot"><span>TOTAL</span><span>${esc(rp(n.total))}</span></div>
-    <div class="ttd"><div>Petugas Station<span></span><b>&nbsp;</b></div><div>Penerima / Kontraktor<span></span><b>&nbsp;</b></div></div>
+    <div class="tot"><div><span>TOTAL</span><span>${esc(rp(n.total))}</span></div></div>
+    ${n.catatan ? `<div class="cat">Catatan: ${esc(n.catatan)}</div>` : ""}
+    <div class="ttd">
+      <div>Petugas Station<span></span><b>${esc(n.oleh || "")}</b></div>
+      <div>Penerima / Kontraktor<span></span><b>${esc(n.kontraktor)}</b></div>
+    </div>
+    <div class="foot">${tunai ? "Dibayar tunai saat pengisian." : "Pembayaran tempo - nota ini merupakan bukti piutang."} Dicetak dari sistem Agro Barokah.</div>
   </body></html>`;
 }
